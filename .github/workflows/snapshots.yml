@@ -1,0 +1,35 @@
+name: internet-archive-snapshots
+
+# Runs after the daily data backup, in its own job so slow Internet Archive saves
+# can never delay or break the data commit. Failed pages are retried on the next run.
+on:
+  schedule:
+    - cron: "47 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshots
+  cancel-in-progress: false
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Save evidence pages to the Internet Archive
+        run: python3 -I tools/snapshots.py --root "$GITHUB_WORKSPACE" --repo galaxy-io/filament --handle sarang109 --self-repo "$GITHUB_REPOSITORY"
+      - name: Commit receipts
+        run: |
+          git config user.name "evidence-backup[bot]"
+          git config user.email "evidence-backup[bot]@users.noreply.github.com"
+          git add snapshots
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "snapshots $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push origin HEAD:main

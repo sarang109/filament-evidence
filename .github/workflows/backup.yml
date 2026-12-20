@@ -31,7 +31,7 @@ jobs:
             --out "$GITHUB_WORKSPACE" \
             --mirror-dir "$RUNNER_TEMP/mirror" \
             --bundle-dir "$RUNNER_TEMP/bundles" \
-            --snapshots
+           
 
       - name: Commit changes (the git history is the progress timeline)
         run: |
