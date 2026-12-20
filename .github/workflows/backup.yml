@@ -4,7 +4,7 @@ name: Evidence backup
 # No secrets needed: the built-in token can read the public upstream repo.
 on:
   schedule:
-    - cron: "23 11 * * *"
+    - cron: "7 8 * * *"
   workflow_dispatch:
 
 permissions:

@@ -4,7 +4,7 @@ name: internet-archive-snapshots
 # can never delay or break the data commit. Failed pages are retried on the next run.
 on:
   schedule:
-    - cron: "47 12 * * *"
+    - cron: "47 8 * * *"
   workflow_dispatch:
 
 permissions:
