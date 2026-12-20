@@ -113,7 +113,7 @@ def capture(url, a):
     """Save + verify with retries. Returns receipt dict."""
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=3)).strftime("%Y%m%d%H%M%S")
     last_err = None
-    for attempt in (1, 2, 3):
+    for attempt in range(1, a.attempts + 1):
         link, err = spn_save(url, a.timeout)
         if link:
             return dict(url=url, ok=True, archived=link, how="save", attempt=attempt)
@@ -123,7 +123,7 @@ def capture(url, a):
         if link:
             return dict(url=url, ok=True, archived=link, how="verified-after-timeout", attempt=attempt)
         time.sleep(a.retry_wait * attempt)
-    return dict(url=url, ok=False, error=last_err, attempts=3)
+    return dict(url=url, ok=False, error=last_err, attempts=a.attempts)
 
 
 def write_index(root, state):
@@ -147,10 +147,12 @@ def main():
     ap.add_argument("--handle", default="sarang109")
     ap.add_argument("--self-repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     ap.add_argument("--max-urls", type=int, default=14, help="cap per run so the job stays short")
-    ap.add_argument("--timeout", type=int, default=100, help="seconds to wait for one Save Page Now request")
+    ap.add_argument("--attempts", type=int, default=2)
+    ap.add_argument("--budget", type=int, default=1500, help="stop starting new pages after this many seconds")
+    ap.add_argument("--timeout", type=int, default=60, help="seconds to wait for one Save Page Now request")
     ap.add_argument("--delay", type=float, default=6, help="pause between pages")
     ap.add_argument("--verify-wait", type=float, default=20)
-    ap.add_argument("--retry-wait", type=float, default=30)
+    ap.add_argument("--retry-wait", type=float, default=20)
     a = ap.parse_args()
     root = os.path.abspath(a.root)
     state_path = os.path.join(root, "snapshots", "state.json")
@@ -159,13 +161,18 @@ def main():
     todo = [(u, k) for u, k in wanted.items() if state.get(u, {}).get("key") != k]
     print(f"snapshots: {len(wanted)} pages tracked, {len(todo)} new/changed", flush=True)
     receipts = []
+    t0 = time.time()
     for u, k in todo[: a.max_urls]:
+        if time.time() - t0 > a.budget:
+            print("snapshots: time budget reached, rest deferred to next run", flush=True)
+            break
         r = capture(u, a)
         r["key"] = k
         receipts.append(r)
         print(("  ok   " if r["ok"] else "  FAIL ") + u + ("" if r["ok"] else f"  ({r['error']})"), flush=True)
         if r["ok"]:
             state[u] = dict(key=k, archived=r["archived"], captured=NOW.isoformat(timespec="seconds"))
+            dump(state_path, state)  # persist after every success so a cancelled run loses nothing
         time.sleep(a.delay)
     if receipts:
         dump(os.path.join(root, "snapshots", "receipts", f"{NOW.strftime('%Y-%m-%d-%H%M')}.json"), receipts)
