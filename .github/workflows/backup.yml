@@ -1,0 +1,63 @@
+name: Evidence backup
+
+# Runs by itself every day and on demand (Actions tab > "Evidence backup" > Run workflow).
+# No secrets needed: the built-in token can read the public upstream repo.
+on:
+  schedule:
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evidence-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Refresh the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/backup_filament.py \
+            --out "$GITHUB_WORKSPACE" \
+            --mirror-dir "$RUNNER_TEMP/mirror" \
+            --bundle-dir "$RUNNER_TEMP/bundles" \
+            --snapshots
+
+      - name: Commit changes (the git history is the progress timeline)
+        run: |
+          git config user.name "evidence-backup[bot]"
+          git config user.email "evidence-backup@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes today."
+          else
+            git commit -m "evidence backup $(date -u +%F)"
+            git push
+          fi
+
+      - name: Weekly full-code bundle (kept as a private release asset)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%u)" != "7" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "Not bundle day."; exit 0
+          fi
+          tag="bundle-$(date -u +%F)"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag exists"; exit 0; fi
+          sha=$(sha256sum "$RUNNER_TEMP"/bundles/*.bundle | awk '{print $1}')
+          gh release create "$tag" "$RUNNER_TEMP"/bundles/*.bundle \
+            --title "Code bundle $(date -u +%F)" \
+            --notes "Full git bundle of the upstream repo (all branches, tags, refs/pull). SHA-256: $sha. Restore: git clone <file>.bundle repo"
+          # keep the 12 newest bundles
+          gh release list --limit 200 --json tagName --jq '.[].tagName' | grep '^bundle-' | sort -r | tail -n +13 | \
+            while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
