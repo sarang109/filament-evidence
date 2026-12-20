@@ -1,0 +1,10 @@
+[
+  {
+    "tag": "v0.66.0",
+    "published": "2026-12-15",
+    "url": "https://github.com/galaxy-io/filament/releases/tag/v0.66.0",
+    "lines": [
+      "* **mysql:** decode non-UTF-8 text columns in CDC ([#977](https://github.com/galaxy-io/filament/issues/977)) ([bdcf93b](https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e))"
+    ]
+  }
+]

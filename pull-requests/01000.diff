@@ -1,0 +1,3695 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index e25167df3..3cf8ed501 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -27,7 +27,7 @@ All work in `ui/` follows the `filament-ui` skill, loaded with the org's `galaxy
+ Four binaries under `cmd/` share one wiring layer in `cmd/internal/`. Each `main.go` opens with a package comment that states the process's job. Read it before changing a process.
+ 
+ - `cmd/server` serves the ConnectRPC API and the embedded UI, persists pipelines and runs, and publishes `run.requested` facts. It never executes a run. `-migrate` applies datastore migrations and exits.
+-- `cmd/control-plane` is the orchestration loop. It fires schedules, dispatches requested runs, reaps stale ones, and folds worker facts back into the datastore. Its modules live in `internal/modules/` (`tracker`, `dispatch`, `scheduler`, `reaper`, `notifier`, `streamsupervisor`). Run exactly one replica.
++- `cmd/control-plane` is the orchestration loop. It fires schedules, dispatches requested runs, reaps stale ones, and folds worker facts back into the datastore. Its modules live in `internal/modules/` (`tracker`, `dispatch`, `scheduler`, `reaper`, `notifier`, `streamsupervisor`, `streamjanitor`). Run exactly one replica.
+ - `cmd/worker` executes one already persisted run and exits. It learns its assignment from `RUN_ID`, `TENANT_ID` and, for continuous runs, `EXECUTION_ID`. Everything else arrives through the worker Secret and ConfigMap. It gets no Kubernetes service-account token.
+ - `cmd/standalone` runs the whole stack in one process over SQLite and embedded NATS, composed by `app/`. It is the CLI's local engine: the CLI starts it per command or attaches to the one `filament up` started, and runs untracked inline runs through `standalone run`. The CLI itself links no connectors. `cmd/server` does not use `app/`.
+ 
+diff --git a/api/worker/v1/replication.pb.go b/api/worker/v1/replication.pb.go
+index 6a08e3a04..af2399922 100644
+--- a/api/worker/v1/replication.pb.go
++++ b/api/worker/v1/replication.pb.go
+@@ -219,6 +219,122 @@ func (x *PlanReplicationStreamResponse) GetPlan() *ReplicationStreamPlan {
+ 	return nil
+ }
+ 
++// CleanupReplicationStreamRequest names a retired consumer to release. config
++// is the source connection's config with its secrets resolved.
++type CleanupReplicationStreamRequest struct {
++	state          protoimpl.MessageState `protogen:"open.v1"`
++	Source         string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
++	Config         *structpb.Struct       `protobuf:"bytes,2,opt,name=config,proto3" json:"config,omitempty"`
++	ConsumerName   string                 `protobuf:"bytes,3,opt,name=consumer_name,json=consumerName,proto3" json:"consumer_name,omitempty"`
++	ConsumerConfig *structpb.Struct       `protobuf:"bytes,4,opt,name=consumer_config,json=consumerConfig,proto3" json:"consumer_config,omitempty"`
++	unknownFields  protoimpl.UnknownFields
++	sizeCache      protoimpl.SizeCache
++}
++
++func (x *CleanupReplicationStreamRequest) Reset() {
++	*x = CleanupReplicationStreamRequest{}
++	mi := &file_worker_v1_replication_proto_msgTypes[3]
++	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
++	ms.StoreMessageInfo(mi)
++}
++
++func (x *CleanupReplicationStreamRequest) String() string {
++	return protoimpl.X.MessageStringOf(x)
++}
++
++func (*CleanupReplicationStreamRequest) ProtoMessage() {}
++
++func (x *CleanupReplicationStreamRequest) ProtoReflect() protoreflect.Message {
++	mi := &file_worker_v1_replication_proto_msgTypes[3]
++	if x != nil {
++		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
++		if ms.LoadMessageInfo() == nil {
++			ms.StoreMessageInfo(mi)
++		}
++		return ms
++	}
++	return mi.MessageOf(x)
++}
++
++// Deprecated: Use CleanupReplicationStreamRequest.ProtoReflect.Descriptor instead.
++func (*CleanupReplicationStreamRequest) Descriptor() ([]byte, []int) {
++	return file_worker_v1_replication_proto_rawDescGZIP(), []int{3}
++}
++
++func (x *CleanupReplicationStreamRequest) GetSource() string {
++	if x != nil {
++		return x.Source
++	}
++	return ""
++}
++
++func (x *CleanupReplicationStreamRequest) GetConfig() *structpb.Struct {
++	if x != nil {
++		return x.Config
++	}
++	return nil
++}
++
++func (x *CleanupReplicationStreamRequest) GetConsumerName() string {
++	if x != nil {
++		return x.ConsumerName
++	}
++	return ""
++}
++
++func (x *CleanupReplicationStreamRequest) GetConsumerConfig() *structpb.Struct {
++	if x != nil {
++		return x.ConsumerConfig
++	}
++	return nil
++}
++
++// CleanupReplicationStreamResponse reports whether the source keeps consumers,
++// and so had one to release.
++type CleanupReplicationStreamResponse struct {
++	state         protoimpl.MessageState `protogen:"open.v1"`
++	Released      bool                   `protobuf:"varint,1,opt,name=released,proto3" json:"released,omitempty"`
++	unknownFields protoimpl.UnknownFields
++	sizeCache     protoimpl.SizeCache
++}
++
++func (x *CleanupReplicationStreamResponse) Reset() {
++	*x = CleanupReplicationStreamResponse{}
++	mi := &file_worker_v1_replication_proto_msgTypes[4]
++	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
++	ms.StoreMessageInfo(mi)
++}
++
++func (x *CleanupReplicationStreamResponse) String() string {
++	return protoimpl.X.MessageStringOf(x)
++}
++
++func (*CleanupReplicationStreamResponse) ProtoMessage() {}
++
++func (x *CleanupReplicationStreamResponse) ProtoReflect() protoreflect.Message {
++	mi := &file_worker_v1_replication_proto_msgTypes[4]
++	if x != nil {
++		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
++		if ms.LoadMessageInfo() == nil {
++			ms.StoreMessageInfo(mi)
++		}
++		return ms
++	}
++	return mi.MessageOf(x)
++}
++
++// Deprecated: Use CleanupReplicationStreamResponse.ProtoReflect.Descriptor instead.
++func (*CleanupReplicationStreamResponse) Descriptor() ([]byte, []int) {
++	return file_worker_v1_replication_proto_rawDescGZIP(), []int{4}
++}
++
++func (x *CleanupReplicationStreamResponse) GetReleased() bool {
++	if x != nil {
++		return x.Released
++	}
++	return false
++}
++
+ var File_worker_v1_replication_proto protoreflect.FileDescriptor
+ 
+ const file_worker_v1_replication_proto_rawDesc = "" +
+@@ -237,7 +353,14 @@ const file_worker_v1_replication_proto_rawDesc = "" +
+ 	"\x0fconsumer_config\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x0econsumerConfig\x12D\n" +
+ 	"\x11continuity_config\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x10continuityConfig\"U\n" +
+ 	"\x1dPlanReplicationStreamResponse\x124\n" +
+-	"\x04plan\x18\x01 \x01(\v2 .worker.v1.ReplicationStreamPlanR\x04planB\x9c\x01\n" +
++	"\x04plan\x18\x01 \x01(\v2 .worker.v1.ReplicationStreamPlanR\x04plan\"\xd1\x01\n" +
++	"\x1fCleanupReplicationStreamRequest\x12\x16\n" +
++	"\x06source\x18\x01 \x01(\tR\x06source\x12/\n" +
++	"\x06config\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x06config\x12#\n" +
++	"\rconsumer_name\x18\x03 \x01(\tR\fconsumerName\x12@\n" +
++	"\x0fconsumer_config\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x0econsumerConfig\">\n" +
++	" CleanupReplicationStreamResponse\x12\x1a\n" +
++	"\breleased\x18\x01 \x01(\bR\breleasedB\x9c\x01\n" +
+ 	"\rcom.worker.v1B\x10ReplicationProtoP\x01Z4github.com/galaxy-io/filament/api/worker/v1;workerv1\xa2\x02\x03WXX\xaa\x02\tWorker.V1\xca\x02\tWorker\\V1\xe2\x02\x15Worker\\V1\\GPBMetadata\xea\x02\n" +
+ 	"Worker::V1b\x06proto3"
+ 
+@@ -253,25 +376,29 @@ func file_worker_v1_replication_proto_rawDescGZIP() []byte {
+ 	return file_worker_v1_replication_proto_rawDescData
+ }
+ 
+-var file_worker_v1_replication_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
++var file_worker_v1_replication_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+ var file_worker_v1_replication_proto_goTypes = []any{
+-	(*PlanReplicationStreamRequest)(nil),  // 0: worker.v1.PlanReplicationStreamRequest
+-	(*ReplicationStreamPlan)(nil),         // 1: worker.v1.ReplicationStreamPlan
+-	(*PlanReplicationStreamResponse)(nil), // 2: worker.v1.PlanReplicationStreamResponse
+-	(*structpb.Struct)(nil),               // 3: google.protobuf.Struct
+-	(v1.ExecutionMode)(0),                 // 4: ingestion.v1.ExecutionMode
++	(*PlanReplicationStreamRequest)(nil),     // 0: worker.v1.PlanReplicationStreamRequest
++	(*ReplicationStreamPlan)(nil),            // 1: worker.v1.ReplicationStreamPlan
++	(*PlanReplicationStreamResponse)(nil),    // 2: worker.v1.PlanReplicationStreamResponse
++	(*CleanupReplicationStreamRequest)(nil),  // 3: worker.v1.CleanupReplicationStreamRequest
++	(*CleanupReplicationStreamResponse)(nil), // 4: worker.v1.CleanupReplicationStreamResponse
++	(*structpb.Struct)(nil),                  // 5: google.protobuf.Struct
++	(v1.ExecutionMode)(0),                    // 6: ingestion.v1.ExecutionMode
+ }
+ var file_worker_v1_replication_proto_depIdxs = []int32{
+-	3, // 0: worker.v1.PlanReplicationStreamRequest.config:type_name -> google.protobuf.Struct
+-	4, // 1: worker.v1.PlanReplicationStreamRequest.execution_mode:type_name -> ingestion.v1.ExecutionMode
+-	3, // 2: worker.v1.ReplicationStreamPlan.consumer_config:type_name -> google.protobuf.Struct
+-	3, // 3: worker.v1.ReplicationStreamPlan.continuity_config:type_name -> google.protobuf.Struct
++	5, // 0: worker.v1.PlanReplicationStreamRequest.config:type_name -> google.protobuf.Struct
++	6, // 1: worker.v1.PlanReplicationStreamRequest.execution_mode:type_name -> ingestion.v1.ExecutionMode
++	5, // 2: worker.v1.ReplicationStreamPlan.consumer_config:type_name -> google.protobuf.Struct
++	5, // 3: worker.v1.ReplicationStreamPlan.continuity_config:type_name -> google.protobuf.Struct
+ 	1, // 4: worker.v1.PlanReplicationStreamResponse.plan:type_name -> worker.v1.ReplicationStreamPlan
+-	5, // [5:5] is the sub-list for method output_type
+-	5, // [5:5] is the sub-list for method input_type
+-	5, // [5:5] is the sub-list for extension type_name
+-	5, // [5:5] is the sub-list for extension extendee
+-	0, // [0:5] is the sub-list for field type_name
++	5, // 5: worker.v1.CleanupReplicationStreamRequest.config:type_name -> google.protobuf.Struct
++	5, // 6: worker.v1.CleanupReplicationStreamRequest.consumer_config:type_name -> google.protobuf.Struct
++	7, // [7:7] is the sub-list for method output_type
++	7, // [7:7] is the sub-list for method input_type
++	7, // [7:7] is the sub-list for extension type_name
++	7, // [7:7] is the sub-list for extension extendee
++	0, // [0:7] is the sub-list for field type_name
+ }
+ 
+ func init() { file_worker_v1_replication_proto_init() }
+@@ -285,7 +412,7 @@ func file_worker_v1_replication_proto_init() {
+ 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
+ 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_worker_v1_replication_proto_rawDesc), len(file_worker_v1_replication_proto_rawDesc)),
+ 			NumEnums:      0,
+-			NumMessages:   3,
++			NumMessages:   5,
+ 			NumExtensions: 0,
+ 			NumServices:   0,
+ 		},
+diff --git a/api/worker/v1/service.pb.go b/api/worker/v1/service.pb.go
+index fe6e6ded0..43ca7eb98 100644
+--- a/api/worker/v1/service.pb.go
++++ b/api/worker/v1/service.pb.go
+@@ -35,30 +35,33 @@ var File_worker_v1_service_proto protoreflect.FileDescriptor
+ 
+ const file_worker_v1_service_proto_rawDesc = "" +
+ 	"\n" +
+-	"\x17worker/v1/service.proto\x12\tworker.v1\x1a\x1aworker/v1/connectors.proto\x1a\x1bworker/v1/replication.proto\x1a\x19worker/v1/resources.proto2\xe3\x03\n" +
++	"\x17worker/v1/service.proto\x12\tworker.v1\x1a\x1aworker/v1/connectors.proto\x1a\x1bworker/v1/replication.proto\x1a\x19worker/v1/resources.proto2\xd8\x04\n" +
+ 	"\rWorkerService\x12C\n" +
+ 	"\bDescribe\x12\x1a.worker.v1.DescribeRequest\x1a\x1b.worker.v1.DescribeResponse\x12C\n" +
+ 	"\bValidate\x12\x1a.worker.v1.ValidateRequest\x1a\x1b.worker.v1.ValidateResponse\x12U\n" +
+ 	"\x0eTestConnection\x12 .worker.v1.TestConnectionRequest\x1a!.worker.v1.TestConnectionResponse\x12C\n" +
+ 	"\bDiscover\x12\x1a.worker.v1.DiscoverRequest\x1a\x1b.worker.v1.DiscoverResponse\x12@\n" +
+ 	"\aInspect\x12\x19.worker.v1.InspectRequest\x1a\x1a.worker.v1.InspectResponse\x12j\n" +
+-	"\x15PlanReplicationStream\x12'.worker.v1.PlanReplicationStreamRequest\x1a(.worker.v1.PlanReplicationStreamResponseB\x98\x01\n" +
++	"\x15PlanReplicationStream\x12'.worker.v1.PlanReplicationStreamRequest\x1a(.worker.v1.PlanReplicationStreamResponse\x12s\n" +
++	"\x18CleanupReplicationStream\x12*.worker.v1.CleanupReplicationStreamRequest\x1a+.worker.v1.CleanupReplicationStreamResponseB\x98\x01\n" +
+ 	"\rcom.worker.v1B\fServiceProtoP\x01Z4github.com/galaxy-io/filament/api/worker/v1;workerv1\xa2\x02\x03WXX\xaa\x02\tWorker.V1\xca\x02\tWorker\\V1\xe2\x02\x15Worker\\V1\\GPBMetadata\xea\x02\n" +
+ 	"Worker::V1b\x06proto3"
+ 
+ var file_worker_v1_service_proto_goTypes = []any{
+-	(*DescribeRequest)(nil),               // 0: worker.v1.DescribeRequest
+-	(*ValidateRequest)(nil),               // 1: worker.v1.ValidateRequest
+-	(*TestConnectionRequest)(nil),         // 2: worker.v1.TestConnectionRequest
+-	(*DiscoverRequest)(nil),               // 3: worker.v1.DiscoverRequest
+-	(*InspectRequest)(nil),                // 4: worker.v1.InspectRequest
+-	(*PlanReplicationStreamRequest)(nil),  // 5: worker.v1.PlanReplicationStreamRequest
+-	(*DescribeResponse)(nil),              // 6: worker.v1.DescribeResponse
+-	(*ValidateResponse)(nil),              // 7: worker.v1.ValidateResponse
+-	(*TestConnectionResponse)(nil),        // 8: worker.v1.TestConnectionResponse
+-	(*DiscoverResponse)(nil),              // 9: worker.v1.DiscoverResponse
+-	(*InspectResponse)(nil),               // 10: worker.v1.InspectResponse
+-	(*PlanReplicationStreamResponse)(nil), // 11: worker.v1.PlanReplicationStreamResponse
++	(*DescribeRequest)(nil),                  // 0: worker.v1.DescribeRequest
++	(*ValidateRequest)(nil),                  // 1: worker.v1.ValidateRequest
++	(*TestConnectionRequest)(nil),            // 2: worker.v1.TestConnectionRequest
++	(*DiscoverRequest)(nil),                  // 3: worker.v1.DiscoverRequest
++	(*InspectRequest)(nil),                   // 4: worker.v1.InspectRequest
++	(*PlanReplicationStreamRequest)(nil),     // 5: worker.v1.PlanReplicationStreamRequest
++	(*CleanupReplicationStreamRequest)(nil),  // 6: worker.v1.CleanupReplicationStreamRequest
++	(*DescribeResponse)(nil),                 // 7: worker.v1.DescribeResponse
++	(*ValidateResponse)(nil),                 // 8: worker.v1.ValidateResponse
++	(*TestConnectionResponse)(nil),           // 9: worker.v1.TestConnectionResponse
++	(*DiscoverResponse)(nil),                 // 10: worker.v1.DiscoverResponse
++	(*InspectResponse)(nil),                  // 11: worker.v1.InspectResponse
++	(*PlanReplicationStreamResponse)(nil),    // 12: worker.v1.PlanReplicationStreamResponse
++	(*CleanupReplicationStreamResponse)(nil), // 13: worker.v1.CleanupReplicationStreamResponse
+ }
+ var file_worker_v1_service_proto_depIdxs = []int32{
+ 	0,  // 0: worker.v1.WorkerService.Describe:input_type -> worker.v1.DescribeRequest
+@@ -67,14 +70,16 @@ var file_worker_v1_service_proto_depIdxs = []int32{
+ 	3,  // 3: worker.v1.WorkerService.Discover:input_type -> worker.v1.DiscoverRequest
+ 	4,  // 4: worker.v1.WorkerService.Inspect:input_type -> worker.v1.InspectRequest
+ 	5,  // 5: worker.v1.WorkerService.PlanReplicationStream:input_type -> worker.v1.PlanReplicationStreamRequest
+-	6,  // 6: worker.v1.WorkerService.Describe:output_type -> worker.v1.DescribeResponse
+-	7,  // 7: worker.v1.WorkerService.Validate:output_type -> worker.v1.ValidateResponse
+-	8,  // 8: worker.v1.WorkerService.TestConnection:output_type -> worker.v1.TestConnectionResponse
+-	9,  // 9: worker.v1.WorkerService.Discover:output_type -> worker.v1.DiscoverResponse
+-	10, // 10: worker.v1.WorkerService.Inspect:output_type -> worker.v1.InspectResponse
+-	11, // 11: worker.v1.WorkerService.PlanReplicationStream:output_type -> worker.v1.PlanReplicationStreamResponse
+-	6,  // [6:12] is the sub-list for method output_type
+-	0,  // [0:6] is the sub-list for method input_type
++	6,  // 6: worker.v1.WorkerService.CleanupReplicationStream:input_type -> worker.v1.CleanupReplicationStreamRequest
++	7,  // 7: worker.v1.WorkerService.Describe:output_type -> worker.v1.DescribeResponse
++	8,  // 8: worker.v1.WorkerService.Validate:output_type -> worker.v1.ValidateResponse
++	9,  // 9: worker.v1.WorkerService.TestConnection:output_type -> worker.v1.TestConnectionResponse
++	10, // 10: worker.v1.WorkerService.Discover:output_type -> worker.v1.DiscoverResponse
++	11, // 11: worker.v1.WorkerService.Inspect:output_type -> worker.v1.InspectResponse
++	12, // 12: worker.v1.WorkerService.PlanReplicationStream:output_type -> worker.v1.PlanReplicationStreamResponse
++	13, // 13: worker.v1.WorkerService.CleanupReplicationStream:output_type -> worker.v1.CleanupReplicationStreamResponse
++	7,  // [7:14] is the sub-list for method output_type
++	0,  // [0:7] is the sub-list for method input_type
+ 	0,  // [0:0] is the sub-list for extension type_name
+ 	0,  // [0:0] is the sub-list for extension extendee
+ 	0,  // [0:0] is the sub-list for field type_name
+diff --git a/api/worker/v1/workerv1connect/service.connect.go b/api/worker/v1/workerv1connect/service.connect.go
+index 14ef647c6..de2beca5c 100644
+--- a/api/worker/v1/workerv1connect/service.connect.go
++++ b/api/worker/v1/workerv1connect/service.connect.go
+@@ -58,6 +58,9 @@ const (
+ 	// WorkerServicePlanReplicationStreamProcedure is the fully-qualified name of the WorkerService's
+ 	// PlanReplicationStream RPC.
+ 	WorkerServicePlanReplicationStreamProcedure = "/worker.v1.WorkerService/PlanReplicationStream"
++	// WorkerServiceCleanupReplicationStreamProcedure is the fully-qualified name of the WorkerService's
++	// CleanupReplicationStream RPC.
++	WorkerServiceCleanupReplicationStreamProcedure = "/worker.v1.WorkerService/CleanupReplicationStream"
+ )
+ 
+ // WorkerServiceClient is a client for the worker.v1.WorkerService service.
+@@ -74,6 +77,9 @@ type WorkerServiceClient interface {
+ 	Inspect(context.Context, *connect.Request[v1.InspectRequest]) (*connect.Response[v1.InspectResponse], error)
+ 	// PlanReplicationStream asks a source to plan its external consumer.
+ 	PlanReplicationStream(context.Context, *connect.Request[v1.PlanReplicationStreamRequest]) (*connect.Response[v1.PlanReplicationStreamResponse], error)
++	// CleanupReplicationStream releases a retired consumer on the source. A
++	// source that keeps no consumer, or one already gone, succeeds.
++	CleanupReplicationStream(context.Context, *connect.Request[v1.CleanupReplicationStreamRequest]) (*connect.Response[v1.CleanupReplicationStreamResponse], error)
+ }
+ 
+ // NewWorkerServiceClient constructs a client for the worker.v1.WorkerService service. By default,
+@@ -123,17 +129,24 @@ func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts
+ 			connect.WithSchema(workerServiceMethods.ByName("PlanReplicationStream")),
+ 			connect.WithClientOptions(opts...),
+ 		),
++		cleanupReplicationStream: connect.NewClient[v1.CleanupReplicationStreamRequest, v1.CleanupReplicationStreamResponse](
++			httpClient,
++			baseURL+WorkerServiceCleanupReplicationStreamProcedure,
++			connect.WithSchema(workerServiceMethods.ByName("CleanupReplicationStream")),
++			connect.WithClientOptions(opts...),
++		),
+ 	}
+ }
+ 
+ // workerServiceClient implements WorkerServiceClient.
+ type workerServiceClient struct {
+-	describe              *connect.Client[v1.DescribeRequest, v1.DescribeResponse]
+-	validate              *connect.Client[v1.ValidateRequest, v1.ValidateResponse]
+-	testConnection        *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
+-	discover              *connect.Client[v1.DiscoverRequest, v1.DiscoverResponse]
+-	inspect               *connect.Client[v1.InspectRequest, v1.InspectResponse]
+-	planReplicationStream *connect.Client[v1.PlanReplicationStreamRequest, v1.PlanReplicationStreamResponse]
++	describe                 *connect.Client[v1.DescribeRequest, v1.DescribeResponse]
++	validate                 *connect.Client[v1.ValidateRequest, v1.ValidateResponse]
++	testConnection           *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
++	discover                 *connect.Client[v1.DiscoverRequest, v1.DiscoverResponse]
++	inspect                  *connect.Client[v1.InspectRequest, v1.InspectResponse]
++	planReplicationStream    *connect.Client[v1.PlanReplicationStreamRequest, v1.PlanReplicationStreamResponse]
++	cleanupReplicationStream *connect.Client[v1.CleanupReplicationStreamRequest, v1.CleanupReplicationStreamResponse]
+ }
+ 
+ // Describe calls worker.v1.WorkerService.Describe.
+@@ -166,6 +179,11 @@ func (c *workerServiceClient) PlanReplicationStream(ctx context.Context, req *co
+ 	return c.planReplicationStream.CallUnary(ctx, req)
+ }
+ 
++// CleanupReplicationStream calls worker.v1.WorkerService.CleanupReplicationStream.
++func (c *workerServiceClient) CleanupReplicationStream(ctx context.Context, req *connect.Request[v1.CleanupReplicationStreamRequest]) (*connect.Response[v1.CleanupReplicationStreamResponse], error) {
++	return c.cleanupReplicationStream.CallUnary(ctx, req)
++}
++
+ // WorkerServiceHandler is an implementation of the worker.v1.WorkerService service.
+ type WorkerServiceHandler interface {
+ 	// Describe lists every registered connector with its full spec.
+@@ -180,6 +198,9 @@ type WorkerServiceHandler interface {
+ 	Inspect(context.Context, *connect.Request[v1.InspectRequest]) (*connect.Response[v1.InspectResponse], error)
+ 	// PlanReplicationStream asks a source to plan its external consumer.
+ 	PlanReplicationStream(context.Context, *connect.Request[v1.PlanReplicationStreamRequest]) (*connect.Response[v1.PlanReplicationStreamResponse], error)
++	// CleanupReplicationStream releases a retired consumer on the source. A
++	// source that keeps no consumer, or one already gone, succeeds.
++	CleanupReplicationStream(context.Context, *connect.Request[v1.CleanupReplicationStreamRequest]) (*connect.Response[v1.CleanupReplicationStreamResponse], error)
+ }
+ 
+ // NewWorkerServiceHandler builds an HTTP handler from the service implementation. It returns the
+@@ -225,6 +246,12 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
+ 		connect.WithSchema(workerServiceMethods.ByName("PlanReplicationStream")),
+ 		connect.WithHandlerOptions(opts...),
+ 	)
++	workerServiceCleanupReplicationStreamHandler := connect.NewUnaryHandler(
++		WorkerServiceCleanupReplicationStreamProcedure,
++		svc.CleanupReplicationStream,
++		connect.WithSchema(workerServiceMethods.ByName("CleanupReplicationStream")),
++		connect.WithHandlerOptions(opts...),
++	)
+ 	return "/worker.v1.WorkerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+ 		switch r.URL.Path {
+ 		case WorkerServiceDescribeProcedure:
+@@ -239,6 +266,8 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
+ 			workerServiceInspectHandler.ServeHTTP(w, r)
+ 		case WorkerServicePlanReplicationStreamProcedure:
+ 			workerServicePlanReplicationStreamHandler.ServeHTTP(w, r)
++		case WorkerServiceCleanupReplicationStreamProcedure:
++			workerServiceCleanupReplicationStreamHandler.ServeHTTP(w, r)
+ 		default:
+ 			http.NotFound(w, r)
+ 		}
+@@ -271,3 +300,7 @@ func (UnimplementedWorkerServiceHandler) Inspect(context.Context, *connect.Reque
+ func (UnimplementedWorkerServiceHandler) PlanReplicationStream(context.Context, *connect.Request[v1.PlanReplicationStreamRequest]) (*connect.Response[v1.PlanReplicationStreamResponse], error) {
+ 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("worker.v1.WorkerService.PlanReplicationStream is not implemented"))
+ }
++
++func (UnimplementedWorkerServiceHandler) CleanupReplicationStream(context.Context, *connect.Request[v1.CleanupReplicationStreamRequest]) (*connect.Response[v1.CleanupReplicationStreamResponse], error) {
++	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("worker.v1.WorkerService.CleanupReplicationStream is not implemented"))
++}
+diff --git a/app/app.go b/app/app.go
+index e48a9db81..71595a03a 100644
+--- a/app/app.go
++++ b/app/app.go
+@@ -42,6 +42,7 @@ import (
+ 	"github.com/galaxy-io/filament/internal/modules/notifier"
+ 	"github.com/galaxy-io/filament/internal/modules/orchestrator"
+ 	"github.com/galaxy-io/filament/internal/modules/scheduler"
++	"github.com/galaxy-io/filament/internal/modules/streamjanitor"
+ 	"github.com/galaxy-io/filament/internal/modules/streamsupervisor"
+ 	"github.com/galaxy-io/filament/internal/modules/tracker"
+ 	"github.com/galaxy-io/filament/internal/modules/webhookretention"
+@@ -218,7 +219,8 @@ func compose(ctx context.Context, cfg Config) (mux *http.ServeMux, mounted []str
+ 	}
+ 	sched := scheduler.New(scheduleStore)
+ 	deps := module.Deps{Bus: cfg.Bus, DataStore: cfg.Store, Secrets: cfg.Secrets, Sources: cfg.Sources, Sinks: cfg.Sinks, Worker: w, Log: cfg.Log, Functions: cfg.functions, FunctionBatch: cfg.functionBatch}
+-	modules := []module.Module{tracker.New(), engine.New(), orch, sched}
++	janitor := streamjanitor.New()
++	modules := []module.Module{tracker.New(), engine.New(), orch, sched, janitor}
+ 	if cfg.notifierEnabled {
+ 		modules = append(modules, notifier.New())
+ 	}
+@@ -250,6 +252,7 @@ func compose(ctx context.Context, cfg Config) (mux *http.ServeMux, mounted []str
+ 	}
+ 	streams.Start(ctx)
+ 	sched.Start(ctx)
++	janitor.Start(ctx)
+ 	if cfg.webhookRetention != nil {
+ 		cfg.webhookRetention.Start(ctx)
+ 	}
+diff --git a/cmd/control-plane/main.go b/cmd/control-plane/main.go
+index 2644425f2..4f3c81b38 100644
+--- a/cmd/control-plane/main.go
++++ b/cmd/control-plane/main.go
+@@ -23,6 +23,7 @@ import (
+ 	"github.com/galaxy-io/filament/internal/modules/notifier"
+ 	"github.com/galaxy-io/filament/internal/modules/reaper"
+ 	"github.com/galaxy-io/filament/internal/modules/scheduler"
++	"github.com/galaxy-io/filament/internal/modules/streamjanitor"
+ 	"github.com/galaxy-io/filament/internal/modules/streamsupervisor"
+ 	"github.com/galaxy-io/filament/internal/modules/tracker"
+ 	"github.com/galaxy-io/filament/internal/modules/webhookretention"
+@@ -94,6 +95,8 @@ func run(ctx context.Context) error {
+ 	}
+ 	sched := scheduler.New(scheduleStore)
+ 	mods, reap := controlModules(sched, dispatcher)
++	janitor := streamjanitor.New()
++	mods = append(mods, janitor)
+ 	retention, err := webhookRetentionFromEnv()
+ 	if err != nil {
+ 		return err
+@@ -121,6 +124,7 @@ func run(ctx context.Context) error {
+ 		defer streams.Close()
+ 	}
+ 	startControlModules(ctx, sched, reap, retention)
++	janitor.Start(ctx)
+ 	healthState.MarkStarted()
+ 	mode := os.Getenv("DISPATCH_MODE")
+ 	if mode == "" {
+diff --git a/connectors/postgres/source/cdc.go b/connectors/postgres/source/cdc.go
+index 942bc632e..332311157 100644
+--- a/connectors/postgres/source/cdc.go
++++ b/connectors/postgres/source/cdc.go
+@@ -51,6 +51,13 @@ func slotHeldByPeer(err error) bool {
+ 	return errors.As(err, &pgErr) && pgErr.Code == "55006"
+ }
+ 
++// slotMissing reports whether a server error is PostgreSQL saying the slot
++// does not exist (SQLSTATE 42704), as when another client dropped it first.
++func slotMissing(err error) bool {
++	var pgErr *pgconn.PgError
++	return errors.As(err, &pgErr) && pgErr.Code == "42704"
++}
++
+ // untilSlotReleased runs op until it stops reporting errSlotHeld or
+ // slotReleaseWait elapses, returning op's last error.
+ func untilSlotReleased(ctx context.Context, op func() error) error {
+@@ -150,8 +157,9 @@ type replicationSlotState struct {
+ 
+ // ExtractChanges replays pgoutput row changes for the selected tables. The
+ // publication is created/expanded by default; set manage_publication=false when
+-// database administration owns it instead. A slot is never dropped automatically:
+-// its stable identity is what makes a later catch-up lossless.
++// database administration owns it instead. Extraction never drops the slot: its
++// stable identity is what makes a later catch-up lossless. Only
++// CleanupReplicationStream releases it, once its stream is retired.
+ //
+ //nolint:gocyclo,funlen // Complex replication protocol handling; refactor deferred.
+ func (s *Source) ExtractChanges(ctx context.Context, sink arrowbatch.Inlet, opts filament.ChangeExtractOpts) error {
+diff --git a/connectors/postgres/source/source.go b/connectors/postgres/source/source.go
+index 1a0490374..0670f26fc 100644
+--- a/connectors/postgres/source/source.go
++++ b/connectors/postgres/source/source.go
+@@ -205,8 +205,8 @@ func (s *Source) BindReplicationStream(config map[string]any, stream filament.Re
+ 	return out, nil
+ }
+ 
+-// CleanupReplicationStream drops a retired logical slot, and the publication
+-// it owned, after its successor has committed. Ownership is read from the
++// CleanupReplicationStream drops a retired logical slot and the publication
++// it owned. Ownership is read from the
+ // stream's own plan, so a connection moved between managed and unmanaged since
+ // neither strands a managed publication nor drops an administrator's. Missing
+ // objects are already clean and therefore succeed.
+@@ -219,7 +219,7 @@ func (s *Source) CleanupReplicationStream(ctx context.Context, stream filament.R
+ 	}
+ 	if _, err := s.pool.Exec(ctx, `SELECT pg_drop_replication_slot(slot_name)
+ 		FROM pg_replication_slots
+-		WHERE slot_name=$1`, stream.ConsumerName); err != nil {
++		WHERE slot_name=$1`, stream.ConsumerName); err != nil && !slotMissing(err) {
+ 		return fmt.Errorf("postgres cdc: drop retired slot %q: %w", stream.ConsumerName, err)
+ 	}
+ 	if managed, _ := stream.ConsumerConfig["manage_publication"].(bool); !managed {
+diff --git a/datastore/postgres/queries/pipeline_resource_checkpoints.sql b/datastore/postgres/queries/pipeline_resource_checkpoints.sql
+index 2b2eac2d2..c7482e751 100644
+--- a/datastore/postgres/queries/pipeline_resource_checkpoints.sql
++++ b/datastore/postgres/queries/pipeline_resource_checkpoints.sql
+@@ -36,11 +36,14 @@ WHERE tenant_id = @tenant_id
+   AND resource_name = @resource_name;
+ 
+ -- name: SaveStreamResourceCheckpoint :execrows
++-- A retired stream (status 1) takes no position: no later run would resume from
++-- it, and saving one would displace its successor's.
+ WITH locked_stream AS MATERIALIZED (
+   SELECT s.id
+   FROM replication_streams AS s
+   WHERE s.id = @replication_stream_id
+     AND s.tenant_id = @tenant_id
++    AND s.status <> 1
+   FOR UPDATE
+ ), target AS MATERIALIZED (
+   SELECT r.id, r.status
+diff --git a/datastore/postgres/queries/replication_streams.sql b/datastore/postgres/queries/replication_streams.sql
+index 115171949..06c784914 100644
+--- a/datastore/postgres/queries/replication_streams.sql
++++ b/datastore/postgres/queries/replication_streams.sql
+@@ -123,3 +123,99 @@ SELECT *
+ FROM replication_stream_resources
+ WHERE replication_stream_id = @replication_stream_id
+ ORDER BY resource_name;
++
++-- name: LockPipelineForReplicationStreamRelease :one
++-- The same row lock run admission takes, including deleted pipelines.
++SELECT id
++FROM pipelines
++WHERE id = @pipeline_id
++  AND tenant_id = @tenant_id
++FOR UPDATE;
++
++-- name: ReplicationStreamAbandoned :one
++-- A bounded stream that has had time to save a position, never did, and that
++-- no run holds, so nothing will read the log its consumer retains.
++SELECT EXISTS (
++  SELECT 1 FROM replication_streams s
++  WHERE s.id = @replication_stream_id
++    AND s.current_run_id IS NULL
++    AND s.created_at < now() - sqlc.arg(age_us)::bigint * interval '1 microsecond'
++    AND NOT EXISTS (
++      SELECT 1
++      FROM replication_stream_resources m
++      JOIN pipeline_resource_checkpoints k ON k.replication_stream_resource_id = m.id
++      WHERE m.replication_stream_id = s.id AND m.status = 2
++    )
++    AND NOT EXISTS (
++      SELECT 1 FROM runs r
++      WHERE r.pipeline_id = s.pipeline_id AND r.tenant_id = s.tenant_id
++        AND coalesce(nullif(r.request->'ReplicationStream'->>'ID', ''), r.request->>'ReplicationStreamID') = s.id::text
++        AND r.status IN (0, 1, 5, 6)
++    )
++);
++
++-- name: ListReleasableReplicationStreams :many
++-- Active bounded streams that no run can continue from: the pipeline or the
++-- source connection is deleted, or no table has a saved position. With
++-- source_connection_id set, every idle stream on that connection is
++-- releasable, since the connection is going away. A stream with a run that may
++-- still execute, or one that ran within the quiet period, is never listed. A
++-- paused or partial run holds its stream only while it can still be resumed.
++SELECT s.id, s.tenant_id, s.pipeline_id
++FROM replication_streams s
++JOIN pipelines p ON p.id = s.pipeline_id AND p.tenant_id = s.tenant_id
++JOIN connections c ON c.id = s.source_connection_id AND c.tenant_id = s.tenant_id
++WHERE s.status = 0
++  AND s.current_run_id IS NULL
++  AND (sqlc.narg(replication_stream_id)::uuid IS NULL OR s.id = sqlc.narg(replication_stream_id))
++  AND CASE
++    WHEN sqlc.narg(source_connection_id)::uuid IS NOT NULL THEN
++      s.tenant_id = sqlc.narg(tenant_id)::uuid AND s.source_connection_id = sqlc.narg(source_connection_id)
++    ELSE p.is_deleted OR c.is_deleted OR NOT EXISTS (
++      SELECT 1
++      FROM replication_stream_resources m
++      JOIN pipeline_resource_checkpoints k ON k.replication_stream_resource_id = m.id
++      WHERE m.replication_stream_id = s.id AND m.status = 2
++    )
++  END
++  AND NOT EXISTS (
++    SELECT 1 FROM runs r
++    WHERE r.pipeline_id = s.pipeline_id AND r.tenant_id = s.tenant_id
++      AND coalesce(nullif(r.request->'ReplicationStream'->>'ID', ''), r.request->>'ReplicationStreamID') = s.id::text
++      AND (r.status IN (0, 1)
++        OR (r.status IN (5, 6) AND NOT (p.is_deleted OR c.is_deleted OR sqlc.narg(source_connection_id)::uuid IS NOT NULL))
++        OR r.updated_at > now() - sqlc.arg(quiet_us)::bigint * interval '1 microsecond')
++  )
++ORDER BY s.id;
++
++-- name: ListUnreleasedReplicationStreams :many
++-- Retired streams whose consumer is still on the source. One that a run or a
++-- live attempt may still be reading is left out. A retired stream cannot be
++-- bound again, so a paused or partial run does not hold it.
++SELECT *
++FROM replication_streams s
++WHERE s.status = 1
++  AND NOT (s.consumer_config @> '{"_filament_cleanup_complete": true}'::jsonb)
++  AND (sqlc.narg(source_connection_id)::uuid IS NULL
++       OR (s.tenant_id = sqlc.narg(tenant_id)::uuid AND s.source_connection_id = sqlc.narg(source_connection_id)))
++  AND NOT EXISTS (
++    SELECT 1 FROM runs r
++    WHERE r.pipeline_id = s.pipeline_id AND r.tenant_id = s.tenant_id
++      AND coalesce(nullif(r.request->'ReplicationStream'->>'ID', ''), r.request->>'ReplicationStreamID') = s.id::text
++      AND r.status IN (0, 1)
++  )
++  AND NOT EXISTS (
++    SELECT 1 FROM stream_attempts a
++    WHERE a.stream_id = s.id AND (a.ended_at IS NULL OR a.termination = 'unproven')
++  )
++ORDER BY s.retired_at, s.id;
++
++-- name: ListConnectionReplicationStreams :many
++-- Every stream on a source connection whose consumer is not released, in any
++-- state.
++SELECT *
++FROM replication_streams
++WHERE tenant_id = @tenant_id
++  AND source_connection_id = @source_connection_id
++  AND NOT (consumer_config @> '{"_filament_cleanup_complete": true}'::jsonb)
++ORDER BY pipeline_id, route_key, generation;
+diff --git a/datastore/postgres/replication_release_test.go b/datastore/postgres/replication_release_test.go
+new file mode 100644
+index 000000000..62940cd60
+--- /dev/null
++++ b/datastore/postgres/replication_release_test.go
+@@ -0,0 +1,370 @@
++package postgres_test
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"testing"
++	"time"
++
++	"github.com/google/uuid"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/checkpoint"
++	"github.com/galaxy-io/filament/datastore/postgres"
++)
++
++type releaseFixture struct {
++	store   *postgres.Store
++	stream  filament.ReplicationStream
++	version string
++	run     filament.RunState
++}
++
++// newReleaseFixture admits one run bound to a new stream, in the given status.
++func newReleaseFixture(t *testing.T, status filament.RunStatus) releaseFixture {
++	t.Helper()
++	s, desired, versions := admissionFixture(t)
++	run := admissionRun(versions[0], desired.Route, status)
++	if err := s.CreateRunWithReplicationStream(context.Background(), run, desired); err != nil {
++		t.Fatal(err)
++	}
++	return releaseFixture{store: s, stream: desired, version: versions[0], run: run}
++}
++
++// savePosition commits a CDC position for one table of the stream.
++func (f releaseFixture) savePosition(t *testing.T) {
++	t.Helper()
++	ctx := context.Background()
++	if _, err := f.store.ReconcileReplicationStreamResources(ctx, f.stream.ID, tenantA, []string{"events"}, "snapshot"); err != nil {
++		t.Fatal(err)
++	}
++	if err := f.store.SaveResourceCheckpoint(ctx, tenantA, filament.ResourceCheckpointState{
++		Key: filament.ResourceCheckpointKey{
++			PipelineID: pipelineOne, PipelineVersionID: f.version, Route: f.stream.Route,
++			Resource: "events", ReplicationStreamID: f.stream.ID,
++		},
++		Run: f.run.Run, Checkpoint: checkpoint.NewStreamDelta("events", "0/10", 1),
++	}); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func (f releaseFixture) exec(t *testing.T, query string, args ...any) {
++	t.Helper()
++	if _, err := f.store.Pool().Exec(context.Background(), query, args...); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// expect retires with filter and checks how many streams were retired and are
++// left for release.
++func (f releaseFixture) expect(t *testing.T, filter filament.ReplicationStreamReleaseFilter, retired, unreleased int) {
++	t.Helper()
++	ctx := context.Background()
++	got, err := f.store.RetireReleasableReplicationStreams(ctx, filter)
++	if err != nil {
++		t.Fatal(err)
++	}
++	streams, err := f.store.ListUnreleasedReplicationStreams(ctx, filter)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got != retired || len(streams) != unreleased {
++		t.Fatalf("retired %d and left %d to release, want %d and %d", got, len(streams), retired, unreleased)
++	}
++}
++
++func TestStore_ReleaseStreamWithoutPosition(t *testing.T) {
++	for _, status := range []filament.RunStatus{filament.RunFailed, filament.RunCanceled, filament.RunCompleted} {
++		t.Run(fmt.Sprint(status), func(t *testing.T) {
++			f := newReleaseFixture(t, status)
++			f.expect(t, filament.ReplicationStreamReleaseFilter{}, 1, 1)
++			if err := f.store.MarkReplicationStreamCleaned(context.Background(), f.stream.ID); err != nil {
++				t.Fatal(err)
++			}
++			f.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++		})
++	}
++}
++
++func TestStore_KeepStreamWithUnfinishedRun(t *testing.T) {
++	for _, status := range []filament.RunStatus{filament.RunRequested, filament.RunRunning, filament.RunPaused, filament.RunPartial} {
++		t.Run(fmt.Sprint(status), func(t *testing.T) {
++			f := newReleaseFixture(t, status)
++			f.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++		})
++	}
++}
++
++// Deleting the pipeline or the source connection ends any chance to resume, so
++// only a run that may still execute holds the stream.
++func TestStore_PausedRunHoldsStreamOnlyWhileResumable(t *testing.T) {
++	ctx := context.Background()
++	connection := filament.ReplicationStreamReleaseFilter{Tenant: tenantA, SourceConnectionID: connectionOne}
++	for _, status := range []filament.RunStatus{filament.RunRequested, filament.RunRunning, filament.RunPaused, filament.RunPartial} {
++		want := 0
++		if status == filament.RunPaused || status == filament.RunPartial {
++			want = 1
++		}
++		t.Run(fmt.Sprintf("pipeline deleted %v", status), func(t *testing.T) {
++			f := newReleaseFixture(t, status)
++			if err := f.store.DeletePipeline(ctx, tenantA, pipelineOne); err != nil {
++				t.Fatal(err)
++			}
++			f.expect(t, filament.ReplicationStreamReleaseFilter{}, want, want)
++		})
++		t.Run(fmt.Sprintf("connection going away %v", status), func(t *testing.T) {
++			f := newReleaseFixture(t, status)
++			f.expect(t, connection, want, want)
++		})
++	}
++}
++
++// A connection can be deleted while a run is still reading one of its streams.
++// The stream is released once that run ends.
++func TestStore_ReleaseStreamOfADeletedConnection(t *testing.T) {
++	ctx := context.Background()
++	f := newReleaseFixture(t, filament.RunRunning)
++	f.savePosition(t)
++	left, err := f.store.ListConnectionReplicationStreams(ctx, tenantA, connectionOne)
++	if err != nil || len(left) != 1 || left[0].ID != f.stream.ID {
++		t.Fatalf("streams on the connection = %+v, %v", left, err)
++	}
++	if err := f.store.DeleteConnection(ctx, tenantA, connectionOne); err != nil {
++		t.Fatal(err)
++	}
++	f.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++	f.exec(t, "UPDATE runs SET status = $1", int16(filament.RunCompleted))
++	f.expect(t, filament.ReplicationStreamReleaseFilter{}, 1, 1)
++	if err := f.store.MarkReplicationStreamCleaned(ctx, f.stream.ID); err != nil {
++		t.Fatal(err)
++	}
++	left, err = f.store.ListConnectionReplicationStreams(ctx, tenantA, connectionOne)
++	if err != nil || len(left) != 0 {
++		t.Fatalf("streams on the connection = %+v, %v", left, err)
++	}
++}
++
++// A run that ended a moment ago may still have a worker winding down, or be
++// retried at once on the same stream.
++func TestStore_KeepStreamDuringQuietPeriod(t *testing.T) {
++	f := newReleaseFixture(t, filament.RunFailed)
++	f.expect(t, filament.ReplicationStreamReleaseFilter{Quiet: time.Hour}, 0, 0)
++	f.exec(t, "UPDATE runs SET updated_at = now() - interval '2 hours'")
++	f.expect(t, filament.ReplicationStreamReleaseFilter{Quiet: time.Hour}, 1, 1)
++}
++
++func TestStore_SavedPositionKeepsStreamUntilPipelineOrConnectionGoes(t *testing.T) {
++	ctx := context.Background()
++	t.Run("kept", func(t *testing.T) {
++		f := newReleaseFixture(t, filament.RunFailed)
++		f.savePosition(t)
++		f.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++		// Another connection, or another tenant's view of this one, releases nothing.
++		f.expect(t, filament.ReplicationStreamReleaseFilter{Tenant: tenantA, SourceConnectionID: connectionTwo}, 0, 0)
++		f.expect(t, filament.ReplicationStreamReleaseFilter{Tenant: filament.TenantID(uuid.NewString()), SourceConnectionID: connectionOne}, 0, 0)
++	})
++	t.Run("pipeline deleted", func(t *testing.T) {
++		f := newReleaseFixture(t, filament.RunCompleted)
++		f.savePosition(t)
++		if err := f.store.DeletePipeline(ctx, tenantA, pipelineOne); err != nil {
++			t.Fatal(err)
++		}
++		f.expect(t, filament.ReplicationStreamReleaseFilter{}, 1, 1)
++	})
++	t.Run("connection going away", func(t *testing.T) {
++		f := newReleaseFixture(t, filament.RunCompleted)
++		f.savePosition(t)
++		f.expect(t, filament.ReplicationStreamReleaseFilter{Tenant: tenantA, SourceConnectionID: connectionOne}, 1, 1)
++	})
++}
++
++// A stream a config change retired is released once nothing is reading it.
++func TestStore_ReleaseRetiredStreamWaitsForItsRuns(t *testing.T) {
++	f := newReleaseFixture(t, filament.RunRunning)
++	f.exec(t, "UPDATE replication_streams SET status = 1, retired_at = now() WHERE id = $1", f.stream.ID)
++	f.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++	f.exec(t, "UPDATE runs SET status = $1", int16(filament.RunCompleted))
++	f.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 1)
++}
++
++func TestStore_KeepContinuousStream(t *testing.T) {
++	f := newRuntimeFixture(t)
++	release := releaseFixture{store: f.store}
++	release.exec(t, "UPDATE runs SET status = $1", int16(filament.RunFailed))
++	release.exec(t, "UPDATE replication_stream_resources SET status = 0")
++	release.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++
++	// A retired generation is left alone while an attempt may still be live.
++	f.start(t)
++	release.exec(t, "UPDATE replication_streams SET status = 1, retired_at = now(), current_run_id = NULL, run_spec = NULL, desired_revision = 0, desired_state = 'stopped', last_epoch = 0")
++	release.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 0)
++	release.exec(t, "UPDATE stream_attempts SET ended_at = now(), termination = 'clean'")
++	release.expect(t, filament.ReplicationStreamReleaseFilter{}, 0, 1)
++}
++
++// A route whose runs keep failing may never be quiet, so the next run admitted
++// takes a new stream and leaves the old one to be released.
++func TestStore_AdmissionReplacesAnAbandonedStream(t *testing.T) {
++	for _, tt := range []struct {
++		name     string
++		age      string
++		position bool
++		replaced bool
++	}{
++		{name: "old without a position", age: "11 minutes", replaced: true},
++		{name: "young without a position", age: "9 minutes"},
++		{name: "old with a position", age: "11 minutes", position: true},
++	} {
++		t.Run(tt.name, func(t *testing.T) {
++			ctx := context.Background()
++			f := newReleaseFixture(t, filament.RunFailed)
++			if tt.position {
++				f.savePosition(t)
++			}
++			f.exec(t, "UPDATE replication_streams SET created_at = now() - $1::interval", tt.age)
++
++			candidate := f.stream
++			candidate.ID, candidate.ConsumerName = uuid.NewString(), "successor"
++			run := admissionRun(f.version, f.stream.Route, filament.RunRequested)
++			if err := f.store.CreateRunWithReplicationStream(ctx, run, candidate); err != nil {
++				t.Fatal(err)
++			}
++			admitted, err := f.store.LoadRun(ctx, tenantA, run.Run)
++			if err != nil {
++				t.Fatal(err)
++			}
++			want := f.stream.ID
++			if tt.replaced {
++				want = candidate.ID
++			}
++			if got := admitted.Request.ReplicationStream.ID; got != want {
++				t.Fatalf("admitted on stream %q, want %q", got, want)
++			}
++			streams, err := f.store.ListUnreleasedReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{})
++			if err != nil {
++				t.Fatal(err)
++			}
++			// The old stream is releasable while the new run is still queued.
++			if tt.replaced != (len(streams) == 1) {
++				t.Fatalf("%d streams to release", len(streams))
++			}
++		})
++	}
++}
++
++// A run can finish after its stream was given up. Its position is refused, and
++// the successor keeps the one it already saved for the same table.
++func TestStore_RetiredStreamTakesNoPosition(t *testing.T) {
++	ctx := context.Background()
++	f := newReleaseFixture(t, filament.RunFailed)
++	f.savePosition(t)
++	f.exec(t, "UPDATE replication_streams SET status = 1, retired_at = now() WHERE id = $1", f.stream.ID)
++
++	successor := f.stream
++	successor.ID, successor.ConsumerName = uuid.NewString(), "successor"
++	run := admissionRun(f.version, f.stream.Route, filament.RunRequested)
++	if err := f.store.CreateRunWithReplicationStream(ctx, run, successor); err != nil {
++		t.Fatal(err)
++	}
++	next := releaseFixture{store: f.store, stream: successor, version: f.version, run: run}
++	next.savePosition(t)
++
++	key := filament.ResourceCheckpointKey{
++		PipelineID: pipelineOne, PipelineVersionID: f.version, Route: f.stream.Route,
++		Resource: "events", ReplicationStreamID: f.stream.ID,
++	}
++	err := f.store.SaveResourceCheckpoint(ctx, tenantA, filament.ResourceCheckpointState{
++		Key: key, Run: f.run.Run, Checkpoint: checkpoint.NewStreamDelta("events", "0/20", 2),
++	})
++	if !errors.Is(err, filament.ErrStreamRetired) {
++		t.Fatalf("save on a retired stream: %v, want ErrStreamRetired", err)
++	}
++	key.ReplicationStreamID = successor.ID
++	if _, err := f.store.LoadResourceCheckpoint(ctx, tenantA, key); err != nil {
++		t.Fatalf("the successor lost its position: %v", err)
++	}
++}
++
++// Retirement waits on the lock admission holds, then sees the run admitted
++// under it.
++func TestStore_ReleaseRechecksUnderAdmissionLock(t *testing.T) {
++	ctx := context.Background()
++	f := newReleaseFixture(t, filament.RunFailed)
++
++	tx, err := f.store.Pool().Begin(ctx)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = tx.Rollback(ctx) }()
++	if _, err := tx.Exec(ctx, "SELECT id FROM pipelines WHERE id = $1 FOR UPDATE", pipelineOne); err != nil {
++		t.Fatal(err)
++	}
++
++	type result struct {
++		retired int
++		err     error
++	}
++	done := make(chan result, 1)
++	go func() {
++		retired, err := f.store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{})
++		done <- result{retired, err}
++	}()
++
++	deadline := time.Now().Add(10 * time.Second)
++	for waiting := false; !waiting; {
++		if err := f.store.Pool().QueryRow(ctx,
++			"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')").Scan(&waiting); err != nil {
++			t.Fatal(err)
++		}
++		if time.Now().After(deadline) {
++			t.Fatal("retirement never waited for the pipeline lock")
++		}
++		time.Sleep(10 * time.Millisecond)
++	}
++	if _, err := tx.Exec(ctx, "UPDATE runs SET status = $1", int16(filament.RunRequested)); err != nil {
++		t.Fatal(err)
++	}
++	if err := tx.Commit(ctx); err != nil {
++		t.Fatal(err)
++	}
++
++	got := <-done
++	if got.err != nil || got.retired != 0 {
++		t.Fatalf("retired %d, err %v, want the admitted run to keep its stream", got.retired, got.err)
++	}
++}
++
++// Whichever wins, an admitted run is bound to an active stream.
++func TestStore_AdmissionRacingReleaseBindsAnActiveStream(t *testing.T) {
++	ctx := context.Background()
++	for range 10 {
++		f := newReleaseFixture(t, filament.RunFailed)
++		retired := make(chan error, 1)
++		go func() {
++			_, err := f.store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{})
++			retired <- err
++		}()
++		candidate := f.stream
++		candidate.ID, candidate.ConsumerName = uuid.NewString(), "successor"
++		run := admissionRun(f.version, f.stream.Route, filament.RunRequested)
++		if err := f.store.CreateRunWithReplicationStream(ctx, run, candidate); err != nil {
++			t.Fatal(err)
++		}
++		if err := <-retired; err != nil {
++			t.Fatal(err)
++		}
++		admitted, err := f.store.LoadRun(ctx, tenantA, run.Run)
++		if err != nil {
++			t.Fatal(err)
++		}
++		bound, err := f.store.LoadReplicationStream(ctx, admitted.Request.ReplicationStream.ID)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if bound.Status != filament.ReplicationStreamActive {
++			t.Fatalf("admitted run is bound to stream %q in status %d", bound.ID, bound.Status)
++		}
++	}
++}
+diff --git a/datastore/postgres/replication_streams.go b/datastore/postgres/replication_streams.go
+index 477b2b42f..c3e1e5d2d 100644
+--- a/datastore/postgres/replication_streams.go
++++ b/datastore/postgres/replication_streams.go
+@@ -8,6 +8,7 @@ import (
+ 	"fmt"
+ 	"slices"
+ 	"strings"
++	"time"
+ 
+ 	"github.com/jackc/pgx/v5"
+ 
+@@ -16,9 +17,15 @@ import (
+ 	"github.com/galaxy-io/filament/streamkit"
+ )
+ 
++// abandonedStreamAge is how long a bounded stream may go without a saved
++// position before admission replaces it. The release sweep waits for a route to
++// fall quiet, which a route that fails on every run may never do.
++const abandonedStreamAge = 10 * time.Minute
++
+ // ResolveReplicationStream reuses the active route generation when its
+-// continuity fingerprint matches. Otherwise it retires that generation and
+-// creates the caller-supplied stream as the next generation atomically.
++// continuity fingerprint matches and it is not abandoned. Otherwise it retires
++// that generation and creates the caller-supplied stream as the next generation
++// atomically.
+ func (s *Store) ResolveReplicationStream(ctx context.Context, desired filament.ReplicationStream) (filament.ReplicationStream, error) {
+ 	tx, err := s.pool.Begin(ctx)
+ 	if err != nil {
+@@ -66,11 +73,15 @@ func resolveReplicationStream(ctx context.Context, q *sqlcgen.Queries, desired f
+ 	})
+ 	if err == nil {
+ 		if current.ContinuityFingerprint == desired.ContinuityFingerprint {
+-			stream, err := replicationStreamFromRow(current)
++			abandoned, err := q.ReplicationStreamAbandoned(ctx, sqlcgen.ReplicationStreamAbandonedParams{
++				ReplicationStreamID: current.ID, AgeUs: abandonedStreamAge.Microseconds(),
++			})
+ 			if err != nil {
+-				return filament.ReplicationStream{}, err
++				return filament.ReplicationStream{}, fmt.Errorf("datastore/postgres: inspect replication stream progress: %w", err)
++			}
++			if !abandoned {
++				return replicationStreamFromRow(current)
+ 			}
+-			return stream, nil
+ 		}
+ 	} else if !errors.Is(err, pgx.ErrNoRows) {
+ 		return filament.ReplicationStream{}, fmt.Errorf("datastore/postgres: load active replication stream: %w", err)
+@@ -124,15 +135,7 @@ func (s *Store) ListRetiredReplicationStreams(ctx context.Context, pipelineID, r
+ 	if err != nil {
+ 		return nil, fmt.Errorf("datastore/postgres: list retired replication streams: %w", err)
+ 	}
+-	out := make([]filament.ReplicationStream, 0, len(rows))
+-	for _, row := range rows {
+-		stream, err := replicationStreamFromRow(row)
+-		if err != nil {
+-			return nil, err
+-		}
+-		out = append(out, stream)
+-	}
+-	return out, nil
++	return replicationStreamsFromRows(rows)
+ }
+ 
+ // MarkReplicationStreamCleaned removes a retired generation from subsequent
+@@ -144,6 +147,86 @@ func (s *Store) MarkReplicationStreamCleaned(ctx context.Context, id string) err
+ 	return nil
+ }
+ 
++var _ filament.ReplicationStreamReleaseStore = (*Store)(nil)
++
++// RetireReleasableReplicationStreams retires the streams no run can continue
++// from. Each candidate is checked again under the pipeline lock run admission
++// takes, so a run admitted meanwhile keeps its stream.
++func (s *Store) RetireReleasableReplicationStreams(ctx context.Context, filter filament.ReplicationStreamReleaseFilter) (int, error) {
++	params := sqlcgen.ListReleasableReplicationStreamsParams{
++		TenantID:           toText(string(filter.Tenant)),
++		SourceConnectionID: toText(filter.SourceConnectionID),
++		QuietUs:            filter.Quiet.Microseconds(),
++	}
++	candidates, err := s.q.ListReleasableReplicationStreams(ctx, params)
++	if err != nil {
++		return 0, fmt.Errorf("datastore/postgres: list releasable replication streams: %w", err)
++	}
++	retired := 0
++	var failures []error
++	for _, candidate := range candidates {
++		params.ReplicationStreamID = toText(candidate.ID)
++		ok, err := s.retireReleasable(ctx, candidate, params)
++		if err != nil {
++			failures = append(failures, fmt.Errorf("datastore/postgres: retire replication stream %q: %w", candidate.ID, err))
++			continue
++		}
++		if ok {
++			retired++
++		}
++	}
++	return retired, errors.Join(failures...)
++}
++
++func (s *Store) retireReleasable(ctx context.Context, candidate *sqlcgen.ListReleasableReplicationStreamsRow, params sqlcgen.ListReleasableReplicationStreamsParams) (bool, error) {
++	tx, err := s.pool.Begin(ctx)
++	if err != nil {
++		return false, err
++	}
++	defer func() { _ = tx.Rollback(ctx) }()
++	q := s.q.WithTx(tx)
++	if _, err := q.LockPipelineForReplicationStreamRelease(ctx, sqlcgen.LockPipelineForReplicationStreamReleaseParams{
++		PipelineID: candidate.PipelineID, TenantID: candidate.TenantID,
++	}); err != nil {
++		return false, err
++	}
++	still, err := q.ListReleasableReplicationStreams(ctx, params)
++	if err != nil || len(still) == 0 {
++		return false, err
++	}
++	if err := q.RetireReplicationStream(ctx, candidate.ID); err != nil {
++		return false, err
++	}
++	if err := tx.Commit(ctx); err != nil {
++		return false, err
++	}
++	return true, nil
++}
++
++// ListUnreleasedReplicationStreams returns retired streams that no run is
++// using and whose consumer has not been released.
++func (s *Store) ListUnreleasedReplicationStreams(ctx context.Context, filter filament.ReplicationStreamReleaseFilter) ([]filament.ReplicationStream, error) {
++	rows, err := s.q.ListUnreleasedReplicationStreams(ctx, sqlcgen.ListUnreleasedReplicationStreamsParams{
++		TenantID: toText(string(filter.Tenant)), SourceConnectionID: toText(filter.SourceConnectionID),
++	})
++	if err != nil {
++		return nil, fmt.Errorf("datastore/postgres: list unreleased replication streams: %w", err)
++	}
++	return replicationStreamsFromRows(rows)
++}
++
++// ListConnectionReplicationStreams returns every stream on a source
++// connection whose consumer has not been released.
++func (s *Store) ListConnectionReplicationStreams(ctx context.Context, tenant filament.TenantID, connectionID string) ([]filament.ReplicationStream, error) {
++	rows, err := s.q.ListConnectionReplicationStreams(ctx, sqlcgen.ListConnectionReplicationStreamsParams{
++		TenantID: string(tenant), SourceConnectionID: connectionID,
++	})
++	if err != nil {
++		return nil, fmt.Errorf("datastore/postgres: list connection replication streams: %w", err)
++	}
++	return replicationStreamsFromRows(rows)
++}
++
+ // ReconcileReplicationStreamResources records the complete desired membership
+ // of a stream. New and re-added names are pending; omitted names are retired.
+ func (s *Store) ReconcileReplicationStreamResources(ctx context.Context, streamID string, tenant filament.TenantID, resources []string, bootstrapMode string) ([]filament.ReplicationStreamResource, error) {
+@@ -317,6 +400,18 @@ func replicationStreamFromRow(row *sqlcgen.ReplicationStream) (filament.Replicat
+ 	}, nil
+ }
+ 
++func replicationStreamsFromRows(rows []*sqlcgen.ReplicationStream) ([]filament.ReplicationStream, error) {
++	out := make([]filament.ReplicationStream, 0, len(rows))
++	for _, row := range rows {
++		stream, err := replicationStreamFromRow(row)
++		if err != nil {
++			return nil, err
++		}
++		out = append(out, stream)
++	}
++	return out, nil
++}
++
+ func replicationStreamResourcesFromRows(rows []*sqlcgen.ReplicationStreamResource) ([]filament.ReplicationStreamResource, error) {
+ 	out := make([]filament.ReplicationStreamResource, 0, len(rows))
+ 	for _, row := range rows {
+diff --git a/datastore/postgres/sqlcgen/pipeline_resource_checkpoints.sql.go b/datastore/postgres/sqlcgen/pipeline_resource_checkpoints.sql.go
+index 31d80da47..ed3c3da13 100644
+--- a/datastore/postgres/sqlcgen/pipeline_resource_checkpoints.sql.go
++++ b/datastore/postgres/sqlcgen/pipeline_resource_checkpoints.sql.go
+@@ -287,6 +287,7 @@ WITH locked_stream AS MATERIALIZED (
+   FROM replication_streams AS s
+   WHERE s.id = $7
+     AND s.tenant_id = $8
++    AND s.status <> 1
+   FOR UPDATE
+ ), target AS MATERIALIZED (
+   SELECT r.id, r.status
+@@ -356,6 +357,8 @@ type SaveStreamResourceCheckpointParams struct {
+ 	TenantID            string
+ }
+ 
++// A retired stream (status 1) takes no position: no later run would resume from
++// it, and saving one would displace its successor's.
+ func (q *Queries) SaveStreamResourceCheckpoint(ctx context.Context, arg SaveStreamResourceCheckpointParams) (int64, error) {
+ 	result, err := q.db.Exec(ctx, saveStreamResourceCheckpoint,
+ 		arg.PipelineID,
+diff --git a/datastore/postgres/sqlcgen/replication_streams.sql.go b/datastore/postgres/sqlcgen/replication_streams.sql.go
+index 7bf69227b..9a6471d0e 100644
+--- a/datastore/postgres/sqlcgen/replication_streams.sql.go
++++ b/datastore/postgres/sqlcgen/replication_streams.sql.go
+@@ -7,6 +7,8 @@ package sqlcgen
+ 
+ import (
+ 	"context"
++
++	"github.com/jackc/pgx/v5/pgtype"
+ )
+ 
+ const bumpReplicationStreamMembershipRevision = `-- name: BumpReplicationStreamMembershipRevision :exec
+@@ -185,6 +187,141 @@ func (q *Queries) GetReplicationStream(ctx context.Context, replicationStreamID
+ 	return &i, err
+ }
+ 
++const listConnectionReplicationStreams = `-- name: ListConnectionReplicationStreams :many
++SELECT id, tenant_id, pipeline_id, route_key, generation, source_connection_id, sink_connection_id, consumer_name, consumer_config, continuity_fingerprint, status, created_from_pipeline_version_id, error, retired_at, created_by_user_id, updated_by_user_id, deleted_by_user_id, created_at, updated_at, membership_revision, current_run_id, desired_state, desired_revision, run_spec, last_epoch
++FROM replication_streams
++WHERE tenant_id = $1
++  AND source_connection_id = $2
++  AND NOT (consumer_config @> '{"_filament_cleanup_complete": true}'::jsonb)
++ORDER BY pipeline_id, route_key, generation
++`
++
++type ListConnectionReplicationStreamsParams struct {
++	TenantID           string
++	SourceConnectionID string
++}
++
++// Every stream on a source connection whose consumer is not released, in any
++// state.
++func (q *Queries) ListConnectionReplicationStreams(ctx context.Context, arg ListConnectionReplicationStreamsParams) ([]*ReplicationStream, error) {
++	rows, err := q.db.Query(ctx, listConnectionReplicationStreams, arg.TenantID, arg.SourceConnectionID)
++	if err != nil {
++		return nil, err
++	}
++	defer rows.Close()
++	var items []*ReplicationStream
++	for rows.Next() {
++		var i ReplicationStream
++		if err := rows.Scan(
++			&i.ID,
++			&i.TenantID,
++			&i.PipelineID,
++			&i.RouteKey,
++			&i.Generation,
++			&i.SourceConnectionID,
++			&i.SinkConnectionID,
++			&i.ConsumerName,
++			&i.ConsumerConfig,
++			&i.ContinuityFingerprint,
++			&i.Status,
++			&i.CreatedFromPipelineVersionID,
++			&i.Error,
++			&i.RetiredAt,
++			&i.CreatedByUserID,
++			&i.UpdatedByUserID,
++			&i.DeletedByUserID,
++			&i.CreatedAt,
++			&i.UpdatedAt,
++			&i.MembershipRevision,
++			&i.CurrentRunID,
++			&i.DesiredState,
++			&i.DesiredRevision,
++			&i.RunSpec,
++			&i.LastEpoch,
++		); err != nil {
++			return nil, err
++		}
++		items = append(items, &i)
++	}
++	if err := rows.Err(); err != nil {
++		return nil, err
++	}
++	return items, nil
++}
++
++const listReleasableReplicationStreams = `-- name: ListReleasableReplicationStreams :many
++SELECT s.id, s.tenant_id, s.pipeline_id
++FROM replication_streams s
++JOIN pipelines p ON p.id = s.pipeline_id AND p.tenant_id = s.tenant_id
++JOIN connections c ON c.id = s.source_connection_id AND c.tenant_id = s.tenant_id
++WHERE s.status = 0
++  AND s.current_run_id IS NULL
++  AND ($1::uuid IS NULL OR s.id = $1)
++  AND CASE
++    WHEN $2::uuid IS NOT NULL THEN
++      s.tenant_id = $3::uuid AND s.source_connection_id = $2
++    ELSE p.is_deleted OR c.is_deleted OR NOT EXISTS (
++      SELECT 1
++      FROM replication_stream_resources m
++      JOIN pipeline_resource_checkpoints k ON k.replication_stream_resource_id = m.id
++      WHERE m.replication_stream_id = s.id AND m.status = 2
++    )
++  END
++  AND NOT EXISTS (
++    SELECT 1 FROM runs r
++    WHERE r.pipeline_id = s.pipeline_id AND r.tenant_id = s.tenant_id
++      AND coalesce(nullif(r.request->'ReplicationStream'->>'ID', ''), r.request->>'ReplicationStreamID') = s.id::text
++      AND (r.status IN (0, 1)
++        OR (r.status IN (5, 6) AND NOT (p.is_deleted OR c.is_deleted OR $2::uuid IS NOT NULL))
++        OR r.updated_at > now() - $4::bigint * interval '1 microsecond')
++  )
++ORDER BY s.id
++`
++
++type ListReleasableReplicationStreamsParams struct {
++	ReplicationStreamID pgtype.Text
++	SourceConnectionID  pgtype.Text
++	TenantID            pgtype.Text
++	QuietUs             int64
++}
++
++type ListReleasableReplicationStreamsRow struct {
++	ID         string
++	TenantID   string
++	PipelineID string
++}
++
++// Active bounded streams that no run can continue from: the pipeline or the
++// source connection is deleted, or no table has a saved position. With
++// source_connection_id set, every idle stream on that connection is
++// releasable, since the connection is going away. A stream with a run that may
++// still execute, or one that ran within the quiet period, is never listed. A
++// paused or partial run holds its stream only while it can still be resumed.
++func (q *Queries) ListReleasableReplicationStreams(ctx context.Context, arg ListReleasableReplicationStreamsParams) ([]*ListReleasableReplicationStreamsRow, error) {
++	rows, err := q.db.Query(ctx, listReleasableReplicationStreams,
++		arg.ReplicationStreamID,
++		arg.SourceConnectionID,
++		arg.TenantID,
++		arg.QuietUs,
++	)
++	if err != nil {
++		return nil, err
++	}
++	defer rows.Close()
++	var items []*ListReleasableReplicationStreamsRow
++	for rows.Next() {
++		var i ListReleasableReplicationStreamsRow
++		if err := rows.Scan(&i.ID, &i.TenantID, &i.PipelineID); err != nil {
++			return nil, err
++		}
++		items = append(items, &i)
++	}
++	if err := rows.Err(); err != nil {
++		return nil, err
++	}
++	return items, nil
++}
++
+ const listReplicationStreamResources = `-- name: ListReplicationStreamResources :many
+ SELECT id, replication_stream_id, tenant_id, resource_name, status, bootstrap_mode, bootstrap_config, schema_fingerprint, bootstrap_run_id, bootstrap_started_at, activated_at, retired_at, error, created_by_user_id, updated_by_user_id, deleted_by_user_id, created_at, updated_at
+ FROM replication_stream_resources
+@@ -292,6 +429,80 @@ func (q *Queries) ListRetiredReplicationStreamsForRoute(ctx context.Context, arg
+ 	return items, nil
+ }
+ 
++const listUnreleasedReplicationStreams = `-- name: ListUnreleasedReplicationStreams :many
++SELECT id, tenant_id, pipeline_id, route_key, generation, source_connection_id, sink_connection_id, consumer_name, consumer_config, continuity_fingerprint, status, created_from_pipeline_version_id, error, retired_at, created_by_user_id, updated_by_user_id, deleted_by_user_id, created_at, updated_at, membership_revision, current_run_id, desired_state, desired_revision, run_spec, last_epoch
++FROM replication_streams s
++WHERE s.status = 1
++  AND NOT (s.consumer_config @> '{"_filament_cleanup_complete": true}'::jsonb)
++  AND ($1::uuid IS NULL
++       OR (s.tenant_id = $2::uuid AND s.source_connection_id = $1))
++  AND NOT EXISTS (
++    SELECT 1 FROM runs r
++    WHERE r.pipeline_id = s.pipeline_id AND r.tenant_id = s.tenant_id
++      AND coalesce(nullif(r.request->'ReplicationStream'->>'ID', ''), r.request->>'ReplicationStreamID') = s.id::text
++      AND r.status IN (0, 1)
++  )
++  AND NOT EXISTS (
++    SELECT 1 FROM stream_attempts a
++    WHERE a.stream_id = s.id AND (a.ended_at IS NULL OR a.termination = 'unproven')
++  )
++ORDER BY s.retired_at, s.id
++`
++
++type ListUnreleasedReplicationStreamsParams struct {
++	SourceConnectionID pgtype.Text
++	TenantID           pgtype.Text
++}
++
++// Retired streams whose consumer is still on the source. One that a run or a
++// live attempt may still be reading is left out. A retired stream cannot be
++// bound again, so a paused or partial run does not hold it.
++func (q *Queries) ListUnreleasedReplicationStreams(ctx context.Context, arg ListUnreleasedReplicationStreamsParams) ([]*ReplicationStream, error) {
++	rows, err := q.db.Query(ctx, listUnreleasedReplicationStreams, arg.SourceConnectionID, arg.TenantID)
++	if err != nil {
++		return nil, err
++	}
++	defer rows.Close()
++	var items []*ReplicationStream
++	for rows.Next() {
++		var i ReplicationStream
++		if err := rows.Scan(
++			&i.ID,
++			&i.TenantID,
++			&i.PipelineID,
++			&i.RouteKey,
++			&i.Generation,
++			&i.SourceConnectionID,
++			&i.SinkConnectionID,
++			&i.ConsumerName,
++			&i.ConsumerConfig,
++			&i.ContinuityFingerprint,
++			&i.Status,
++			&i.CreatedFromPipelineVersionID,
++			&i.Error,
++			&i.RetiredAt,
++			&i.CreatedByUserID,
++			&i.UpdatedByUserID,
++			&i.DeletedByUserID,
++			&i.CreatedAt,
++			&i.UpdatedAt,
++			&i.MembershipRevision,
++			&i.CurrentRunID,
++			&i.DesiredState,
++			&i.DesiredRevision,
++			&i.RunSpec,
++			&i.LastEpoch,
++		); err != nil {
++			return nil, err
++		}
++		items = append(items, &i)
++	}
++	if err := rows.Err(); err != nil {
++		return nil, err
++	}
++	return items, nil
++}
++
+ const lockPipelineForReplicationStream = `-- name: LockPipelineForReplicationStream :one
+ SELECT id
+ FROM pipelines
+@@ -313,6 +524,27 @@ func (q *Queries) LockPipelineForReplicationStream(ctx context.Context, arg Lock
+ 	return id, err
+ }
+ 
++const lockPipelineForReplicationStreamRelease = `-- name: LockPipelineForReplicationStreamRelease :one
++SELECT id
++FROM pipelines
++WHERE id = $1
++  AND tenant_id = $2
++FOR UPDATE
++`
++
++type LockPipelineForReplicationStreamReleaseParams struct {
++	PipelineID string
++	TenantID   string
++}
++
++// The same row lock run admission takes, including deleted pipelines.
++func (q *Queries) LockPipelineForReplicationStreamRelease(ctx context.Context, arg LockPipelineForReplicationStreamReleaseParams) (string, error) {
++	row := q.db.QueryRow(ctx, lockPipelineForReplicationStreamRelease, arg.PipelineID, arg.TenantID)
++	var id string
++	err := row.Scan(&id)
++	return id, err
++}
++
+ const lockReplicationStream = `-- name: LockReplicationStream :one
+ SELECT id
+ FROM replication_streams
+@@ -366,6 +598,41 @@ func (q *Queries) NextReplicationStreamGeneration(ctx context.Context, arg NextR
+ 	return column_1, err
+ }
+ 
++const replicationStreamAbandoned = `-- name: ReplicationStreamAbandoned :one
++SELECT EXISTS (
++  SELECT 1 FROM replication_streams s
++  WHERE s.id = $1
++    AND s.current_run_id IS NULL
++    AND s.created_at < now() - $2::bigint * interval '1 microsecond'
++    AND NOT EXISTS (
++      SELECT 1
++      FROM replication_stream_resources m
++      JOIN pipeline_resource_checkpoints k ON k.replication_stream_resource_id = m.id
++      WHERE m.replication_stream_id = s.id AND m.status = 2
++    )
++    AND NOT EXISTS (
++      SELECT 1 FROM runs r
++      WHERE r.pipeline_id = s.pipeline_id AND r.tenant_id = s.tenant_id
++        AND coalesce(nullif(r.request->'ReplicationStream'->>'ID', ''), r.request->>'ReplicationStreamID') = s.id::text
++        AND r.status IN (0, 1, 5, 6)
++    )
++)
++`
++
++type ReplicationStreamAbandonedParams struct {
++	ReplicationStreamID string
++	AgeUs               int64
++}
++
++// A bounded stream that has had time to save a position, never did, and that
++// no run holds, so nothing will read the log its consumer retains.
++func (q *Queries) ReplicationStreamAbandoned(ctx context.Context, arg ReplicationStreamAbandonedParams) (bool, error) {
++	row := q.db.QueryRow(ctx, replicationStreamAbandoned, arg.ReplicationStreamID, arg.AgeUs)
++	var exists bool
++	err := row.Scan(&exists)
++	return exists, err
++}
++
+ const retireReplicationStream = `-- name: RetireReplicationStream :exec
+ UPDATE replication_streams
+ SET status = 1, retired_at = now(), error = NULL, updated_at = now()
+diff --git a/datastore/postgres/store.go b/datastore/postgres/store.go
+index 404a19500..12de137c4 100644
+--- a/datastore/postgres/store.go
++++ b/datastore/postgres/store.go
+@@ -644,7 +644,8 @@ func (s *Store) SaveResourceCheckpoint(ctx context.Context, tenant filament.Tena
+ 			Cursor:              cursor, LastRunID: string(state.Run),
+ 		})
+ 		if err == nil && rows == 0 {
+-			return fmt.Errorf("save resource checkpoint %q/%q: %w", state.Key.ReplicationStreamID, state.Key.Resource, filament.ErrNotFound)
++			return fmt.Errorf("save resource checkpoint %q/%q: %w", state.Key.ReplicationStreamID, state.Key.Resource,
++				s.refusedStreamCheckpoint(ctx, tenant, state.Key.ReplicationStreamID))
+ 		}
+ 	} else {
+ 		rows, err = s.q.SaveResourceCheckpoint(ctx, sqlcgen.SaveResourceCheckpointParams{
+@@ -663,6 +664,20 @@ func (s *Store) SaveResourceCheckpoint(ctx context.Context, tenant filament.Tena
+ 	return nil
+ }
+ 
++// refusedStreamCheckpoint says why a stream took no position.
++func (s *Store) refusedStreamCheckpoint(ctx context.Context, tenant filament.TenantID, streamID string) error {
++	stream, err := s.q.GetReplicationStream(ctx, streamID)
++	switch {
++	case errors.Is(err, pgx.ErrNoRows):
++		return filament.ErrNotFound
++	case err != nil:
++		return fmt.Errorf("datastore/postgres: inspect replication stream: %w", err)
++	case stream.TenantID == string(tenant) && filament.ReplicationStreamStatus(stream.Status) == filament.ReplicationStreamRetired:
++		return filament.ErrStreamRetired
++	}
++	return filament.ErrNotFound
++}
++
+ // LoadResourceCheckpoint returns durable cross-run progress for one route and
+ // resource.
+ func (s *Store) LoadResourceCheckpoint(ctx context.Context, tenant filament.TenantID, key filament.ResourceCheckpointKey) (filament.ResourceCheckpointState, error) {
+diff --git a/docs/pages/connectors/sources/postgres.mdx b/docs/pages/connectors/sources/postgres.mdx
+index 68bbfe115..c7a5c1e11 100644
+--- a/docs/pages/connectors/sources/postgres.mdx
++++ b/docs/pages/connectors/sources/postgres.mdx
+@@ -218,7 +218,7 @@ Set these on a pipeline, so two pipelines can read the same connection different
+     **Publications**
+ 
+     - By default the connector creates one publication for each route, named after the route's slot, and keeps its table list current with `publish = 'insert, update, delete'`.
+-    - The publication is dropped with the slot when the route retires.
++    - The publication is dropped whenever Filament drops the slot.
+     - Set `manage_publication=false` and name the `publication` when an administrator provisions one instead.
+ 
+     **Column selection**
+@@ -315,7 +315,22 @@ Set these on a pipeline, so two pipelines can read the same connection different
+   <Accordion title="CDC cases that need care">
+     **Slots**
+ 
+-    - When a successor commits, Filament drops retired slots on the same source connection. If the source connection changed, or the pipeline was deleted without a successor, clean up the old database yourself. The generated consumer name is stored in the control database's `replication_streams.consumer_name` column.
++    A slot holds back WAL until it is read, so Filament drops a bounded route's slot once no later run needs it.
++
++    | Situation | Slot |
++    | --- | --- |
++    | A run fails or is canceled before the route has saved a position | Dropped. The next run starts over |
++    | A run fails after an earlier run saved a position | Kept, so the next run resumes without losing changes |
++    | A run is waiting, running or paused | Kept |
++    | A configuration change replaces the route's slot | Dropped |
++    | The pipeline or its source connection is deleted | Dropped once no run is executing |
++
++    - Starting over loses nothing a kept slot would have delivered. Without a saved position, a run reads the tables again, or with `snapshot_mode=none` starts from the current WAL position.
++    - A route that keeps failing gets a new slot on the first run after ten minutes without a saved position, so a short schedule can't keep an old slot alive.
++    - The control plane drops slots about a minute after their last run ends. It retries with a growing delay while the source can't be reached.
++    - Under `DISPATCH_MODE=worker` a run that stops reporting is marked failed while it may still be executing. If Filament has already given up the run's slot when it finishes, the run fails without saving a position.
++    - A continuous pipeline keeps its slot after you stop or delete it. [Drop it yourself](/pages/how-to/troubleshooting#postgresql-cdc).
++    - Filament drops a slot using the source connection as it is now. If you point a connection at another database, clean up the old one yourself.
+     - A "slot is active" error means another client still holds the route's slot.
+     - A checkpoint older than the slot's confirmed position is a hard error. The WAL was consumed by another client, and the stream can't be replayed.
+ 
+diff --git a/docs/pages/guides/deployment/metrics.mdx b/docs/pages/guides/deployment/metrics.mdx
+index eef0aaf0c..f53221dfc 100644
+--- a/docs/pages/guides/deployment/metrics.mdx
++++ b/docs/pages/guides/deployment/metrics.mdx
+@@ -107,6 +107,16 @@ The scheduler in the control plane records these.
+ | `filament.schedule.submit.failures`<br/><span className="gx-cell-note">Scheduled runs that could not be requested</span> | Counter | `{failure}` |  |
+ | `filament.schedule.reconcile.failures`<br/><span className="gx-cell-note">Schedule reconciliations that failed</span> | Counter | `{failure}` |  |
+ 
++## Replication slots
++
++The control plane records these as it drops the source-side consumers no run
++needs any more, such as a PostgreSQL replication slot.
++
++| Metric | Type | Unit | Attributes |
++|---|---|---|---|
++| `filament.replication.releases`<br/><span className="gx-cell-note">Retired replication streams whose consumer is confirmed gone from the source</span> | Counter | `{stream}` |  |
++| `filament.replication.release.failures`<br/><span className="gx-cell-note">Attempts to drop a consumer that failed, which leaves the source retaining its log</span> | Counter | `{failure}` |  |
++
+ ## Webhooks
+ 
+ The server counts deliveries as it receives them. The control plane reports the inbox on each retention sweep, and workers count the deliveries they cannot read.
+diff --git a/docs/pages/how-to/troubleshooting.mdx b/docs/pages/how-to/troubleshooting.mdx
+index c4a7664a8..df3e375e0 100644
+--- a/docs/pages/how-to/troubleshooting.mdx
++++ b/docs/pages/how-to/troubleshooting.mdx
+@@ -134,11 +134,46 @@ run.
+     **Fix.** `ALTER TABLE <table> REPLICA IDENTITY FULL;`
+   </Accordion>
+   <Accordion title="WAL keeps growing on the source">
+-    **Cause.** A replication slot is not being read, often from a deleted pipeline.
++    **Cause.** A replication slot is not being read. Filament
++    [drops the slots it no longer needs](/pages/connectors/sources/postgres), but
++    a slot stays in these cases.
++
++    - A pipeline with a saved position is paused, unscheduled or failing on every run.
++    - A continuous pipeline was stopped or deleted.
++    - A pipeline no longer uses the route, for example after you replaced its sink
++      or switched the source to standard replication.
++    - The source could not be reached when Filament tried to drop the slot. The
++      control plane logs `streamjanitor.stream.release_failed` and keeps retrying.
++      It logs `streamjanitor.stream.abandoned` or the server logs
++      `server.connection.release_failed` when the connection was deleted.
++
++    **Fix.** If you still need the pipeline, get it running again. Otherwise drop
++    the slot yourself. First find the slots and how much WAL each one holds on
++    the source.
++
++    ```sql PostgreSQL
++    SELECT slot_name, active,
++           pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal
++    FROM pg_replication_slots
++    WHERE slot_name LIKE 'filament%';
++    ```
++
++    Then match each name to its pipeline in Filament's control database.
++
++    ```sql Control database
++    SELECT s.consumer_name, p.id AS pipeline_id, p.name, p.is_deleted
++    FROM replication_streams s
++    JOIN pipelines p ON p.id = s.pipeline_id;
++    ```
++
++    Drop a slot only when no pipeline needs it. A pipeline whose slot is dropped
++    has to copy its tables again. The publication has the same name as the slot
++    unless an administrator provisioned it.
+ 
+-    **Fix.** Check `pg_replication_slots` and drop slots you no longer use. Filament
+-    stores each generated slot name in the control database's
+-    `replication_streams.consumer_name` column.
++    ```sql PostgreSQL
++    SELECT pg_drop_replication_slot('filament_<id>');
++    DROP PUBLICATION IF EXISTS filament_<id>;
++    ```
+   </Accordion>
+ </AccordionGroup>
+ 
+diff --git a/infra.go b/infra.go
+index 827c48612..153590356 100644
+--- a/infra.go
++++ b/infra.go
+@@ -103,6 +103,41 @@ type ReplicationStreamStore interface {
+ 	ListReplicationStreamResources(ctx context.Context, streamID string) ([]ReplicationStreamResource, error)
+ }
+ 
++// ErrStreamRetired means a position was offered to a retired replication
++// stream, which takes none. Offering it again cannot succeed.
++var ErrStreamRetired = errors.New("replication stream is retired")
++
++// ReplicationStreamReleaseStore is the optional capability behind releasing
++// source-side consumers outside a run, such as the slot a failed first run
++// leaves behind. A stream is retired before its consumer is released, so a
++// later run takes a new consumer name and never shares the one being dropped.
++type ReplicationStreamReleaseStore interface {
++	// RetireReleasableReplicationStreams retires the active bounded streams no
++	// run can continue from, and reports how many. These are the streams of a
++	// deleted pipeline or source connection and those with no saved position.
++	// A filter naming a connection covers every idle stream on it instead.
++	RetireReleasableReplicationStreams(ctx context.Context, filter ReplicationStreamReleaseFilter) (int, error)
++	// ListUnreleasedReplicationStreams returns the retired streams that no run
++	// is using and whose consumer is still on the source.
++	ListUnreleasedReplicationStreams(ctx context.Context, filter ReplicationStreamReleaseFilter) ([]ReplicationStream, error)
++	// ListConnectionReplicationStreams returns every stream on a source
++	// connection whose consumer has not been released, in use or not.
++	ListConnectionReplicationStreams(ctx context.Context, tenant TenantID, connectionID string) ([]ReplicationStream, error)
++	MarkReplicationStreamCleaned(ctx context.Context, id string) error
++}
++
++// ReplicationStreamReleaseFilter narrows a release pass. The zero value covers
++// every tenant.
++type ReplicationStreamReleaseFilter struct {
++	// Tenant and SourceConnectionID are set together, for a connection that is
++	// being deleted.
++	Tenant             TenantID
++	SourceConnectionID string
++	// Quiet leaves a stream active while one of its runs changed this
++	// recently, so a worker that is still winding down can finish.
++	Quiet time.Duration
++}
++
+ // ReplicationStreamRunStore admits a run and resolves its desired replication
+ // stream in one transaction. Keeping this separate from CreateRun prevents a
+ // compile or a rejected overlapping run from retiring the stream that an
+diff --git a/internal/modules/streamjanitor/streamjanitor.go b/internal/modules/streamjanitor/streamjanitor.go
+new file mode 100644
+index 000000000..0ae2c5c8d
+--- /dev/null
++++ b/internal/modules/streamjanitor/streamjanitor.go
+@@ -0,0 +1,313 @@
++// Package streamjanitor releases the replication consumers no run will come
++// back for, so a source does not retain its change log for them: a bounded run
++// that failed before saving a position, a deleted pipeline, and a retired
++// stream generation. It runs in the control plane, which has exactly one
++// replica.
++//
++// A runner releases a predecessor only after its successor succeeds. This
++// sweep covers the cases where no run does, including a worker that died.
++package streamjanitor
++
++import (
++	"context"
++	"errors"
++	"sync"
++	"time"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/eventbus/host"
++	"github.com/galaxy-io/filament/internal/streamrelease"
++	"github.com/galaxy-io/filament/module"
++	"github.com/galaxy-io/filament/runner"
++	"github.com/galaxy-io/filament/telemetry"
++)
++
++const (
++	defaultInterval = time.Minute
++	// defaultQuiet keeps a stream whose run just ended, so a worker that is
++	// still winding down can finish and an immediate retry reuses the stream.
++	defaultQuiet = time.Minute
++	releaseWait  = 30 * time.Second
++	// parallel bounds releases in flight across sources. Each source takes one
++	// at a time, so an unreachable one holds a single slot.
++	parallel   = 16
++	maxBackoff = time.Hour
++)
++
++// Module is the release sweep.
++type Module struct {
++	interval time.Duration
++	quiet    time.Duration
++	now      func() time.Time
++
++	releaser streamrelease.Releaser
++	log      filament.Logger
++	mx       *telemetry.Set
++
++	slots    chan struct{}
++	releases sync.WaitGroup
++
++	mu       sync.Mutex
++	failures map[string]failure // by stream ID
++	busy     map[string]bool    // source connections being released
++}
++
++// failure is one stream's retry state. It is in memory, so a restart retries
++// every stream at once.
++type failure struct {
++	attempts int
++	next     time.Time
++}
++
++// Option configures a Module.
++type Option func(*Module)
++
++// WithInterval sets the sweep cadence (default 1m).
++func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }
++
++// WithQuiet sets how long after a stream's last run change it is left alone
++// (default 1m).
++func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }
++
++// New returns an unmounted janitor.
++func New(opts ...Option) *Module {
++	m := &Module{
++		interval: defaultInterval, quiet: defaultQuiet, now: time.Now,
++		slots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},
++	}
++	for _, o := range opts {
++		o(m)
++	}
++	return m
++}
++
++var _ module.Module = (*Module)(nil)
++
++// Name identifies this module.
++func (m *Module) Name() string { return "streamjanitor" }
++
++// Subscriptions returns none; the sweep is timer-driven.
++func (m *Module) Subscriptions() []host.Subscription { return nil }
++
++// Mount captures the providers. A datastore without durable replication
++// streams has nothing to release, so the module then stays idle.
++func (m *Module) Mount(ctx context.Context, d module.Deps) error {
++	store, ok := d.DataStore.(streamrelease.Store)
++	if !ok || d.Worker == nil {
++		return nil
++	}
++	m.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}
++	m.mx = d.Metrics
++	m.mx.Started(ctx, telemetry.StreamJanitor)
++	if d.Log != nil {
++		m.log = d.Log.With(filament.Field{Key: "component", Value: "streamjanitor"})
++	}
++	return nil
++}
++
++func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {
++	return func(ctx context.Context, c filament.Connection) (map[string]any, error) {
++		spec := filament.RunSpec{
++			Tenant: filament.TenantID(c.Tenant),
++			Source: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},
++		}
++		if err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {
++			return nil, err
++		}
++		return spec.Source.Config, nil
++	}
++}
++
++// Start sweeps at once and then on every tick until ctx ends.
++func (m *Module) Start(ctx context.Context) {
++	if m.releaser.Store == nil {
++		return
++	}
++	go func() {
++		ticker := time.NewTicker(m.interval)
++		defer ticker.Stop()
++		for {
++			if err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {
++				m.log.Error("replication stream sweep failed", err,
++					filament.Field{Key: "event.name", Value: "streamjanitor.sweep.failed"})
++			}
++			select {
++			case <-ctx.Done():
++				return
++			case <-ticker.C:
++			}
++		}
++	}()
++}
++
++// Sweep retires the streams no run can continue from, then releases every
++// retired consumer that is due, and waits for those releases. A release that
++// fails is logged and retried with backoff, not returned.
++func (m *Module) Sweep(ctx context.Context) error {
++	err := m.dispatch(ctx)
++	m.releases.Wait()
++	return err
++}
++
++// dispatch is one pass that does not wait for its releases, so a slow source
++// never delays the next pass. A source still being released is skipped.
++func (m *Module) dispatch(ctx context.Context) error {
++	if m.releaser.Store == nil {
++		return nil
++	}
++	retired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})
++	if retired > 0 && m.log != nil {
++		m.log.Info("replication streams retired",
++			filament.Field{Key: "event.name", Value: "streamjanitor.streams.retired"},
++			filament.Field{Key: "streams", Value: retired})
++	}
++	streams, err := m.releaser.Store.ListUnreleasedReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{})
++	if err != nil {
++		return errors.Join(retireErr, err)
++	}
++
++	sources := map[string][]filament.ReplicationStream{}
++	for _, stream := range m.due(streams) {
++		sources[stream.SourceConnectionID] = append(sources[stream.SourceConnectionID], stream)
++	}
++	for source, batch := range sources {
++		if !m.claim(source) {
++			continue
++		}
++		m.releases.Add(1)
++		go func() {
++			defer m.releases.Done()
++			defer m.unclaim(source)
++			for _, stream := range batch {
++				select {
++				case m.slots <- struct{}{}:
++				case <-ctx.Done():
++					return
++				}
++				m.release(ctx, stream)
++				<-m.slots
++			}
++		}()
++	}
++	return retireErr
++}
++
++func (m *Module) claim(source string) bool {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	if m.busy[source] {
++		return false
++	}
++	m.busy[source] = true
++	return true
++}
++
++func (m *Module) unclaim(source string) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	delete(m.busy, source)
++}
++
++// due drops the streams still backing off and forgets the retry state of those
++// no longer listed.
++func (m *Module) due(streams []filament.ReplicationStream) []filament.ReplicationStream {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	now := m.now()
++	listed := make(map[string]failure, len(m.failures))
++	out := make([]filament.ReplicationStream, 0, len(streams))
++	for _, stream := range streams {
++		f, failed := m.failures[stream.ID]
++		if failed {
++			listed[stream.ID] = f
++		}
++		if !failed || !now.Before(f.next) {
++			out = append(out, stream)
++		}
++	}
++	m.failures = listed
++	return out
++}
++
++func (m *Module) release(ctx context.Context, stream filament.ReplicationStream) {
++	releaseCtx, cancel := context.WithTimeout(ctx, releaseWait)
++	defer cancel()
++	released, err := m.releaser.Release(releaseCtx, stream)
++	switch {
++	case err == nil:
++		m.forget(stream.ID)
++		if released {
++			m.mx.StreamReleased(ctx)
++			m.logRelease(stream)
++		}
++	case ctx.Err() != nil:
++		// Shutting down; the next process retries.
++	case errors.Is(err, streamrelease.ErrCredentialsGone):
++		m.abandon(ctx, stream, err)
++	default:
++		retryIn := m.backOff(stream.ID)
++		m.mx.StreamReleaseFailed(ctx)
++		if m.log != nil {
++			m.log.Warn("replication consumer not released; it keeps retaining the source's change log",
++				append(streamFields("streamjanitor.stream.release_failed", stream),
++					filament.Field{Key: "retry_in_seconds", Value: int(retryIn.Seconds())},
++					filament.Field{Key: "error", Value: err.Error()})...)
++		}
++	}
++}
++
++// abandon stops retrying a consumer that can no longer be reached, naming it
++// so an operator can drop it on the source.
++func (m *Module) abandon(ctx context.Context, stream filament.ReplicationStream, cause error) {
++	if err := m.releaser.Store.MarkReplicationStreamCleaned(ctx, stream.ID); err != nil {
++		m.backOff(stream.ID)
++		if m.log != nil {
++			m.log.Error("replication stream release could not be recorded", err,
++				streamFields("streamjanitor.stream.mark_failed", stream)...)
++		}
++		return
++	}
++	m.forget(stream.ID)
++	m.mx.StreamReleaseFailed(ctx)
++	if m.log != nil {
++		m.log.Warn("replication consumer must be dropped on the source by hand",
++			append(streamFields("streamjanitor.stream.abandoned", stream),
++				filament.Field{Key: "error", Value: cause.Error()})...)
++	}
++}
++
++func (m *Module) logRelease(stream filament.ReplicationStream) {
++	if m.log != nil {
++		m.log.Info("replication consumer released", streamFields("streamjanitor.stream.released", stream)...)
++	}
++}
++
++func (m *Module) backOff(stream string) time.Duration {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	attempts := m.failures[stream].attempts + 1
++	delay := m.interval
++	for i := 1; i < attempts && delay < maxBackoff; i++ {
++		delay *= 2
++	}
++	delay = min(delay, maxBackoff)
++	m.failures[stream] = failure{attempts: attempts, next: m.now().Add(delay)}
++	return delay
++}
++
++func (m *Module) forget(stream string) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	delete(m.failures, stream)
++}
++
++func streamFields(event string, stream filament.ReplicationStream) []filament.Field {
++	return []filament.Field{
++		{Key: "event.name", Value: event},
++		{Key: "tenant_id", Value: string(stream.Tenant)},
++		{Key: "pipeline_id", Value: stream.PipelineID},
++		{Key: "replication_stream_id", Value: stream.ID},
++		{Key: "consumer_name", Value: stream.ConsumerName},
++		{Key: "source_connection_id", Value: stream.SourceConnectionID},
++	}
++}
+diff --git a/internal/modules/streamjanitor/streamjanitor_test.go b/internal/modules/streamjanitor/streamjanitor_test.go
+new file mode 100644
+index 000000000..d0572c733
+--- /dev/null
++++ b/internal/modules/streamjanitor/streamjanitor_test.go
+@@ -0,0 +1,270 @@
++package streamjanitor
++
++import (
++	"context"
++	"errors"
++	"slices"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/module"
++)
++
++type fakeStore struct {
++	filament.DataStore
++
++	mu         sync.Mutex
++	streams    []filament.ReplicationStream
++	connection filament.Connection
++	cleaned    []string
++}
++
++func (s *fakeStore) RetireReleasableReplicationStreams(context.Context, filament.ReplicationStreamReleaseFilter) (int, error) {
++	return 0, nil
++}
++
++func (s *fakeStore) ListUnreleasedReplicationStreams(context.Context, filament.ReplicationStreamReleaseFilter) ([]filament.ReplicationStream, error) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return slices.DeleteFunc(slices.Clone(s.streams), func(stream filament.ReplicationStream) bool {
++		return slices.Contains(s.cleaned, stream.ID)
++	}), nil
++}
++
++func (s *fakeStore) ListConnectionReplicationStreams(context.Context, filament.TenantID, string) ([]filament.ReplicationStream, error) {
++	return nil, nil
++}
++
++func (s *fakeStore) MarkReplicationStreamCleaned(_ context.Context, id string) error {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	s.cleaned = append(s.cleaned, id)
++	return nil
++}
++
++func (s *fakeStore) add(stream filament.ReplicationStream) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	s.streams = append(s.streams, stream)
++}
++
++func (s *fakeStore) released() []string {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	out := slices.Clone(s.cleaned)
++	slices.Sort(out)
++	return out
++}
++
++func (s *fakeStore) LoadConnection(context.Context, filament.TenantID, string) (filament.Connection, error) {
++	return s.connection, nil
++}
++
++type fakeWorker struct {
++	filament.Worker
++	cleanup func(ctx context.Context, stream filament.ReplicationStream) error
++}
++
++func (w fakeWorker) CleanupReplicationStream(ctx context.Context, _ string, _ filament.Config, stream filament.ReplicationStream) (bool, error) {
++	err := w.cleanup(ctx, stream)
++	return err == nil, err
++}
++
++// plainWorker answers for a source that keeps no consumers.
++type plainWorker struct{ filament.Worker }
++
++func (plainWorker) CleanupReplicationStream(context.Context, string, filament.Config, filament.ReplicationStream) (bool, error) {
++	return false, nil
++}
++
++type goneSecrets struct{ filament.Secrets }
++
++func (goneSecrets) Read(context.Context, string) (filament.Secret, error) {
++	return filament.Secret{}, filament.ErrNotFound
++}
++
++func mount(t *testing.T, d module.Deps, opts ...Option) *Module {
++	t.Helper()
++	m := New(opts...)
++	if err := m.Mount(t.Context(), d); err != nil {
++		t.Fatal(err)
++	}
++	return m
++}
++
++func sweep(t *testing.T, m *Module) {
++	t.Helper()
++	if err := m.Sweep(t.Context()); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestSweepBacksOffAFailingSource(t *testing.T) {
++	store := &fakeStore{streams: []filament.ReplicationStream{{ID: "a"}}}
++	calls := 0
++	failing := true
++	m := mount(t, module.Deps{DataStore: store, Worker: fakeWorker{cleanup: func(context.Context, filament.ReplicationStream) error {
++		calls++
++		if failing {
++			return errors.New("connection refused")
++		}
++		return nil
++	}}})
++	now := time.Unix(0, 0)
++	m.now = func() time.Time { return now }
++
++	// The delay doubles from one interval.
++	for attempt, wait := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute} {
++		sweep(t, m)
++		now = now.Add(wait - time.Second)
++		sweep(t, m)
++		if calls != attempt+1 {
++			t.Fatalf("after %d failures: %d calls", attempt+1, calls)
++		}
++		now = now.Add(time.Second)
++	}
++	for range 20 {
++		sweep(t, m)
++		now = now.Add(maxBackoff)
++	}
++	if calls != 23 {
++		t.Fatalf("the delay is not capped at %v: %d calls", maxBackoff, calls)
++	}
++
++	failing = false
++	sweep(t, m)
++	if !slices.Equal(store.cleaned, []string{"a"}) || len(m.failures) != 0 {
++		t.Fatalf("cleaned %v, retry state %v", store.cleaned, m.failures)
++	}
++}
++
++// A hanging source must hold up neither the other sources nor the next pass.
++func TestSweepIsNotBlockedByOneSource(t *testing.T) {
++	stuck := []filament.ReplicationStream{{ID: "stuck-1", SourceConnectionID: "stuck"}, {ID: "stuck-2", SourceConnectionID: "stuck"}}
++	store := &fakeStore{streams: stuck}
++	hang := make(chan struct{})
++	var stuckCalls atomic.Int32
++	entered := make(chan struct{}, len(stuck))
++	m := mount(t, module.Deps{DataStore: store, Worker: fakeWorker{cleanup: func(ctx context.Context, stream filament.ReplicationStream) error {
++		if _, bounded := ctx.Deadline(); !bounded {
++			t.Error("a release has no time limit")
++		}
++		if stream.SourceConnectionID != "stuck" {
++			return nil
++		}
++		stuckCalls.Add(1)
++		entered <- struct{}{}
++		<-hang
++		return errors.New("timed out")
++	}}})
++
++	if err := m.dispatch(t.Context()); err != nil {
++		t.Fatal(err)
++	}
++	select {
++	case <-entered:
++	case <-time.After(5 * time.Second):
++		t.Fatal("the stuck source was never called")
++	}
++	// A stream retired while that release hangs goes out on the next pass.
++	store.add(filament.ReplicationStream{ID: "healthy", SourceConnectionID: "healthy"})
++	if err := m.dispatch(t.Context()); err != nil {
++		t.Fatal(err)
++	}
++	deadline := time.Now().Add(5 * time.Second)
++	for !slices.Equal(store.released(), []string{"healthy"}) {
++		if time.Now().After(deadline) {
++			t.Fatalf("cleaned %v", store.released())
++		}
++		time.Sleep(time.Millisecond)
++	}
++	// One source takes one release at a time.
++	if calls := stuckCalls.Load(); calls != 1 {
++		t.Fatalf("%d releases in flight on one source", calls)
++	}
++	close(hang)
++	m.releases.Wait()
++	if calls := stuckCalls.Load(); calls != 2 {
++		t.Fatalf("%d calls to the stuck source, want both streams tried", calls)
++	}
++}
++
++// Kafka, NATS and MySQL streams keep no consumer the control plane drops, so
++// losing their credentials leaves nothing behind.
++func TestSweepSettlesASourceWithoutConsumers(t *testing.T) {
++	store := &fakeStore{
++		streams:    []filament.ReplicationStream{{ID: "a", Tenant: "t"}},
++		connection: filament.Connection{ID: "c", Tenant: "t", SecretRefs: map[string]string{"dsn": "tenants/t/connections/c/dsn"}, DeletedAt: 1},
++	}
++	m := mount(t, module.Deps{DataStore: store, Secrets: goneSecrets{}, Worker: plainWorker{}})
++	sweep(t, m)
++	if !slices.Equal(store.released(), []string{"a"}) || len(m.failures) != 0 {
++		t.Fatalf("cleaned %v, retry state %v", store.released(), m.failures)
++	}
++}
++
++// A worker outage must not read as a lost consumer.
++func TestSweepRetriesWhenTheProbeFails(t *testing.T) {
++	store := &fakeStore{
++		streams:    []filament.ReplicationStream{{ID: "a", Tenant: "t"}},
++		connection: filament.Connection{ID: "c", Tenant: "t", SecretRefs: map[string]string{"dsn": "tenants/t/connections/c/dsn"}, DeletedAt: 1},
++	}
++	m := mount(t, module.Deps{DataStore: store, Secrets: goneSecrets{}, Worker: fakeWorker{cleanup: func(context.Context, filament.ReplicationStream) error {
++		return errors.New("connection refused")
++	}}})
++	sweep(t, m)
++	if len(store.released()) != 0 || m.failures["a"].attempts != 1 {
++		t.Fatalf("cleaned %v, retry state %v", store.released(), m.failures)
++	}
++}
++
++// A worker that predates the release call must not be read as having released
++// anything.
++func TestSweepRetriesWhenTheWorkerCannotRelease(t *testing.T) {
++	store := &fakeStore{streams: []filament.ReplicationStream{{ID: "a"}}}
++	m := mount(t, module.Deps{DataStore: store, Worker: fakeWorker{cleanup: func(context.Context, filament.ReplicationStream) error {
++		return filament.ErrUnsupported
++	}}})
++	sweep(t, m)
++	if len(store.cleaned) != 0 || m.failures["a"].attempts != 1 {
++		t.Fatalf("cleaned %v, retry state %v", store.cleaned, m.failures)
++	}
++}
++
++func TestSweepGivesUpWhenTheCredentialsAreGone(t *testing.T) {
++	const ref = "tenants/t/connections/c/dsn"
++	for _, tt := range []struct {
++		name      string
++		deletedAt int64
++		abandoned bool
++	}{
++		{"deleted connection", 1, true},
++		// A live connection's secret may be restored.
++		{"live connection", 0, false},
++	} {
++		t.Run(tt.name, func(t *testing.T) {
++			store := &fakeStore{
++				streams:    []filament.ReplicationStream{{ID: "a", Tenant: "t"}},
++				connection: filament.Connection{ID: "c", Tenant: "t", SecretRefs: map[string]string{"dsn": ref}, DeletedAt: tt.deletedAt},
++			}
++			// A source with consumers cannot configure without its credentials.
++			m := mount(t, module.Deps{DataStore: store, Secrets: goneSecrets{}, Worker: fakeWorker{cleanup: func(context.Context, filament.ReplicationStream) error {
++				return &filament.ConfigureError{Reason: errors.New("dsn is required")}
++			}}})
++			sweep(t, m)
++			if abandoned := len(store.cleaned) == 1; abandoned != tt.abandoned {
++				t.Fatalf("cleaned %v, retry state %v", store.cleaned, m.failures)
++			}
++		})
++	}
++}
++
++// SQLite has no durable replication streams.
++func TestJanitorIsIdleWithoutReleasableStreams(t *testing.T) {
++	m := mount(t, module.Deps{DataStore: struct{ filament.DataStore }{}, Worker: fakeWorker{}})
++	m.Start(t.Context())
++	sweep(t, m)
++}
+diff --git a/internal/modules/tracker/incremental_test.go b/internal/modules/tracker/incremental_test.go
+index d07b759e1..cf02b88ae 100644
+--- a/internal/modules/tracker/incremental_test.go
++++ b/internal/modules/tracker/incremental_test.go
+@@ -345,3 +345,35 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
+ 		t.Fatal("commit did not promote state")
+ 	}
+ }
++
++type retiredStreamStore struct{ *sqlite.Store }
++
++func (retiredStreamStore) SaveResourceCheckpoint(context.Context, filament.TenantID, filament.ResourceCheckpointState) error {
++	return fmt.Errorf("save: %w", filament.ErrStreamRetired)
++}
++
++// Redelivering the terminal fact cannot save a position a retired stream
++// refused, so the run is folded without it.
++func TestCompletionFoldsWhenTheStreamWasRetired(t *testing.T) {
++	ctx := context.Background()
++	store := retiredStreamStore{sqlite.NewMemory()}
++	request := filament.RunRequest{
++		PipelineID: "pipe", PipelineVersionID: "version-3", CheckpointRoute: "route/source/sink",
++		ReplicationStream: &filament.StreamRef{ID: "stream", Generation: 1},
++		IngestionTypes:    map[string]filament.IngestionType{"": filament.IngestionCDCMerge},
++	}
++	if err := store.SaveRun(ctx, filament.RunState{Run: "run-a", Tenant: "tenant", Status: filament.RunRunning, Request: request}); err != nil {
++		t.Fatal(err)
++	}
++	m := New()
++	m.ds = store
++	m.cp[ckKey{run: "run-a", resource: "users"}] = checkpoint.NewStreamDelta("users", "0/16B6C50", 8)
++	if err := m.apply(ctx, events.NewFact(events.RunCompleted,
++		events.Envelope{Tenant: "tenant", Run: "run-a"}, events.RunCompletedEvent{})); err != nil {
++		t.Fatal(err)
++	}
++	state, err := store.LoadRun(ctx, "tenant", "run-a")
++	if err != nil || state.Status != filament.RunCompleted {
++		t.Fatalf("run = %+v, %v; want completed", state, err)
++	}
++}
+diff --git a/internal/modules/tracker/tracker.go b/internal/modules/tracker/tracker.go
+index a54c5165a..750830a1e 100644
+--- a/internal/modules/tracker/tracker.go
++++ b/internal/modules/tracker/tracker.go
+@@ -756,7 +756,20 @@ func (m *Module) persistCheckpoint(
+ 			return false, nil
+ 		}
+ 		if key, ok := state.Request.ResourceCheckpointKey(cp.Resource()); ok {
+-			if err := m.ds.SaveResourceCheckpoint(ctx, tenant, filament.ResourceCheckpointState{Key: key, Run: run, Checkpoint: cp}); err != nil {
++			err := m.ds.SaveResourceCheckpoint(ctx, tenant, filament.ResourceCheckpointState{Key: key, Run: run, Checkpoint: cp})
++			if errors.Is(err, filament.ErrStreamRetired) {
++				// Redelivering the fact cannot save it, and would stall every
++				// fact behind this one.
++				if m.log != nil {
++					m.log.Warn("position not saved; the run's replication stream was retired",
++						filament.Field{Key: "event.name", Value: "tracker.checkpoint.stream_retired"},
++						filament.Field{Key: "run_id", Value: string(run)},
++						filament.Field{Key: "resource_name", Value: cp.Resource()},
++						filament.Field{Key: "replication_stream_id", Value: key.ReplicationStreamID})
++				}
++				return false, nil
++			}
++			if err != nil {
+ 				return false, err
+ 			}
+ 			m.logCheckpointPersisted(run, cp, mode, "pipeline", reason)
+diff --git a/internal/streamrelease/release.go b/internal/streamrelease/release.go
+new file mode 100644
+index 000000000..e37a6a974
+--- /dev/null
++++ b/internal/streamrelease/release.go
+@@ -0,0 +1,80 @@
++// Package streamrelease drops the source-side consumers of retired replication
++// streams, such as a Postgres replication slot that would otherwise retain WAL
++// for good.
++package streamrelease
++
++import (
++	"context"
++	"errors"
++	"fmt"
++
++	"github.com/galaxy-io/filament"
++)
++
++// ErrCredentialsGone means the stream's source connection was deleted along
++// with its secrets, so no later attempt can reach the source.
++var ErrCredentialsGone = errors.New("source connection was deleted with its credentials")
++
++// Store is what releasing needs from the datastore.
++type Store interface {
++	filament.ReplicationStreamReleaseStore
++	LoadConnection(ctx context.Context, tenant filament.TenantID, id string) (filament.Connection, error)
++}
++
++// Releaser drops consumers through the worker, which carries the drivers.
++type Releaser struct {
++	Store  Store
++	Worker filament.Worker
++	// Config returns a connection's config with its secrets resolved.
++	Config func(context.Context, filament.Connection) (map[string]any, error)
++}
++
++// Release drops a retired stream's consumer on its source and records it gone.
++// It reports false for a source that keeps no consumers.
++func (r Releaser) Release(ctx context.Context, stream filament.ReplicationStream) (bool, error) {
++	connection, err := r.Store.LoadConnection(ctx, stream.Tenant, stream.SourceConnectionID)
++	if err != nil {
++		return false, fmt.Errorf("load source connection: %w", err)
++	}
++	released, err := r.cleanup(ctx, connection, stream)
++	if err != nil {
++		return false, err
++	}
++	if err := r.Store.MarkReplicationStreamCleaned(ctx, stream.ID); err != nil {
++		return false, fmt.Errorf("record release: %w", err)
++	}
++	return released, nil
++}
++
++// KeepsConsumers reports whether a connector's streams hold consumers on the
++// source. It asks with no config and no consumer name: a source that keeps
++// none answers without them, and one that does rejects the missing config.
++func (r Releaser) KeepsConsumers(ctx context.Context, connector string) (bool, error) {
++	released, err := r.Worker.CleanupReplicationStream(ctx, connector, filament.NewConfig(nil), filament.ReplicationStream{})
++	if errors.Is(err, filament.ErrConfigure) {
++		return true, nil
++	}
++	return released, err
++}
++
++func (r Releaser) cleanup(ctx context.Context, connection filament.Connection, stream filament.ReplicationStream) (bool, error) {
++	config, err := r.Config(ctx, connection)
++	if err != nil {
++		if connection.DeletedAt == 0 || !errors.Is(err, filament.ErrNotFound) {
++			return false, fmt.Errorf("resolve source config: %w", err)
++		}
++		keeps, probeErr := r.KeepsConsumers(ctx, connection.Connector)
++		switch {
++		case probeErr != nil:
++			return false, fmt.Errorf("release consumer: %w", probeErr)
++		case keeps:
++			return false, fmt.Errorf("%w: %w", ErrCredentialsGone, err)
++		}
++		return false, nil
++	}
++	released, err := r.Worker.CleanupReplicationStream(ctx, connection.Connector, filament.NewConfig(config), stream)
++	if err != nil {
++		return false, fmt.Errorf("release consumer: %w", err)
++	}
++	return released, nil
++}
+diff --git a/protos/worker/v1/replication.proto b/protos/worker/v1/replication.proto
+index 7e00d13e4..7c6368896 100644
+--- a/protos/worker/v1/replication.proto
++++ b/protos/worker/v1/replication.proto
+@@ -24,3 +24,18 @@ message ReplicationStreamPlan {
+ message PlanReplicationStreamResponse {
+   ReplicationStreamPlan plan = 1;
+ }
++
++// CleanupReplicationStreamRequest names a retired consumer to release. config
++// is the source connection's config with its secrets resolved.
++message CleanupReplicationStreamRequest {
++  string source = 1;
++  google.protobuf.Struct config = 2;
++  string consumer_name = 3;
++  google.protobuf.Struct consumer_config = 4;
++}
++
++// CleanupReplicationStreamResponse reports whether the source keeps consumers,
++// and so had one to release.
++message CleanupReplicationStreamResponse {
++  bool released = 1;
++}
+diff --git a/protos/worker/v1/service.proto b/protos/worker/v1/service.proto
+index e56a61aa8..ee5a5cbff 100644
+--- a/protos/worker/v1/service.proto
++++ b/protos/worker/v1/service.proto
+@@ -29,4 +29,7 @@ service WorkerService {
+   rpc Inspect(InspectRequest) returns (InspectResponse);
+   // PlanReplicationStream asks a source to plan its external consumer.
+   rpc PlanReplicationStream(PlanReplicationStreamRequest) returns (PlanReplicationStreamResponse);
++  // CleanupReplicationStream releases a retired consumer on the source. A
++  // source that keeps no consumer, or one already gone, succeeds.
++  rpc CleanupReplicationStream(CleanupReplicationStreamRequest) returns (CleanupReplicationStreamResponse);
+ }
+diff --git a/runner/runner.go b/runner/runner.go
+index 376905f0d..52478851f 100644
+--- a/runner/runner.go
++++ b/runner/runner.go
+@@ -390,6 +390,11 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+ 		finishControlled(ctx, deps, spec, plan, snk, em, resources, signal)
+ 		return nil
+ 	}
++	if err := confirmReplicationStream(ctx, deps, spec, plan); err != nil {
++		em.failed(telemetry.WithErrorType(telemetry.ErrorTypeInternal, err), resources, false)
++		abortSink(ctx, deps, snk)
++		return nil
++	}
+ 	if err := snk.Commit(ctx); err != nil {
+ 		em.failed(telemetry.WithErrorType(telemetry.ErrorTypeSinkWrite, fmt.Errorf("commit sink %q: %w", spec.Sink.Connector, err)), resources, false)
+ 		abortSink(ctx, deps, snk)
+@@ -524,6 +529,11 @@ func finishControlled(
+ 	action := "abort_and_restart"
+ 	committed := plan.RequiresCDC || checkpointCoverage == filament.CheckpointCoverageAll
+ 	if committed {
++		if err := confirmReplicationStream(ctx, deps, spec, plan); err != nil {
++			em.failed(telemetry.WithErrorType(telemetry.ErrorTypeInternal, err), resources, false)
++			abortSink(ctx, deps, sink)
++			return
++		}
+ 		if err := sink.Commit(ctx); err != nil {
+ 			em.failed(telemetry.WithErrorType(telemetry.ErrorTypeSinkWrite, fmt.Errorf("commit paused sink %q: %w", spec.Sink.Connector, err)), resources, false)
+ 			abortSink(ctx, deps, sink)
+diff --git a/runner/stream.go b/runner/stream.go
+index 7470ad643..7ac08c329 100644
+--- a/runner/stream.go
++++ b/runner/stream.go
+@@ -10,6 +10,9 @@ import (
+ 
+ const replicationCleanupWait = 30 * time.Second
+ 
++// streamCheckWait bounds confirming a run's stream before it commits.
++const streamCheckWait = 10 * time.Second
++
+ // bindReplicationStream loads the stream admitted with the run and lets the
+ // connector add its runtime-only consumer configuration.
+ func bindReplicationStream(ctx context.Context, ds filament.DataStore, src filament.Source, spec *filament.RunSpec) error {
+@@ -39,6 +42,32 @@ func bindReplicationStream(ctx context.Context, ds filament.DataStore, src filam
+ 	return nil
+ }
+ 
++// confirmReplicationStream refuses the commit of a change run that has lost its
++// stream. Where the dispatcher cannot prove a worker stopped, the reaper may
++// fail a run that is still executing, and the control plane then gives its
++// stream up. A position committed afterwards would sit on a stream that no
++// later run resumes from. The store refuses such a position too, which closes
++// the gap between this check and the save.
++func confirmReplicationStream(ctx context.Context, deps Deps, spec filament.RunSpec, plan filament.IngestionPlan) error {
++	if !plan.RequiresCDC || spec.ReplicationStream == nil || spec.ReplicationStream.ID == "" {
++		return nil
++	}
++	store, ok := deps.DataStore.(filament.ReplicationStreamStore)
++	if !ok {
++		return nil
++	}
++	ctx, cancel := context.WithTimeout(ctx, streamCheckWait)
++	defer cancel()
++	stream, err := store.LoadReplicationStream(ctx, spec.ReplicationStream.ID)
++	if err != nil {
++		return fmt.Errorf("confirm replication stream %q before commit: %w", spec.ReplicationStream.ID, err)
++	}
++	if stream.Status != filament.ReplicationStreamActive {
++		return fmt.Errorf("replication stream %q was retired while the run was executing, so its position is not committed", stream.ID)
++	}
++	return nil
++}
++
+ // cleanupRetiredReplicationStreams releases predecessor consumers only after
+ // the successor has committed. Consumers on a different connection are left
+ // for explicit operator cleanup because this source is not configured for that
+diff --git a/runner/stream_test.go b/runner/stream_test.go
+new file mode 100644
+index 000000000..a7a0ca762
+--- /dev/null
++++ b/runner/stream_test.go
+@@ -0,0 +1,66 @@
++package runner
++
++import (
++	"context"
++	"errors"
++	"testing"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/eventbus/inproc"
++)
++
++// streamCheckStore answers the read that decides whether a run may commit.
++type streamCheckStore struct {
++	filament.DataStore
++	filament.ReplicationStreamStore
++
++	stream filament.ReplicationStreamStatus
++	err    error
++}
++
++func (s streamCheckStore) LoadReplicationStream(context.Context, string) (filament.ReplicationStream, error) {
++	return filament.ReplicationStream{ID: "stream", Status: s.stream}, s.err
++}
++
++func streamSpec() filament.RunSpec {
++	spec := ackTestSpec()
++	spec.ReplicationStream = &filament.StreamRef{ID: "stream", Generation: 1}
++	return spec
++}
++
++func TestConfirmReplicationStream(t *testing.T) {
++	cdc := filament.IngestionPlan{RequiresCDC: true}
++	for _, tt := range []struct {
++		name    string
++		store   streamCheckStore
++		plan    filament.IngestionPlan
++		refused bool
++	}{
++		{name: "active stream", plan: cdc},
++		{name: "stream retired", store: streamCheckStore{stream: filament.ReplicationStreamRetired}, plan: cdc, refused: true},
++		{name: "stream unreadable", store: streamCheckStore{err: errors.New("store is down")}, plan: cdc, refused: true},
++		{name: "not a change read", store: streamCheckStore{stream: filament.ReplicationStreamRetired}},
++	} {
++		t.Run(tt.name, func(t *testing.T) {
++			err := confirmReplicationStream(t.Context(), Deps{DataStore: tt.store}, streamSpec(), tt.plan)
++			if refused := err != nil; refused != tt.refused {
++				t.Fatalf("err = %v, want refused: %v", err, tt.refused)
++			}
++		})
++	}
++}
++
++// A pause commits for resume, which saves a position as completion does.
++func TestPauseDoesNotCommitOnARetiredStream(t *testing.T) {
++	for _, status := range []filament.ReplicationStreamStatus{filament.ReplicationStreamActive, filament.ReplicationStreamRetired} {
++		sink := &controlledTestSink{}
++		deps := Deps{DataStore: streamCheckStore{stream: status}}
++		em := newEmitter(t.Context(), inproc.New(), nil, "tenant", "run")
++		finishControlled(t.Context(), deps, streamSpec(), filament.IngestionPlan{RequiresCDC: true}, sink, em, []string{"users"}, controlPause)
++
++		retired := status == filament.ReplicationStreamRetired
++		if commits, aborts := sink.commits.Load(), sink.aborts.Load(); (commits == 0) != retired || (aborts == 1) != retired {
++			t.Fatalf("status %v: %d commit(s), %d abort(s)", status, commits, aborts)
++		}
++	}
++}
+diff --git a/server/connections.go b/server/connections.go
+index 5deae05c5..7448b3cd6 100644
+--- a/server/connections.go
++++ b/server/connections.go
+@@ -6,6 +6,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"strings"
++	"time"
+ 
+ 	"connectrpc.com/connect"
+ 	"github.com/google/uuid"
+@@ -16,6 +17,14 @@ import (
+ 	ingestionv1 "github.com/galaxy-io/filament/api/ingestion/v1"
+ 	"github.com/galaxy-io/filament/internal/compile"
+ 	"github.com/galaxy-io/filament/internal/convert"
++	"github.com/galaxy-io/filament/internal/streamrelease"
++)
++
++// Deleting a connection waits this long to release its replication consumers,
++// and then this long to name the ones left.
++const (
++	connectionReleaseWait = 10 * time.Second
++	connectionReportWait  = 5 * time.Second
+ )
+ 
+ // CreateConnection separates schema-declared secret fields from ordinary
+@@ -320,6 +329,9 @@ func (a *Server) DeleteConnection(ctx context.Context, req *connect.Request[inge
+ 			}
+ 		}
+ 	}
++	if loadErr == nil && conn.Kind == filament.ConnectorKindSource {
++		a.releaseConnectionStreams(ctx, conn)
++	}
+ 	if err := a.store.DeleteConnection(ctx, tenant, id); err != nil {
+ 		return nil, connect.NewError(connect.CodeInternal, err)
+ 	}
+@@ -331,6 +343,73 @@ func (a *Server) DeleteConnection(ctx context.Context, req *connect.Request[inge
+ 	return connect.NewResponse(&ingestionv1.DeleteConnectionResponse{}), nil
+ }
+ 
++// releaseConnectionStreams drops the consumers that replication streams hold
++// on a source connection about to be deleted, since its credentials go with
++// it. It is best effort: an unreachable source never blocks the delete, and
++// every consumer left behind is logged by name.
++func (a *Server) releaseConnectionStreams(ctx context.Context, conn filament.Connection) {
++	tenant, id := filament.TenantID(conn.Tenant), conn.ID
++	store, ok := a.store.(streamrelease.Store)
++	if !ok {
++		return
++	}
++	releaseCtx, cancel := context.WithTimeout(ctx, connectionReleaseWait)
++	defer cancel()
++	releaser := streamrelease.Releaser{Store: store, Worker: a.worker, Config: func(ctx context.Context, c filament.Connection) (map[string]any, error) {
++		cfg := overlayConfig(c.Config, nil)
++		return cfg, a.resolveConnectionSecrets(ctx, c, cfg)
++	}}
++	filter := filament.ReplicationStreamReleaseFilter{Tenant: tenant, SourceConnectionID: id}
++	if _, err := store.RetireReleasableReplicationStreams(releaseCtx, filter); err != nil {
++		a.warnUnreleased(id, "", err)
++	}
++	streams, err := store.ListUnreleasedReplicationStreams(releaseCtx, filter)
++	if err != nil {
++		a.warnUnreleased(id, "", err)
++	}
++	failures := map[string]error{}
++	for _, stream := range streams {
++		if _, err := releaser.Release(releaseCtx, stream); err != nil {
++			failures[stream.ID] = err
++		}
++	}
++	// What is left includes streams a run is reading and continuous ones. It
++	// gets its own limit, so a release that used all of its time is still named.
++	reportCtx, cancelReport := context.WithTimeout(ctx, connectionReportWait)
++	defer cancelReport()
++	left, err := store.ListConnectionReplicationStreams(reportCtx, tenant, id)
++	if err != nil {
++		a.warnUnreleased(id, "", err)
++		return
++	}
++	if len(left) == 0 {
++		return
++	}
++	if keeps, err := releaser.KeepsConsumers(reportCtx, conn.Connector); err == nil && !keeps {
++		return
++	}
++	for _, stream := range left {
++		cause, failed := failures[stream.ID]
++		if !failed {
++			cause = errStreamInUse
++		}
++		a.warnUnreleased(id, stream.ConsumerName, cause)
++	}
++}
++
++var errStreamInUse = errors.New("its replication stream may still be in use")
++
++func (a *Server) warnUnreleased(connectionID, consumer string, err error) {
++	if a.log == nil {
++		return
++	}
++	a.log.Warn("replication consumer may be left on a deleted connection's source; drop it by hand",
++		filament.Field{Key: "event.name", Value: "server.connection.release_failed"},
++		filament.Field{Key: "source_connection_id", Value: connectionID},
++		filament.Field{Key: "consumer_name", Value: consumer},
++		filament.Field{Key: "error", Value: err.Error()})
++}
++
+ func (a *Server) storeSecretFields(ctx context.Context, schema filament.ConfigSchema, tenant, id string, version int64, cfg map[string]any, refs map[string]string, isUpdate bool) ([]string, error) {
+ 	fields, err := extractSecretFields(schema.Fields, cfg, "", isUpdate)
+ 	if err != nil {
+diff --git a/server/connections_test.go b/server/connections_test.go
+index 7f76da444..07b3b6523 100644
+--- a/server/connections_test.go
++++ b/server/connections_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"slices"
+ 	"strings"
+ 	"sync/atomic"
+ 	"testing"
+@@ -304,3 +305,160 @@ func TestGeneratedKeyPairThroughTheConnectionLifecycle(t *testing.T) {
+ 		t.Fatalf("the stored key does not match the public half shown: %v", err)
+ 	}
+ }
++
++// releaseStore adds releasable replication streams to the SQLite store, which
++// has none of its own.
++type releaseStore struct {
++	*sqlite.Store
++	stream  filament.ReplicationStream
++	cleaned bool
++	// inUse keeps the stream out of the release list, as a running run does.
++	inUse bool
++	// unbounded records a release call made without a deadline.
++	unbounded *bool
++}
++
++func (s *releaseStore) RetireReleasableReplicationStreams(context.Context, filament.ReplicationStreamReleaseFilter) (int, error) {
++	return 1, nil
++}
++
++func (s *releaseStore) ListUnreleasedReplicationStreams(context.Context, filament.ReplicationStreamReleaseFilter) ([]filament.ReplicationStream, error) {
++	if s.inUse {
++		return nil, nil
++	}
++	return []filament.ReplicationStream{s.stream}, nil
++}
++
++func (s *releaseStore) ListConnectionReplicationStreams(ctx context.Context, _ filament.TenantID, _ string) ([]filament.ReplicationStream, error) {
++	noteDeadline(ctx, s.unbounded)
++	if s.cleaned {
++		return nil, nil
++	}
++	return []filament.ReplicationStream{s.stream}, nil
++}
++
++func noteDeadline(ctx context.Context, unbounded *bool) {
++	if _, ok := ctx.Deadline(); !ok {
++		*unbounded = true
++	}
++}
++
++// warnings records the consumer name of each warning.
++type warnings struct {
++	filament.Logger
++	consumers []string
++}
++
++func (w *warnings) With(...filament.Field) filament.Logger { return w }
++
++func (w *warnings) Warn(_ string, fields ...filament.Field) {
++	for _, field := range fields {
++		if field.Key == "consumer_name" {
++			w.consumers = append(w.consumers, fmt.Sprint(field.Value))
++		}
++	}
++}
++
++func (s *releaseStore) MarkReplicationStreamCleaned(context.Context, string) error {
++	s.cleaned = true
++	return nil
++}
++
++type releaseSource struct {
++	filament.Source
++	fail      error
++	password  *string
++	cfg       filament.Config
++	unbounded *bool
++}
++
++func (s *releaseSource) Spec() filament.ConnectorSpec {
++	return filament.ConnectorSpec{Name: "release-fixture", Config: filament.ConfigSchema{Fields: []filament.ConfigField{
++		{Name: "password", Type: filament.FieldSecret},
++	}}}
++}
++
++func (s *releaseSource) Validate(filament.Config) error { return nil }
++
++func (s *releaseSource) Configure(ctx context.Context, cfg filament.Config) error {
++	noteDeadline(ctx, s.unbounded)
++	if cfg.String("password") == "" {
++		return errors.New("password is required")
++	}
++	s.cfg = cfg
++	return nil
++}
++
++func (s *releaseSource) Teardown(context.Context) error { return nil }
++
++func (s *releaseSource) CleanupReplicationStream(context.Context, filament.ReplicationStream) error {
++	*s.password = s.cfg.String("password")
++	return s.fail
++}
++
++// Deleting a connection takes its credentials with it, so its consumers are
++// released first. A source that cannot be reached must not block the delete.
++func TestDeleteConnectionReleasesReplicationStreams(t *testing.T) {
++	for _, tt := range []struct {
++		name    string
++		fail    error
++		inUse   bool
++		cleaned bool
++	}{
++		{name: "reachable source", cleaned: true},
++		{name: "unreachable source", fail: errors.New("connection refused")},
++		{name: "stream in use", inUse: true},
++	} {
++		t.Run(tt.name, func(t *testing.T) {
++			db := sqlite.NewMemory()
++			defer db.Close()
++			secrets, err := secretsqlite.New(db.DB(), "test", make([]byte, 32))
++			if err != nil {
++				t.Fatal(err)
++			}
++			var password string
++			var unbounded bool
++			sources := registry.NewSources()
++			sources.Register("release-fixture", func() filament.Source {
++				return &releaseSource{fail: tt.fail, password: &password, unbounded: &unbounded}
++			})
++			store := &releaseStore{Store: db, inUse: tt.inUse, unbounded: &unbounded}
++			log := &warnings{}
++			api := New(worker.Local(sources, registry.NewSinks()), store, nil, nil, WithSecrets(secrets), WithLogger(log))
++
++			config, err := structpb.NewStruct(map[string]any{"password": "hunter2"})
++			if err != nil {
++				t.Fatal(err)
++			}
++			created, err := api.CreateConnection(testCtx(), connect.NewRequest(&ingestionv1.CreateConnectionRequest{
++				Kind: ingestionv1.ConnectorKind_CONNECTOR_KIND_SOURCE, Name: "cdc", Connector: "release-fixture", Config: config,
++			}))
++			if err != nil {
++				t.Fatal(err)
++			}
++			id := created.Msg.GetConnection().GetId()
++			store.stream = filament.ReplicationStream{ID: "stream", Tenant: filament.DefaultTenantID, SourceConnectionID: id, ConsumerName: "filament_a"}
++
++			if _, err := api.DeleteConnection(testCtx(), connect.NewRequest(&ingestionv1.DeleteConnectionRequest{Id: id})); err != nil {
++				t.Fatal(err)
++			}
++			if !tt.inUse && password != "hunter2" {
++				t.Fatalf("the release saw password %q", password)
++			}
++			// A stalled worker or source must not hold up the delete.
++			if unbounded {
++				t.Fatal("a release call had no time limit")
++			}
++			if store.cleaned != tt.cleaned {
++				t.Fatalf("cleaned = %v", store.cleaned)
++			}
++			// Whatever stays on the source is named for an operator.
++			if want := !tt.cleaned; slices.Contains(log.consumers, "filament_a") != want {
++				t.Fatalf("warned about %v, want a warning: %v", log.consumers, want)
++			}
++			if deleted, err := db.LoadConnection(testCtx(), filament.DefaultTenantID, id); err != nil || deleted.DeletedAt == 0 {
++				t.Fatalf("the connection was not deleted: %+v %v", deleted, err)
++			}
++		})
++	}
++}
+diff --git a/source.go b/source.go
+index 2f0a3a978..ef16e7398 100644
+--- a/source.go
++++ b/source.go
+@@ -310,9 +310,9 @@ type ReplicationStreamPlanner interface {
+ 	BindReplicationStream(config map[string]any, stream ReplicationStream) (map[string]any, error)
+ }
+ 
+-// ReplicationStreamCleaner releases a retired connector-side consumer after a
+-// successor generation has committed successfully. Implementations must treat
+-// an already-absent consumer as success.
++// ReplicationStreamCleaner releases a retired connector-side consumer, once no
++// run can continue from it. Implementations must treat an already-absent
++// consumer as success.
+ type ReplicationStreamCleaner interface {
+ 	CleanupReplicationStream(ctx context.Context, stream ReplicationStream) error
+ }
+diff --git a/telemetry/catalog.go b/telemetry/catalog.go
+index 8cd9588df..d46e770c0 100644
+--- a/telemetry/catalog.go
++++ b/telemetry/catalog.go
+@@ -37,15 +37,18 @@ const (
+ 	Tracker
+ 	Scheduler
+ 	WebhookRetention
++	StreamJanitor
+ )
+ 
+ // Every metric is declared here, once.
+ var (
+-	runsSubmitted  = counter("filament.run.submissions", "{run}", "Runs accepted and requested.")
+-	runsDispatched = counter("filament.dispatches", "{run}", "Runs handed to a worker.")
+-	dispatchFailed = counter("filament.dispatch.failures", "{failure}", "Runs that could not be handed to a worker.", attrErrorType)
+-	runsReaped     = counter("filament.run.reaps", "{run}", "Stale runs the reaper failed.")
+-	runQueue       = histogram("filament.run.queue.duration", "s", "How long a run waited from submission to starting on a worker.", queueBuckets, attrPipelineID)
++	runsSubmitted       = counter("filament.run.submissions", "{run}", "Runs accepted and requested.")
++	runsDispatched      = counter("filament.dispatches", "{run}", "Runs handed to a worker.")
++	dispatchFailed      = counter("filament.dispatch.failures", "{failure}", "Runs that could not be handed to a worker.", attrErrorType)
++	runsReaped          = counter("filament.run.reaps", "{run}", "Stale runs the reaper failed.")
++	streamsReleased     = counter("filament.replication.releases", "{stream}", "Replication consumers the control plane released on their sources.")
++	streamReleaseFailed = counter("filament.replication.release.failures", "{failure}", "Releases that failed, leaving the consumer on its source.")
++	runQueue            = histogram("filament.run.queue.duration", "s", "How long a run waited from submission to starting on a worker.", queueBuckets, attrPipelineID)
+ 
+ 	runsTotal   = counter("filament.runs", "{run}", "Runs that reached a terminal status.", attrRunStatus, attrSourceType, attrSinkType, attrPipelineID, attrErrorType)
+ 	runDuration = histogram("filament.run.duration", "s", "How long a run took from start to its terminal status.", runBuckets, attrRunStatus, attrPipelineID, attrErrorType)
+@@ -83,6 +86,7 @@ var (
+ // nothing, so callers never check for one.
+ type Set struct {
+ 	runsSubmitted, runsDispatched, dispatchFailed, runsReaped Counter
++	streamsReleased, streamReleaseFailed                      Counter
+ 	runQueue                                                  Histogram
+ 
+ 	runsTotal                Counter
+@@ -107,11 +111,13 @@ type Set struct {
+ // New binds every metric to an instrument of b.
+ func New(b Backend) *Set {
+ 	return &Set{
+-		runsSubmitted:  b.Counter(runsSubmitted),
+-		runsDispatched: b.Counter(runsDispatched),
+-		dispatchFailed: b.Counter(dispatchFailed),
+-		runsReaped:     b.Counter(runsReaped),
+-		runQueue:       b.Histogram(runQueue),
++		runsSubmitted:       b.Counter(runsSubmitted),
++		runsDispatched:      b.Counter(runsDispatched),
++		dispatchFailed:      b.Counter(dispatchFailed),
++		runsReaped:          b.Counter(runsReaped),
++		streamsReleased:     b.Counter(streamsReleased),
++		streamReleaseFailed: b.Counter(streamReleaseFailed),
++		runQueue:            b.Histogram(runQueue),
+ 
+ 		runsTotal:   b.Counter(runsTotal),
+ 		runDuration: b.Histogram(runDuration),
+@@ -171,6 +177,8 @@ func (s *Set) Started(ctx context.Context, part Part) {
+ 		counters = []Counter{s.scheduleFires, s.scheduleOverlapSkips, s.scheduleTickFailures, s.scheduleSubmitFailures, s.scheduleReconcileFailed}
+ 	case WebhookRetention:
+ 		counters = []Counter{s.webhookPurged, s.webhookExpired}
++	case StreamJanitor:
++		counters = []Counter{s.streamsReleased, s.streamReleaseFailed}
+ 	}
+ 	for _, c := range counters {
+ 		c.Add(ctx, 0)
+@@ -206,6 +214,20 @@ func (s *Set) RunReaped(ctx context.Context) {
+ 	}
+ }
+ 
++// StreamReleased counts a replication consumer released on its source.
++func (s *Set) StreamReleased(ctx context.Context) {
++	if s != nil {
++		s.streamsReleased.Add(ctx, 1)
++	}
++}
++
++// StreamReleaseFailed counts a release that left its consumer on the source.
++func (s *Set) StreamReleaseFailed(ctx context.Context) {
++	if s != nil {
++		s.streamReleaseFailed.Add(ctx, 1)
++	}
++}
++
+ // RunStarted records how long a run waited from submission to starting on a
+ // worker. A wait that is not positive is unknown and left out.
+ func (s *Set) RunStarted(ctx context.Context, pipeline string, waited time.Duration) {
+diff --git a/tests/integration/pipeline/release/postgres_test.go b/tests/integration/pipeline/release/postgres_test.go
+new file mode 100644
+index 000000000..da06b8d50
+--- /dev/null
++++ b/tests/integration/pipeline/release/postgres_test.go
+@@ -0,0 +1,439 @@
++//go:build integration
++
++package release_test
++
++import (
++	"context"
++	"crypto/rand"
++	"net/http"
++	"net/http/httptest"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"connectrpc.com/connect"
++	"github.com/jackc/pgx/v5/pgxpool"
++
++	"github.com/galaxy-io/filament"
++	ingestionv1 "github.com/galaxy-io/filament/api/ingestion/v1"
++	"github.com/galaxy-io/filament/arrowbatch"
++	pgsink "github.com/galaxy-io/filament/connectors/postgres/sink"
++	pgsource "github.com/galaxy-io/filament/connectors/postgres/source"
++	"github.com/galaxy-io/filament/datastore/postgres"
++	"github.com/galaxy-io/filament/eventbus"
++	"github.com/galaxy-io/filament/eventbus/host"
++	"github.com/galaxy-io/filament/eventbus/inproc"
++	"github.com/galaxy-io/filament/events"
++	"github.com/galaxy-io/filament/identity"
++	"github.com/galaxy-io/filament/internal/modules/engine"
++	"github.com/galaxy-io/filament/internal/modules/orchestrator"
++	"github.com/galaxy-io/filament/internal/modules/streamjanitor"
++	"github.com/galaxy-io/filament/internal/modules/tracker"
++	"github.com/galaxy-io/filament/module"
++	"github.com/galaxy-io/filament/registry"
++	secretpg "github.com/galaxy-io/filament/secret/postgres"
++	"github.com/galaxy-io/filament/server"
++	"github.com/galaxy-io/filament/telemetry"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++	"github.com/galaxy-io/filament/worker"
++)
++
++const sourceRows = 1000
++
++// harness is the control services over a Postgres control store, with a
++// logical-replication source and a sink whose next run can be made to fail.
++type harness struct {
++	api     *server.Server
++	janitor *streamjanitor.Module
++	store   *postgres.Store
++	source  *pgxpool.Pool
++	sink    *pgxpool.Pool
++	// failWrites makes every sink opened from now on fail its second batch.
++	failWrites func(bool)
++	// holdWrites makes the next sink wait in its first write. It reports when
++	// that write is reached and resumes it when the returned func is called.
++	holdWrites func() (reached <-chan struct{}, resume func())
++	bus        eventbus.Bus
++}
++
++// gate holds one write until told to go on.
++type gate struct {
++	reached, resume chan struct{}
++	once            sync.Once
++}
++
++// gatedSink takes the armed gate when a run opens it, never when the catalog
++// builds a sink to read its spec, then waits in that run's first write.
++type gatedSink struct {
++	*pgsink.Sink
++	armed *atomic.Pointer[gate]
++	gate  *gate
++}
++
++func (s *gatedSink) Open(ctx context.Context, run filament.RunSpec) error {
++	s.gate = s.armed.Swap(nil)
++	return s.Sink.Open(ctx, run)
++}
++
++func (s *gatedSink) Apply(ctx context.Context, batch *arrowbatch.Batch, opts filament.ApplyOptions) (filament.WriteReceipt, error) {
++	if g := s.gate; g != nil {
++		g.once.Do(func() {
++			close(g.reached)
++			select {
++			case <-g.resume:
++			case <-ctx.Done():
++			}
++		})
++	}
++	return s.Sink.Apply(ctx, batch, opts)
++}
++
++func newHarness(t *testing.T, ctx context.Context) (*harness, string, string) {
++	t.Helper()
++	source := testcontainers.Postgres(t, testcontainers.WithLogicalReplication())
++	control := testcontainers.Postgres(t, testcontainers.WithDatabase("filament_control"))
++
++	db, err := postgres.NewSQLDB(control.DSN())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = db.Close() }()
++	if err := postgres.Migrate(db); err != nil {
++		t.Fatal(err)
++	}
++	pool, err := postgres.NewPool(ctx, control.DSN())
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(pool.Close)
++	store := postgres.New(pool)
++	if err := store.EnsureTenant(ctx, filament.DefaultTenantID, "Default"); err != nil {
++		t.Fatal(err)
++	}
++	key := make([]byte, 32)
++	if _, err := rand.Read(key); err != nil {
++		t.Fatal(err)
++	}
++	secrets, err := secretpg.New(pool, "default", key)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	if _, err := source.Pool().Exec(ctx, `CREATE TABLE events (id bigint PRIMARY KEY, name text NOT NULL);
++		INSERT INTO events SELECT i, 'row ' || i FROM generate_series(1, 1000) i`); err != nil {
++		t.Fatal(err)
++	}
++
++	var failing atomic.Bool
++	var armed atomic.Pointer[gate]
++	sources := registry.NewSources()
++	sources.Register("postgres", func() filament.Source { return pgsource.New() })
++	sinks := registry.NewSinks()
++	sinks.Register("postgres", func() filament.Sink {
++		if failing.Load() {
++			return testutil.NewFlakySink(pgsink.New(), 2)
++		}
++		return &gatedSink{Sink: pgsink.New(), armed: &armed}
++	})
++
++	bus := inproc.New()
++	orch := orchestrator.New()
++	mods, err := module.MountAll(ctx,
++		module.Deps{Bus: bus, DataStore: store, Secrets: secrets, Sources: sources, Sinks: sinks},
++		tracker.New(), engine.New(), orch,
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h := host.New(bus)
++	if err := h.Run(ctx, mods...); err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { _ = h.Close() })
++
++	// The control services reach drivers through the persistent worker, so the
++	// release travels the same wire it does in a deployment.
++	mux := http.NewServeMux()
++	mux.Handle(worker.Handler(worker.Local(sources, sinks)))
++	remote := httptest.NewServer(mux)
++	t.Cleanup(remote.Close)
++	w := worker.Remote(remote.URL)
++
++	janitor := streamjanitor.New(streamjanitor.WithQuiet(0))
++	if err := janitor.Mount(ctx, module.Deps{DataStore: store, Secrets: secrets, Worker: w}); err != nil {
++		t.Fatal(err)
++	}
++	return &harness{
++		janitor: janitor,
++		api:     server.New(w, store, orch, bus, server.WithSecrets(secrets)),
++		store:   store,
++		source:  source.Pool(), sink: control.Pool(),
++		failWrites: failing.Store,
++		holdWrites: func() (<-chan struct{}, func()) {
++			g := &gate{reached: make(chan struct{}), resume: make(chan struct{})}
++			armed.Store(g)
++			return g.reached, sync.OnceFunc(func() { close(g.resume) })
++		},
++		bus: bus,
++	}, source.DSN(), control.DSN()
++}
++
++// pipeline creates a bounded CDC pipeline merging the events table.
++func (h *harness) pipeline(t *testing.T, ctx context.Context, sourceDSN, sinkDSN string) (pipelineID, sourceConnectionID string) {
++	t.Helper()
++	sourceConn, err := h.api.CreateConnection(ctx, connect.NewRequest(&ingestionv1.CreateConnectionRequest{
++		Kind: ingestionv1.ConnectorKind_CONNECTOR_KIND_SOURCE, Name: "source", Connector: "postgres",
++		Config: testutil.MustStruct(t, map[string]any{"dsn": sourceDSN, "replication": "cdc"}),
++	}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	sinkConn, err := h.api.CreateConnection(ctx, connect.NewRequest(&ingestionv1.CreateConnectionRequest{
++		Kind: ingestionv1.ConnectorKind_CONNECTOR_KIND_SINK, Name: "warehouse", Connector: "postgres",
++		Config: testutil.MustStruct(t, map[string]any{"dsn": sinkDSN}),
++	}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	created, err := h.api.CreatePipeline(ctx, connect.NewRequest(&ingestionv1.CreatePipelineRequest{Name: "cdc"}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	pipelineID = created.Msg.GetPipeline().GetId()
++	if _, err := h.api.CreatePipelineVersion(ctx, connect.NewRequest(&ingestionv1.CreatePipelineVersionRequest{
++		PipelineId: pipelineID,
++		Graph: &ingestionv1.PipelineGraph{
++			Nodes: []*ingestionv1.PipelineNode{
++				{Id: "src", Kind: ingestionv1.ConnectorKind_CONNECTOR_KIND_SOURCE, ConnectionId: sourceConn.Msg.GetConnection().GetId()},
++				{
++					Id: "dst", Kind: ingestionv1.ConnectorKind_CONNECTOR_KIND_SINK, ConnectionId: sinkConn.Msg.GetConnection().GetId(),
++					Config: testutil.MustStruct(t, map[string]any{"schema": "dst"}),
++				},
++			},
++			Edges: []*ingestionv1.PipelineEdge{{FromNode: "src", ToNode: "dst", Resource: "events", WriteMode: ingestionv1.WriteMode_WRITE_MODE_MERGE}},
++		},
++	})); err != nil {
++		t.Fatal(err)
++	}
++	return pipelineID, sourceConn.Msg.GetConnection().GetId()
++}
++
++func (h *harness) run(t *testing.T, ctx context.Context, pipelineID, token string, want filament.RunStatus) {
++	t.Helper()
++	resp, err := h.api.RunPipeline(ctx, connect.NewRequest(&ingestionv1.RunPipelineRequest{
++		PipelineId: pipelineID, ClientToken: token,
++		Options: &ingestionv1.RunOptions{BatchMaxRows: 100},
++	}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, edge := range resp.Msg.GetEdgeRuns() {
++		final := testutil.WaitForStatuses(t, ctx, h.store, filament.DefaultTenantID, filament.RunID(edge.GetRun().GetId()),
++			filament.RunCompleted, filament.RunFailed, filament.RunPartial)
++		if final.Status != want {
++			t.Fatalf("run status = %v (error %q), want %v", final.Status, final.Error, want)
++		}
++	}
++}
++
++// outcome waits for the run that was reaped to report for itself.
++func (h *harness) outcome(t *testing.T, ctx context.Context, run filament.RunID) filament.RunState {
++	t.Helper()
++	deadline := time.Now().Add(30 * time.Second)
++	for {
++		state, err := h.store.LoadRun(ctx, filament.DefaultTenantID, run)
++		if err != nil {
++			t.Fatal(err)
++		}
++		// A completed run keeps the reaper's error text, so either one moving
++		// shows the run has reported.
++		if state.Status != filament.RunFailed || state.Error != "reaped: no progress" {
++			return state
++		}
++		if time.Now().After(deadline) {
++			t.Fatal("the reaped run never reported an outcome")
++		}
++		time.Sleep(25 * time.Millisecond)
++	}
++}
++
++// positions counts the saved positions of a pipeline's tables.
++func (h *harness) positions(t *testing.T, ctx context.Context, pipelineID string) (n int) {
++	t.Helper()
++	if err := h.store.Pool().QueryRow(ctx,
++		"SELECT count(*) FROM pipeline_resource_checkpoints WHERE pipeline_id = $1", pipelineID).Scan(&n); err != nil {
++		t.Fatal(err)
++	}
++	return n
++}
++
++// consumers counts Filament's slots and publications on the source.
++func (h *harness) consumers(t *testing.T, ctx context.Context) (slots, publications int) {
++	t.Helper()
++	if err := h.source.QueryRow(ctx, `SELECT
++		(SELECT count(*) FROM pg_replication_slots WHERE slot_name LIKE 'filament\_%'),
++		(SELECT count(*) FROM pg_publication WHERE pubname LIKE 'filament\_%')`).Scan(&slots, &publications); err != nil {
++		t.Fatal(err)
++	}
++	return slots, publications
++}
++
++// sweep runs one janitor pass and reports what is left on the source.
++func (h *harness) sweep(t *testing.T, ctx context.Context) (slots, publications int) {
++	t.Helper()
++	if err := h.janitor.Sweep(ctx); err != nil {
++		t.Fatal(err)
++	}
++	return h.consumers(t, ctx)
++}
++
++func (h *harness) sinkRows(t *testing.T, ctx context.Context) (rows int) {
++	t.Helper()
++	if err := h.sink.QueryRow(ctx, "SELECT count(*) FROM dst.events").Scan(&rows); err != nil {
++		t.Fatal(err)
++	}
++	return rows
++}
++
++// fail runs the pipeline with a sink that rejects its second batch.
++func (h *harness) fail(t *testing.T, ctx context.Context, pipelineID, token string) {
++	t.Helper()
++	h.failWrites(true)
++	defer h.failWrites(false)
++	h.run(t, ctx, pipelineID, token, filament.RunFailed)
++}
++
++// setup returns a harness with one CDC pipeline and its source connection.
++func setup(t *testing.T) (context.Context, *harness, string, string) {
++	t.Helper()
++	ctx, cancel := context.WithTimeout(identity.WithTenant(t.Context(), filament.DefaultTenantID), 5*time.Minute)
++	t.Cleanup(cancel)
++	h, sourceDSN, sinkDSN := newHarness(t, ctx)
++	pipelineID, connectionID := h.pipeline(t, ctx, sourceDSN, sinkDSN)
++	return ctx, h, pipelineID, connectionID
++}
++
++func TestFailedFirstRunReleasesSlot(t *testing.T) {
++	ctx, h, pipelineID, _ := setup(t)
++
++	h.fail(t, ctx, pipelineID, "fails")
++	if slots, publications := h.consumers(t, ctx); slots != 1 || publications != 1 {
++		t.Fatalf("the failed run left %d slot(s) and %d publication(s), want one of each to release", slots, publications)
++	}
++	if slots, publications := h.sweep(t, ctx); slots != 0 || publications != 0 {
++		t.Fatalf("after the sweep the source holds %d slot(s) and %d publication(s), want none", slots, publications)
++	}
++
++	h.run(t, ctx, pipelineID, "retries", filament.RunCompleted)
++	if rows := h.sinkRows(t, ctx); rows != sourceRows {
++		t.Fatalf("the retry delivered %d rows, want %d", rows, sourceRows)
++	}
++}
++
++// A stream with a saved position is what a later run resumes from, so a
++// failure after the first success must keep it.
++func TestFailureAfterASavedPositionKeepsSlot(t *testing.T) {
++	ctx, h, pipelineID, _ := setup(t)
++
++	h.run(t, ctx, pipelineID, "succeeds", filament.RunCompleted)
++	if _, err := h.source.Exec(ctx, "INSERT INTO events SELECT i, 'late ' || i FROM generate_series(1001, 1500) i"); err != nil {
++		t.Fatal(err)
++	}
++	h.fail(t, ctx, pipelineID, "fails")
++	if slots, publications := h.sweep(t, ctx); slots != 1 || publications != 1 {
++		t.Fatalf("a resumable stream has %d slot(s) and %d publication(s), want one of each", slots, publications)
++	}
++	h.run(t, ctx, pipelineID, "resumes", filament.RunCompleted)
++	if rows := h.sinkRows(t, ctx); rows != sourceRows+500 {
++		t.Fatalf("after resuming the sink has %d rows, want %d", rows, sourceRows+500)
++	}
++}
++
++func TestDeletedPipelineReleasesSlot(t *testing.T) {
++	ctx, h, pipelineID, _ := setup(t)
++
++	h.run(t, ctx, pipelineID, "succeeds", filament.RunCompleted)
++	if slots, _ := h.sweep(t, ctx); slots != 1 {
++		t.Fatalf("a live pipeline has %d slot(s), want 1", slots)
++	}
++	if _, err := h.api.DeletePipeline(ctx, connect.NewRequest(&ingestionv1.DeletePipelineRequest{Id: pipelineID})); err != nil {
++		t.Fatal(err)
++	}
++	if slots, publications := h.sweep(t, ctx); slots != 0 || publications != 0 {
++		t.Fatalf("a deleted pipeline left %d slot(s) and %d publication(s)", slots, publications)
++	}
++}
++
++// Deleting the connection removes its credentials, so its consumers are
++// released first rather than left for the sweep.
++func TestDeletedConnectionReleasesSlot(t *testing.T) {
++	ctx, h, pipelineID, connectionID := setup(t)
++
++	h.run(t, ctx, pipelineID, "succeeds", filament.RunCompleted)
++	if _, err := h.api.DeletePipeline(ctx, connect.NewRequest(&ingestionv1.DeletePipelineRequest{Id: pipelineID})); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := h.api.DeleteConnection(ctx, connect.NewRequest(&ingestionv1.DeleteConnectionRequest{Id: connectionID})); err != nil {
++		t.Fatal(err)
++	}
++	if slots, publications := h.consumers(t, ctx); slots != 0 || publications != 0 {
++		t.Fatalf("deleting the connection left %d slot(s) and %d publication(s)", slots, publications)
++	}
++}
++
++// Without a workload probe the reaper can fail a run that is still executing,
++// and the sweep then gives its stream up. That run must not save a position on
++// the retired stream: no later run would resume from it.
++func TestRunThatOutlivesItsStreamDoesNotCommit(t *testing.T) {
++	ctx, h, pipelineID, _ := setup(t)
++
++	reached, resume := h.holdWrites()
++	defer resume()
++	resp, err := h.api.RunPipeline(ctx, connect.NewRequest(&ingestionv1.RunPipelineRequest{
++		PipelineId: pipelineID, ClientToken: "outlives",
++		Options: &ingestionv1.RunOptions{BatchMaxRows: 100},
++	}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	run := filament.RunID(resp.Msg.GetEdgeRuns()[0].GetRun().GetId())
++	select {
++	case <-reached:
++	case <-ctx.Done():
++		t.Fatal("the run never wrote")
++	}
++
++	// What the reaper publishes for a run that stopped reporting.
++	if err := events.Emit(ctx, h.bus, events.RunFailed,
++		events.Envelope{Tenant: filament.DefaultTenantID, Run: run, At: time.Now()},
++		events.RunFailedEvent{Error: "reaped: no progress", ErrorType: telemetry.ErrorTypeWorkerLost},
++	); err != nil {
++		t.Fatal(err)
++	}
++	testutil.WaitStatus(t, ctx, h.store, filament.DefaultTenantID, run, filament.RunFailed)
++	// The sweep retires the stream even when the slot cannot be dropped yet.
++	retired, err := h.store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{})
++	if err != nil || retired != 1 {
++		t.Fatalf("retired %d streams, %v", retired, err)
++	}
++	resume()
++
++	// Wait for the run's own outcome, which follows the reaper's.
++	state := h.outcome(t, ctx, run)
++	if state.Status != filament.RunFailed {
++		t.Fatalf("the run that lost its stream ended as %v (error %q)", state.Status, state.Error)
++	}
++	if saved := h.positions(t, ctx, pipelineID); saved != 0 {
++		t.Fatalf("%d position(s) saved on a retired stream", saved)
++	}
++
++	h.run(t, ctx, pipelineID, "retries", filament.RunCompleted)
++	if rows := h.sinkRows(t, ctx); rows != sourceRows {
++		t.Fatalf("the retry delivered %d rows, want %d", rows, sourceRows)
++	}
++	if slots, _ := h.sweep(t, ctx); slots != 1 {
++		t.Fatalf("%d slot(s) on the source, want only the retry's", slots)
++	}
++}
+diff --git a/worker.go b/worker.go
+index 302c89c6e..a399a99e2 100644
+--- a/worker.go
++++ b/worker.go
+@@ -91,4 +91,9 @@ type Worker interface {
+ 	// when none are named.
+ 	Inspect(ctx context.Context, source string, cfg Config, resources []string) ([]Inspection, error)
+ 	PlanReplicationStream(ctx context.Context, source string, req ReplicationStreamPlanningRequest) (ReplicationStreamPlan, error)
++	// CleanupReplicationStream releases a retired stream's consumer on the
++	// source that cfg connects to, and reports false for a source that keeps
++	// no consumers, which needs no config. A consumer already gone counts as
++	// released. ErrUnsupported means the worker itself cannot release them.
++	CleanupReplicationStream(ctx context.Context, source string, cfg Config, stream ReplicationStream) (bool, error)
+ }
+diff --git a/worker/cleanup_test.go b/worker/cleanup_test.go
+new file mode 100644
+index 000000000..03cd7c40b
+--- /dev/null
++++ b/worker/cleanup_test.go
+@@ -0,0 +1,131 @@
++package worker_test
++
++import (
++	"context"
++	"errors"
++	"net/http"
++	"net/http/httptest"
++	"reflect"
++	"testing"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/api/worker/v1/workerv1connect"
++	"github.com/galaxy-io/filament/registry"
++	"github.com/galaxy-io/filament/worker"
++)
++
++// cleaningSource records what reaches it through a release.
++type cleaningSource struct {
++	filament.Source
++	calls *[]map[string]any
++	fail  error
++	cfg   map[string]any
++}
++
++func (s *cleaningSource) Spec() filament.ConnectorSpec {
++	return filament.ConnectorSpec{Name: "cleaning"}
++}
++
++func (s *cleaningSource) Configure(_ context.Context, cfg filament.Config) error {
++	s.cfg = cfg.Raw()
++	return nil
++}
++
++func (s *cleaningSource) Teardown(context.Context) error { return nil }
++
++func (s *cleaningSource) CleanupReplicationStream(_ context.Context, stream filament.ReplicationStream) error {
++	*s.calls = append(*s.calls, map[string]any{
++		"config": s.cfg, "consumer": stream.ConsumerName, "consumer_config": stream.ConsumerConfig,
++	})
++	return s.fail
++}
++
++// plainSource keeps no consumers, so it cannot release any.
++type plainSource struct{ filament.Source }
++
++func (plainSource) Spec() filament.ConnectorSpec { return filament.ConnectorSpec{Name: "plain"} }
++
++func TestRemoteCleanupMatchesLocal(t *testing.T) {
++	calls := []map[string]any{}
++	sources := registry.NewSources()
++	sources.Register("cleaning", func() filament.Source { return &cleaningSource{calls: &calls} })
++	sources.Register("in-use", func() filament.Source {
++		return &cleaningSource{calls: &calls, fail: errors.New("replication slot is active")}
++	})
++	sources.Register("plain", func() filament.Source { return plainSource{} })
++	local := worker.Local(sources, registry.NewSinks())
++	mux := http.NewServeMux()
++	mux.Handle(worker.Handler(local))
++	srv := httptest.NewServer(mux)
++	defer srv.Close()
++
++	stream := filament.ReplicationStream{ConsumerName: "filament_a", ConsumerConfig: map[string]any{"publication": "filament_a"}}
++	config := filament.NewConfig(map[string]any{"dsn": "postgres://source"})
++	want := map[string]any{
++		"config": config.Raw(), "consumer": stream.ConsumerName, "consumer_config": stream.ConsumerConfig,
++	}
++	for name, w := range map[string]filament.Worker{"local": local, "remote": worker.Remote(srv.URL)} {
++		t.Run(name, func(t *testing.T) {
++			calls = nil
++			released, err := w.CleanupReplicationStream(t.Context(), "cleaning", config, stream)
++			if err != nil || !released {
++				t.Fatalf("released = %v, err = %v", released, err)
++			}
++			if !reflect.DeepEqual(calls, []map[string]any{want}) {
++				t.Fatalf("source saw %v, want %v", calls, want)
++			}
++			if _, err := w.CleanupReplicationStream(t.Context(), "in-use", config, stream); err == nil {
++				t.Fatal("a release the source refused succeeded")
++			}
++			released, err = w.CleanupReplicationStream(t.Context(), "plain", filament.NewConfig(nil), stream)
++			if err != nil || released {
++				t.Fatalf("a source with nothing to release: released = %v, err = %v", released, err)
++			}
++			if _, err := w.CleanupReplicationStream(t.Context(), "missing", config, stream); !errors.Is(err, filament.ErrNotFound) {
++				t.Fatalf("unknown source: got %v, want ErrNotFound", err)
++			}
++		})
++	}
++}
++
++// Releasing a deleted connection's streams relies on this to tell a source
++// that lost its consumer from one that never kept any.
++func TestCleanupWithoutConfig(t *testing.T) {
++	mux := http.NewServeMux()
++	mux.Handle(worker.Handler(worker.Local(registry.DefaultSources, registry.DefaultSinks)))
++	srv := httptest.NewServer(mux)
++	defer srv.Close()
++	remote := worker.Remote(srv.URL)
++	none := filament.NewConfig(nil)
++
++	if _, err := remote.CleanupReplicationStream(t.Context(), "postgres", none, filament.ReplicationStream{}); !errors.Is(err, filament.ErrConfigure) {
++		t.Fatalf("postgres: got %v, want ErrConfigure", err)
++	}
++	for _, source := range []string{"mysql", "kafka", "nats"} {
++		released, err := remote.CleanupReplicationStream(t.Context(), source, none, filament.ReplicationStream{})
++		if err != nil || released {
++			t.Errorf("%s: released = %v, err = %v", source, released, err)
++		}
++	}
++}
++
++// A worker that predates the call must read as unable to release, never as
++// having released.
++func TestCleanupAgainstAnOlderWorker(t *testing.T) {
++	mux := http.NewServeMux()
++	path, current := worker.Handler(worker.Local(registry.NewSources(), registry.NewSinks()))
++	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.URL.Path == workerv1connect.WorkerServiceCleanupReplicationStreamProcedure {
++			http.NotFound(w, r)
++			return
++		}
++		current.ServeHTTP(w, r)
++	}))
++	srv := httptest.NewServer(mux)
++	defer srv.Close()
++
++	_, err := worker.Remote(srv.URL).CleanupReplicationStream(t.Context(), "postgres", filament.NewConfig(nil), filament.ReplicationStream{})
++	if !errors.Is(err, filament.ErrUnsupported) {
++		t.Fatalf("got %v, want ErrUnsupported", err)
++	}
++}
+diff --git a/worker/handler.go b/worker/handler.go
+index 25ef04bb6..e622d968f 100644
+--- a/worker/handler.go
++++ b/worker/handler.go
+@@ -119,3 +119,15 @@ func (h handler) PlanReplicationStream(ctx context.Context, req *connect.Request
+ 	}
+ 	return connect.NewResponse(&workerv1.PlanReplicationStreamResponse{Plan: encoded}), nil
+ }
++
++func (h handler) CleanupReplicationStream(ctx context.Context, req *connect.Request[workerv1.CleanupReplicationStreamRequest]) (*connect.Response[workerv1.CleanupReplicationStreamResponse], error) {
++	stream := filament.ReplicationStream{
++		ConsumerName:   req.Msg.GetConsumerName(),
++		ConsumerConfig: convert.StructMap(req.Msg.GetConsumerConfig()),
++	}
++	released, err := h.worker.CleanupReplicationStream(ctx, req.Msg.GetSource(), filament.NewConfig(convert.StructMap(req.Msg.GetConfig())), stream)
++	if err != nil {
++		return nil, connectError(err)
++	}
++	return connect.NewResponse(&workerv1.CleanupReplicationStreamResponse{Released: released}), nil
++}
+diff --git a/worker/local.go b/worker/local.go
+index dfcf42321..69327db57 100644
+--- a/worker/local.go
++++ b/worker/local.go
+@@ -235,6 +235,25 @@ func (l local) PlanReplicationStream(_ context.Context, name string, req filamen
+ 	return planner.PlanReplicationStream(req)
+ }
+ 
++func (l local) CleanupReplicationStream(ctx context.Context, name string, cfg filament.Config, stream filament.ReplicationStream) (bool, error) {
++	source, err := l.source(name)
++	if err != nil {
++		return false, err
++	}
++	cleaner, ok := source.(filament.ReplicationStreamCleaner)
++	if !ok {
++		return false, nil
++	}
++	if err := source.Configure(ctx, cfg); err != nil {
++		return false, rejected(err)
++	}
++	defer func() { _ = source.Teardown(context.WithoutCancel(ctx)) }()
++	if err := cleaner.CleanupReplicationStream(ctx, stream); err != nil {
++		return false, err
++	}
++	return true, nil
++}
++
+ // configure resolves and configures a fresh source; the returned teardown
+ // releases it.
+ func (l local) configure(ctx context.Context, name string, cfg filament.Config) (filament.Source, func(), error) {
+diff --git a/worker/remote.go b/worker/remote.go
+index a3613d796..063f3f485 100644
+--- a/worker/remote.go
++++ b/worker/remote.go
+@@ -282,6 +282,30 @@ func (r *remote) PlanReplicationStream(ctx context.Context, source string, req f
+ 	return convert.ReplicationStreamPlanFromProto(resp.Msg.GetPlan()), nil
+ }
+ 
++func (r *remote) CleanupReplicationStream(ctx context.Context, source string, cfg filament.Config, stream filament.ReplicationStream) (bool, error) {
++	ctx, cancel := deadline(ctx)
++	defer cancel()
++	var raw map[string]any
++	if cfg != nil {
++		raw = cfg.Raw()
++	}
++	config, err := convert.StructFromMap(raw)
++	if err != nil {
++		return false, err
++	}
++	consumer, err := convert.StructFromMap(stream.ConsumerConfig)
++	if err != nil {
++		return false, fmt.Errorf("consumer config: %w", err)
++	}
++	resp, err := r.client.CleanupReplicationStream(ctx, connect.NewRequest(&workerv1.CleanupReplicationStreamRequest{
++		Source: source, Config: config, ConsumerName: stream.ConsumerName, ConsumerConfig: consumer,
++	}))
++	if err != nil {
++		return false, fromConnect(err)
++	}
++	return resp.Msg.GetReleased(), nil
++}
++
+ // deadline applies callTimeout only when the caller set no deadline of its own.
+ func deadline(ctx context.Context) (context.Context, context.CancelFunc) {
+ 	if _, ok := ctx.Deadline(); ok {

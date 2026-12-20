@@ -1,0 +1,843 @@
+diff --git a/connectors/mysql/source/charset.go b/connectors/mysql/source/charset.go
+new file mode 100644
+index 000000000..6deba4e27
+--- /dev/null
++++ b/connectors/mysql/source/charset.go
+@@ -0,0 +1,233 @@
++package mysql
++
++// The binlog carries a text column's bytes in the column's own character set,
++// while a query converts them to the connection's (utf8mb4). This file decodes
++// the MySQL character sets for which golang.org/x/text agrees with the server,
++// so change capture emits the same UTF-8 text the snapshot reads. Each entry
++// was compared with the server's CONVERT over every byte of a single-byte set
++// and every two-byte sequence of a multi-byte one. A character set that
++// disagrees (big5, sjis, ujis, cp932, gb18030, and others) is absent: it streams
++// its ASCII-only values as they are and fails a value with any other byte,
++// naming the character set, rather than landing text the snapshot would not.
++
++import (
++	"bytes"
++	"fmt"
++	"strings"
++	"sync"
++	"unicode/utf8"
++
++	"golang.org/x/text/encoding"
++	"golang.org/x/text/encoding/charmap"
++	"golang.org/x/text/encoding/korean"
++	"golang.org/x/text/encoding/simplifiedchinese"
++	"golang.org/x/text/encoding/unicode"
++	"golang.org/x/text/encoding/unicode/utf32"
++)
++
++// charset decodes one MySQL character set's bytes to UTF-8.
++type charset struct {
++	decode func(raw []byte) ([]byte, error)
++	// asciiCompatible marks a character set that stores bytes below 0x80 as
++	// themselves, so a value of only such bytes is already UTF-8. The wide
++	// character sets (utf16, utf32) are not.
++	asciiCompatible bool
++}
++
++// utf8Charsets store text that is already UTF-8, which binlogText checks.
++var utf8Charsets = map[string]bool{"utf8mb4": true, "utf8mb3": true, "utf8": true}
++
++// charsets maps a MySQL CHARACTER_SET_NAME to its decoder.
++var charsets = buildCharsets()
++
++func buildCharsets() map[string]charset {
++	// MySQL maps every byte of latin1 and of the ISO 8859 sets to a character,
++	// sending the ones the standard leaves undefined (0x80 to 0x9f) to the C1
++	// controls of the same value. x/text leaves some of them undefined.
++	c1 := func(m *charmap.Charmap, overrides map[byte]rune) charset {
++		return singleByte(m, true, overrides)
++	}
++	// The Windows and DOS code pages leave their undefined bytes undefined,
++	// as MySQL does. A few entries differ from x/text's.
++	cp := func(m *charmap.Charmap, overrides map[byte]rune) charset {
++		return singleByte(m, false, overrides)
++	}
++	return map[string]charset{
++		// latin1 is Windows-1252, not ISO 8859-1.
++		"latin1": c1(charmap.Windows1252, nil),
++		"latin2": c1(charmap.ISO8859_2, nil),
++		"latin5": c1(charmap.ISO8859_9, nil),
++		"latin7": c1(charmap.ISO8859_13, nil),
++		"greek":  c1(charmap.ISO8859_7, map[byte]rune{0xa1: 0x02bd, 0xa2: 0x02bc}),
++		"hebrew": c1(charmap.ISO8859_8, map[byte]rune{0xaf: 0x203e}),
++
++		"cp1250":   cp(charmap.Windows1250, nil),
++		"cp1251":   cp(charmap.Windows1251, nil),
++		"cp1256":   cp(charmap.Windows1256, nil),
++		"cp1257":   cp(charmap.Windows1257, nil),
++		"cp850":    cp(charmap.CodePage850, nil),
++		"cp852":    cp(charmap.CodePage852, nil),
++		"cp866":    cp(charmap.CodePage866, map[byte]rune{0xfc: 0x207f, 0xfd: 0x00b2}),
++		"koi8r":    cp(charmap.KOI8R, nil),
++		"koi8u":    cp(charmap.KOI8U, map[byte]rune{0x95: 0x2022, 0xae: 0x255d, 0xbe: 0x256c}),
++		"macroman": cp(charmap.Macintosh, nil),
++		"tis620":   tis620(),
++
++		"gbk":    wide(simplifiedchinese.GBK, true, nil),
++		"euckr":  wide(korean.EUCKR, true, nil),
++		"gb2312": wide(simplifiedchinese.GBK, true, strings.NewReplacer("·", "・", "—", "―")),
++
++		"utf16":   wide(unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM), false, nil),
++		"ucs2":    wide(unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM), false, nil),
++		"utf16le": wide(unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM), false, nil),
++		"utf32":   wide(utf32.UTF32(utf32.BigEndian, utf32.IgnoreBOM), false, nil),
++	}
++}
++
++// singleByte decodes through a 256-entry table taken from the character map. A
++// byte the table leaves undefined fails. c1 fills an undefined byte below 0xa0
++// with the C1 control of the same value, and overrides replace entries where
++// MySQL's table differs from the map's.
++func singleByte(m *charmap.Charmap, c1 bool, overrides map[byte]rune) charset {
++	var table [256]rune
++	for i := range table {
++		b := byte(i)
++		r := m.DecodeByte(b)
++		if r == utf8.RuneError {
++			r = -1
++			if c1 && b >= 0x80 && b < 0xa0 {
++				r = rune(b)
++			}
++		}
++		table[i] = r
++	}
++	for b, r := range overrides {
++		table[b] = r
++	}
++	return tableCharset(&table)
++}
++
++// tis620 is the Thai TIS 620 table, with the C1 controls of 0x80 to 0x9f that
++// MySQL stores as themselves. Windows-874 differs on 0x80 to 0xa0.
++func tis620() charset {
++	var table [256]rune
++	for i := range table {
++		switch {
++		case i < 0xa0:
++			table[i] = rune(i)
++		case i >= 0xa1 && i <= 0xda:
++			table[i] = 0x0e01 + rune(i-0xa1)
++		case i >= 0xdf && i <= 0xfb:
++			table[i] = 0x0e3f + rune(i-0xdf)
++		default:
++			table[i] = -1
++		}
++	}
++	return tableCharset(&table)
++}
++
++func tableCharset(table *[256]rune) charset {
++	return charset{asciiCompatible: true, decode: func(raw []byte) ([]byte, error) {
++		out := make([]byte, 0, len(raw)+len(raw)/2)
++		for i, b := range raw {
++			r := table[b]
++			if r < 0 {
++				return nil, fmt.Errorf("undefined byte at offset %d", i)
++			}
++			out = utf8.AppendRune(out, r)
++		}
++		return out, nil
++	}}
++}
++
++// wide decodes through an x/text encoding, for the multi-byte and Unicode
++// character sets. The decoders substitute U+FFFD for a byte sequence the
++// character set does not define, so a result holding one is an error unless the
++// value really holds U+FFFD, which then encodes back to the same bytes. fix, when
++// set, rewrites the few characters where MySQL's mapping differs.
++func wide(enc encoding.Encoding, asciiCompatible bool, fix *strings.Replacer) charset {
++	decoders := sync.Pool{New: func() any { return enc.NewDecoder() }}
++	return charset{asciiCompatible: asciiCompatible, decode: func(raw []byte) ([]byte, error) {
++		d := decoders.Get().(*encoding.Decoder)
++		defer decoders.Put(d)
++		text, err := d.Bytes(raw)
++		if err != nil {
++			return nil, err
++		}
++		if bytes.ContainsRune(text, utf8.RuneError) {
++			back, err := enc.NewEncoder().Bytes(text)
++			if err != nil || !bytes.Equal(back, raw) {
++				return nil, fmt.Errorf("invalid text of %d bytes", len(raw))
++			}
++		}
++		if fix != nil {
++			text = []byte(fix.Replace(string(text)))
++		}
++		return text, nil
++	}}
++}
++
++// remapped lists, for a character set without a decoder, the bytes below 0x80
++// that it stores as something other than ASCII, so a value holding one needs
++// converting even though it looks like ASCII. swe7 keeps its national letters
++// where ASCII has these punctuation marks.
++var remapped = map[string]string{"swe7": "@[\\]^`{|}~"}
++
++// asIs reports whether a value in a character set without a decoder is already
++// UTF-8: it holds only ASCII bytes, which every such character set stores as
++// ASCII apart from the ones remapped lists.
++func asIs(name string, raw []byte) bool {
++	return isASCII(raw) && !bytes.ContainsAny(raw, remapped[name])
++}
++
++// binlogText returns the binlog renderer for a text column stored in the named
++// character set, or nil when its bytes need no check. A utf8 column must hold
++// valid UTF-8, which fails loudly when the stream lags a conversion of the column
++// and its older rows are read as the newer character set. A value in a character
++// set without a decoder streams as it is while asIs holds, and fails once it
++// holds anything else. The error is raised when a row is decoded, not here, so a
++// snapshot and a schema read still work for any character set.
++func binlogText(name string) func(any) ([]byte, error) {
++	if name == "" || name == "ascii" {
++		return nil
++	}
++	if utf8Charsets[name] {
++		return func(v any) ([]byte, error) {
++			raw := valueBytes(v)
++			if !utf8.Valid(raw) {
++				return nil, fmt.Errorf("value of %d bytes in a %s column is not valid UTF-8; if the column's character set changed since the row was logged, re-snapshot the table", len(raw), name)
++			}
++			return raw, nil
++		}
++	}
++	cs, ok := charsets[name]
++	if !ok {
++		return func(v any) ([]byte, error) {
++			raw := valueBytes(v)
++			if asIs(name, raw) {
++				return raw, nil
++			}
++			return nil, fmt.Errorf("character set %q is not supported by CDC, which receives text undecoded from the binlog; convert the column to utf8mb4", name)
++		}
++	}
++	return func(v any) ([]byte, error) {
++		raw := valueBytes(v)
++		if cs.asciiCompatible && isASCII(raw) {
++			return raw, nil
++		}
++		text, err := cs.decode(raw)
++		if err != nil {
++			return nil, fmt.Errorf("decode %s text: %w", name, err)
++		}
++		return text, nil
++	}
++}
++
++func isASCII(b []byte) bool {
++	for _, c := range b {
++		if c >= utf8.RuneSelf {
++			return false
++		}
++	}
++	return true
++}
+diff --git a/connectors/mysql/source/charset_test.go b/connectors/mysql/source/charset_test.go
+new file mode 100644
+index 000000000..c7a531808
+--- /dev/null
++++ b/connectors/mysql/source/charset_test.go
+@@ -0,0 +1,251 @@
++package mysql
++
++import (
++	"encoding/hex"
++	"strconv"
++	"strings"
++	"testing"
++
++	"github.com/apache/arrow-go/v18/arrow/array"
++
++	"github.com/galaxy-io/filament/arrowbatch"
++	"github.com/galaxy-io/filament/rowmodel"
++)
++
++// binlogStrings runs one binlog row through a decoder built from cols and
++// returns its text columns; a nil entry is a null.
++func binlogStrings(t *testing.T, cols []column, row []any) ([]*string, error) {
++	t.Helper()
++	dec := newRowDecoder("t", cols, nil)
++	c := &collect{}
++	b := arrowbatch.NewBuilder(arrowbatch.Schema(dec.schema), nil, arrowbatch.Options{MaxRows: 1}, c)
++	if err := dec.appendBinlogRow(b, row); err != nil {
++		return nil, err
++	}
++	if err := b.EndRow(rowmodel.Meta{}); err != nil {
++		t.Fatal(err)
++	}
++	defer c.chunks[0].Release()
++	out := make([]*string, len(cols))
++	for i := range cols {
++		col := c.chunks[0].Rows().Column(i).(*array.String)
++		if col.IsNull(0) {
++			continue
++		}
++		v := col.Value(0)
++		out[i] = &v
++	}
++	return out, nil
++}
++
++// varchar is one varchar column in the named character set.
++func varchar(charset string) []column {
++	return []column{{name: "v", dataType: "varchar", fullType: "varchar(8)", charset: charset}}
++}
++
++func deref(s *string) string {
++	if s == nil {
++		return "<null>"
++	}
++	return *s
++}
++
++// The expectations below were taken from the server: each value is what
++// CONVERT(CAST(bytes AS CHAR CHARACTER SET x) USING utf8mb4) returns.
++func TestBinlogTextDecodesCharset(t *testing.T) {
++	tests := []struct {
++		name, dataType, charset string
++		value                   any
++		want                    string
++	}{
++		{"latin1 accent", "varchar", "latin1", []byte("caf\xe9"), "café"},
++		{"latin1 as string", "varchar", "latin1", "caf\xe9", "café"},
++		// MySQL's latin1 is Windows-1252: 0x80 is the euro sign, not a control.
++		{"latin1 is windows-1252", "char", "latin1", []byte{0x80, 0x93, 0x94}, "€“”"},
++		// The five bytes Windows-1252 leaves undefined are the C1 controls.
++		{"latin1 undefined bytes", "varchar", "latin1", []byte{0x81, 0x8d, 0x8f, 0x90, 0x9d}, "\u0081\u008d\u008f\u0090\u009d"},
++		{"latin1 text", "longtext", "latin1", []byte("na\xefve"), "naïve"},
++		{"latin1 ascii", "varchar", "latin1", []byte("plain"), "plain"},
++		{"latin1 empty", "varchar", "latin1", []byte{}, ""},
++		{"latin2", "varchar", "latin2", []byte{0xb1, 0xe6, 0x80}, "ąć\u0080"},
++		{"latin5", "varchar", "latin5", []byte{0xfd, 0xf0}, "ığ"},
++		{"latin7", "varchar", "latin7", []byte{0xe0, 0x9f}, "ą\u009f"},
++		{"greek", "varchar", "greek", []byte{0xe1, 0xa1, 0xa2, 0x90}, "αʽʼ\u0090"},
++		{"hebrew", "varchar", "hebrew", []byte{0xf9, 0xaf}, "ש‾"},
++		{"cp1250", "varchar", "cp1250", []byte{0xe8}, "č"},
++		{"cp1251", "varchar", "cp1251", []byte{0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2}, "Привет"},
++		{"cp1256", "varchar", "cp1256", []byte{0xc7}, "ا"},
++		{"cp1257", "varchar", "cp1257", []byte{0xe0}, "ą"},
++		{"cp850", "varchar", "cp850", []byte{0x82}, "é"},
++		{"cp852", "varchar", "cp852", []byte{0xd8}, "ě"},
++		// MySQL's cp866 and koi8u differ from x/text's at a few bytes.
++		{"cp866", "varchar", "cp866", []byte{0xaf, 0xfc, 0xfd}, "пⁿ²"},
++		{"koi8r", "varchar", "koi8r", []byte{0xf0, 0xd2, 0xc9, 0xd7, 0xc5, 0xd4}, "Привет"},
++		{"koi8u", "varchar", "koi8u", []byte{0x95, 0xae, 0xbe, 0xa4}, "•╝╬є"},
++		{"macroman", "varchar", "macroman", []byte{0x8e}, "é"},
++		{"tis620", "varchar", "tis620", []byte{0xa1, 0xdf, 0x85}, "ก฿\u0085"},
++		{"gbk", "varchar", "gbk", []byte{0xc4, 0xe3, 0xba, 0xc3}, "你好"},
++		{"gb2312", "varchar", "gb2312", []byte{0xc4, 0xe3, 0xba, 0xc3}, "你好"},
++		// gb2312 maps these two where GBK maps U+00B7 and U+2014.
++		{"gb2312 punctuation", "varchar", "gb2312", []byte{0xa1, 0xa4, 0xa1, 0xaa}, "・―"},
++		{"gbk punctuation", "varchar", "gbk", []byte{0xa1, 0xa4, 0xa1, 0xaa}, "·—"},
++		{"euckr", "varchar", "euckr", []byte{0xc7, 0xd1, 0xb1, 0xdb}, "한글"},
++		{"utf16", "varchar", "utf16", []byte{0x00, 0x63, 0x00, 0xe9}, "cé"},
++		{"ucs2", "varchar", "ucs2", []byte{0x4f, 0x60, 0x59, 0x7d}, "你好"},
++		{"utf16le", "varchar", "utf16le", []byte{0x63, 0x00, 0xe9, 0x00}, "cé"},
++		{"utf32", "varchar", "utf32", []byte{0x00, 0x00, 0x00, 0x63, 0x00, 0x00, 0x00, 0xe9}, "cé"},
++		// A real U+FFFD is not mistaken for an undefined byte.
++		{"utf16 replacement character", "varchar", "utf16", []byte{0xff, 0xfd}, "�"},
++		// Already UTF-8 on the wire.
++		{"utf8mb4", "varchar", "utf8mb4", []byte("café 😀"), "café 😀"},
++		{"utf8mb3", "varchar", "utf8mb3", []byte("café"), "café"},
++		{"utf8 alias", "text", "utf8", []byte("café"), "café"},
++		{"ascii", "varchar", "ascii", []byte("plain"), "plain"},
++		// A column information_schema reports no character set for is left alone.
++		{"no charset", "varchar", "", []byte("café"), "café"},
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			got, err := binlogStrings(t, []column{{name: "v", dataType: tt.dataType, fullType: tt.dataType, charset: tt.charset}}, []any{tt.value})
++			if err != nil {
++				t.Fatal(err)
++			}
++			if got[0] == nil || *got[0] != tt.want {
++				t.Errorf("got %q, want %q", deref(got[0]), tt.want)
++			}
++		})
++	}
++}
++
++func TestBinlogTextNull(t *testing.T) {
++	got, err := binlogStrings(t, varchar("latin1"), []any{nil})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got[0] != nil {
++		t.Errorf("got %q, want null", *got[0])
++	}
++}
++
++// TestBinlogTextMixedColumns checks that the character set applies per column
++// and leaves non-text columns untouched.
++func TestBinlogTextMixedColumns(t *testing.T) {
++	cols := []column{
++		{name: "id", dataType: "int", fullType: "int"},
++		{name: "name", dataType: "varchar", fullType: "varchar(20)", charset: "latin1"},
++		{name: "note", dataType: "text", fullType: "text", charset: "ascii"},
++		{name: "size", dataType: "enum", fullType: "enum('small','large')", charset: "latin1"},
++	}
++	dec := newRowDecoder("t", cols, nil)
++	if dec.types[0].binlog != nil || dec.types[2].binlog != nil {
++		t.Error("int and ascii columns must not get a character-set renderer")
++	}
++	if dec.types[1].binlog == nil {
++		t.Error("latin1 column must get a character-set renderer")
++	}
++	// An enum takes its members from the declaration, which is already UTF-8.
++	text, err := dec.types[3].binlog(int64(2))
++	if err != nil || string(text) != "large" {
++		t.Errorf("enum = %q, %v, want large", text, err)
++	}
++}
++
++func TestBinlogTextBinaryColumnsStayRaw(t *testing.T) {
++	for _, dataType := range []string{"binary", "varbinary", "blob", "bit", "json", "enum", "set", "int"} {
++		before := typeFor(dataType, dataType)
++		after := withCharset(before, dataType, "latin1")
++		if (before.binlog == nil) != (after.binlog == nil) {
++			t.Errorf("%s column's binlog renderer changed by a character set", dataType)
++		}
++	}
++}
++
++func TestBinlogTextInvalidBytes(t *testing.T) {
++	tests := []struct {
++		charset string
++		value   []byte
++	}{
++		{"gbk", []byte{0xc4}},         // truncated double-byte character
++		{"gbk", []byte{0xff, 0xff}},   // undefined lead byte
++		{"utf16", []byte{0x00}},       // odd length
++		{"utf16", []byte{0xd8, 0x00}}, // lone surrogate
++		{"cp1251", []byte{0x98}},      // undefined in Windows-1251
++		{"tis620", []byte{0xa0}},      // undefined in TIS 620
++		{"tis620", []byte{0xdb}},
++		{"utf32", []byte{0, 0, 0xd8}},      // truncated
++		{"utf8mb4", []byte("caf\xe9")},     // a latin1 value read as utf8mb4
++		{"utf8mb3", []byte{0xc3}},          // truncated sequence
++		{"utf8", []byte{0xed, 0xa0, 0x80}}, // encoded surrogate
++	}
++	for _, tt := range tests {
++		_, err := binlogStrings(t, varchar(tt.charset), []any{tt.value})
++		if err == nil {
++			t.Errorf("%s %x: decoded without an error", tt.charset, tt.value)
++			continue
++		}
++		if !strings.Contains(err.Error(), `column "v"`) {
++			t.Errorf("%s %x: error %q does not name the column", tt.charset, tt.value, err)
++		}
++		// The error is logged and stored, so it must not carry the value.
++		if len(tt.value) > 1 && strings.Contains(strings.ToLower(err.Error()), hex.EncodeToString(tt.value)) {
++			t.Errorf("%s %x: error %q carries the value", tt.charset, tt.value, err)
++		}
++	}
++}
++
++// TestBinlogTextUnsupportedCharset checks that a value in a character set
++// without a decoder streams while it is ASCII, as it did before character sets
++// were read, and otherwise fails naming the column and the character set. The
++// snapshot and Schema, which never read the binlog, work for any character set.
++func TestBinlogTextUnsupportedCharset(t *testing.T) {
++	dec := newRowDecoder("t", []column{
++		{name: "id", dataType: "int", fullType: "int"},
++		{name: "label", dataType: "varchar", fullType: "varchar(8)", charset: "cp932"},
++	}, nil)
++	if len(dec.schema.Fields) != 2 || dec.schema.Fields[1].Logical != rowmodel.LogicalString {
++		t.Fatalf("schema = %+v", dec.schema.Fields)
++	}
++
++	label := func(charset string, value []byte) ([]*string, error) {
++		return binlogStrings(t, []column{{name: "label", dataType: "varchar", fullType: "varchar(8)", charset: charset}}, []any{value})
++	}
++	for _, charset := range []string{"cp932", "big5", "sjis", "ujis", "eucjpms", "gb18030", "dec8"} {
++		if got, err := label(charset, []byte("abc")); err != nil || got[0] == nil || *got[0] != "abc" {
++			t.Errorf("ascii %s value = %v, %v, want abc", charset, got, err)
++		}
++		_, err := label(charset, []byte{0x93, 0xfa})
++		if err == nil {
++			t.Errorf("%s: decoded a non-ASCII value without an error", charset)
++			continue
++		}
++		for _, want := range []string{`column "label"`, strconv.Quote(charset)} {
++			if !strings.Contains(err.Error(), want) {
++				t.Errorf("%s: error %q lacks %s", charset, err, want)
++			}
++		}
++	}
++	// swe7 stores national letters where ASCII has brackets and braces, so a
++	// value holding one needs converting and the rest is ASCII.
++	if got, err := label("swe7", []byte("abc")); err != nil || got[0] == nil || *got[0] != "abc" {
++		t.Errorf("swe7 plain value = %v, %v, want abc", got, err)
++	}
++	if got, err := label("swe7", []byte{}); err != nil || got[0] == nil || *got[0] != "" {
++		t.Errorf("swe7 empty value = %v, %v, want an empty string", got, err)
++	}
++	for _, value := range []string{"a[b", "{x}", "a~", "a@b", "`"} {
++		if _, err := label("swe7", []byte(value)); err == nil {
++			t.Errorf("swe7 value %q decoded without an error", value)
++		}
++	}
++}
++
++func TestCharsetTableDecodersExist(t *testing.T) {
++	for name, cs := range charsets {
++		if cs.decode == nil {
++			t.Errorf("%s has no decoder", name)
++		}
++		if utf8Charsets[name] {
++			t.Errorf("%s is both validated as UTF-8 and decoded", name)
++		}
++	}
++}
+diff --git a/connectors/mysql/source/schema.go b/connectors/mysql/source/schema.go
+index 858ed2279..7945ecb42 100644
+--- a/connectors/mysql/source/schema.go
++++ b/connectors/mysql/source/schema.go
+@@ -42,7 +42,7 @@ func newRowDecoder(table string, cols []column, pks []pkColumn) *rowDecoder {
+ 	}
+ 	parts := make([]string, len(cols))
+ 	for i, c := range cols {
+-		t := typeFor(c.dataType, c.fullType)
++		t := withCharset(typeFor(c.dataType, c.fullType), c.dataType, c.charset)
+ 		parts[i], d.types[i] = "t."+quoteIdent(c.name), t
+ 		d.schema.Fields = append(d.schema.Fields, rowmodel.Field{
+ 			Name: c.name, Nullable: c.nullable, Logical: t.logical, Native: c.fullType, Precision: t.precision, Scale: t.scale,
+@@ -115,11 +115,14 @@ func (d *rowDecoder) appendRows(rows *sql.Rows, w arrowbatch.RowWriter, keyIdx [
+ 
+ // column is one live column of a table: its name and information_schema DATA_TYPE
+ // (the bare type keyword, e.g. "varchar", "bigint"), plus COLUMN_TYPE (the full
+-// declaration, e.g. "bigint unsigned", kept in SchemaField.Native).
++// declaration, e.g. "bigint unsigned", kept in SchemaField.Native). charset is the
++// CHARACTER_SET_NAME of a text column, empty for every other column; the binlog
++// carries text undecoded in that character set.
+ type column struct {
+ 	name     string
+ 	dataType string
+ 	fullType string
++	charset  string
+ 	nullable bool
+ 	pkOrder  int // 1-based position in the primary key; 0 = not a key column
+ }
+@@ -128,7 +131,7 @@ type column struct {
+ // in key order, from one information_schema query.
+ func (s *Source) tableMeta(ctx context.Context, table string) ([]column, []pkColumn, error) {
+ 	const q = `
+-SELECT c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_TYPE, c.IS_NULLABLE,
++SELECT c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_TYPE, COALESCE(c.CHARACTER_SET_NAME, ''), c.IS_NULLABLE,
+ 	COALESCE((
+ 		SELECT k.ORDINAL_POSITION FROM information_schema.KEY_COLUMN_USAGE k
+ 		WHERE k.TABLE_SCHEMA = c.TABLE_SCHEMA AND k.TABLE_NAME = c.TABLE_NAME
+@@ -146,7 +149,7 @@ ORDER BY c.ORDINAL_POSITION`
+ 	for rows.Next() {
+ 		var c column
+ 		var isNullable string
+-		if err := rows.Scan(&c.name, &c.dataType, &c.fullType, &isNullable, &c.pkOrder); err != nil {
++		if err := rows.Scan(&c.name, &c.dataType, &c.fullType, &c.charset, &isNullable, &c.pkOrder); err != nil {
+ 			return nil, nil, fmt.Errorf("scan column: %w", err)
+ 		}
+ 		c.nullable = isNullable == "YES"
+diff --git a/connectors/mysql/source/types.go b/connectors/mysql/source/types.go
+index d7fa4a8e3..62aaabe2e 100644
+--- a/connectors/mysql/source/types.go
++++ b/connectors/mysql/source/types.go
+@@ -90,6 +90,18 @@ func typeFor(dataType, fullType string) mysqlType {
+ 	}
+ }
+ 
++// withCharset gives a text column's type the binlog renderer that decodes its
++// character set to UTF-8. Only the character and text types carry their bytes in
++// the column's character set. An enum or set takes its members from the
++// declaration, which MySQL reports as UTF-8, and the binary types stay raw.
++func withCharset(t mysqlType, dataType, charset string) mysqlType {
++	switch strings.ToLower(dataType) {
++	case "char", "varchar", "tinytext", "text", "mediumtext", "longtext":
++		t.binlog = binlogText(charset)
++	}
++	return t
++}
++
+ // members reads the quoted member list of an enum(...) or set(...) declaration.
+ // MySQL doubles a quote inside a member and backslash-escapes a backslash, NUL,
+ // newline and carriage return.
+diff --git a/docs/pages/connectors/sources/mysql.mdx b/docs/pages/connectors/sources/mysql.mdx
+index f1d90a571..cd9842170 100644
+--- a/docs/pages/connectors/sources/mysql.mdx
++++ b/docs/pages/connectors/sources/mysql.mdx
+@@ -169,6 +169,25 @@ Behavior worth knowing:
+ - A column-count mismatch between a binlog event and the cached schema fails
+   the run rather than mis-mapping values. Re-snapshot the table after
+   incompatible DDL.
++- The binlog carries text in the column's own character set, so the stream
++  decodes it to the same UTF-8 the snapshot reads. This covers `latin1`
++  (read as Windows-1252, the way MySQL stores it), `latin2`, `latin5`,
++  `latin7`, `greek`, `hebrew`, `cp850`, `cp852`, `cp866`, `cp1250`,
++  `cp1251`, `cp1256`, `cp1257`, `koi8r`, `koi8u`, `macroman`, `tis620`,
++  `gbk`, `gb2312`, `euckr`, `utf16`, `utf16le`, `ucs2` and `utf32`, along
++  with `utf8mb4`, `utf8mb3` and `ascii`, which need no conversion. In a
++  column with any other character set, such as `cp932`, `sjis`, `ujis`,
++  `big5` or `gb18030`, a value of only ASCII characters streams as it is
++  and any other value fails the run with an error naming the column. A `swe7`
++  value also fails when it holds a bracket, brace or other mark that the
++  character set remaps to a national letter. Bytes that the character set
++  does not define fail the same way. A snapshot still reads those tables.
++  Convert the column to `utf8mb4` to stream it.
++- A character set change on a column takes effect when the cached schema is
++  read again. Changes logged before the `ALTER` may decode with the new
++  character set, so re-snapshot the table after one. A value in a `utf8mb4` or
++  `utf8mb3` column that is not valid UTF-8 fails the run, which is how a
++  column converted to `utf8mb4` shows up when an older `latin1` row is read.
+ 
+ See [Replication modes](/pages/guides/concepts/replication-modes) for how
+ modes map to write policies.
+diff --git a/go.mod b/go.mod
+index 6a00c6335..d40355020 100644
+--- a/go.mod
++++ b/go.mod
+@@ -26,6 +26,7 @@ require (
+ 	golang.org/x/crypto v0.57.0
+ 	golang.org/x/net v0.58.0
+ 	golang.org/x/sync v0.23.0
++	golang.org/x/text v0.42.0
+ 	golang.org/x/time v0.15.0
+ 	google.golang.org/protobuf v1.36.12
+ 	gopkg.in/yaml.v3 v3.0.1
+@@ -114,7 +115,6 @@ require (
+ 	golang.org/x/perf v0.0.0-20260512194132-3cf34090a3db // indirect
+ 	golang.org/x/sys v0.48.0 // indirect
+ 	golang.org/x/term v0.46.0 // indirect
+-	golang.org/x/text v0.42.0 // indirect
+ 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260819154853-08b0e4226688 // indirect
+ 	google.golang.org/grpc v1.83.2 // indirect
+ 	gopkg.in/evanphx/json-patch.v4 v4.13.0 // indirect
+diff --git a/tests/integration/connectors/mysql/lifecycle_test.go b/tests/integration/connectors/mysql/lifecycle_test.go
+index 5ffd2892f..6e30a3b23 100644
+--- a/tests/integration/connectors/mysql/lifecycle_test.go
++++ b/tests/integration/connectors/mysql/lifecycle_test.go
+@@ -10,6 +10,7 @@ import (
+ 	"sync"
+ 	"testing"
+ 	"time"
++	"unicode/utf8"
+ 
+ 	"github.com/galaxy-io/filament"
+ 	"github.com/galaxy-io/filament/checkpoint"
+@@ -612,6 +613,214 @@ func TestMySQLConnectorLifecycle(t *testing.T) {
+ 			t.Fatalf("records = %v, want %v", got, want)
+ 		}
+ 	})
++
++	t.Run("CDC decodes text stored in a non-UTF-8 character set", func(t *testing.T) {
++		cases := []struct {
++			table, charset, value string
++		}{
++			{"cdc_latin1", "latin1", "café “quoted” €5"},
++			{"cdc_gbk", "gbk", "你好 café"},
++		}
++		for i, tc := range cases {
++			t.Run(tc.charset, func(t *testing.T) {
++				if _, err := db.DB.ExecContext(ctx, fmt.Sprintf(`CREATE TABLE %s (id int PRIMARY KEY, name varchar(40), note text) CHARSET=%s`, tc.table, tc.charset)); err != nil {
++					t.Fatal(err)
++				}
++				if _, err := db.DB.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s VALUES (1, 'plain', NULL), (2, ?, ?)`, tc.table), tc.value, tc.value); err != nil {
++					t.Fatal(err)
++				}
++				src := mysqlsource.New()
++				if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN, "replication": "cdc", "server_id": 62360 + i})); err != nil {
++					t.Fatal(err)
++				}
++				defer func() { _ = src.Teardown(ctx) }()
++
++				// values returns the name and note columns of the row with the id.
++				values := func(sink *testutil.CollectSink, id string) (string, string) {
++					t.Helper()
++					for _, batch := range sink.BatchesFor(tc.table) {
++						rows := batch.Rows()
++						for r := range int(rows.NumRows()) {
++							if rows.Column(0).ValueStr(r) == id {
++								return rows.Column(1).ValueStr(r), rows.Column(2).ValueStr(r)
++							}
++						}
++					}
++					t.Fatalf("no %s row %s", tc.table, id)
++					return "", ""
++				}
++
++				snapshot := &testutil.CollectSink{}
++				defer snapshot.Release()
++				if err := src.ExtractChanges(ctx, snapshot, filament.ChangeExtractOpts{Resources: []string{tc.table}}); err != nil {
++					t.Fatal(err)
++				}
++				name, note := values(snapshot, "2")
++				if name != tc.value || note != tc.value {
++					t.Fatalf("snapshot = %q, %q, want %q", name, note, tc.value)
++				}
++
++				if _, err := db.DB.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s VALUES (3, ?, ?)`, tc.table), tc.value, tc.value); err != nil {
++					t.Fatal(err)
++				}
++				if _, err := db.DB.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET name = ? WHERE id = 1`, tc.table), tc.value); err != nil {
++					t.Fatal(err)
++				}
++				changes := &testutil.CollectSink{}
++				defer changes.Release()
++				if err := src.ExtractChanges(ctx, changes, filament.ChangeExtractOpts{
++					Resources: []string{tc.table}, Checkpoints: map[string]filament.Checkpoint{tc.table: testutil.StreamCheckpoint(t, snapshot.Records, tc.table)},
++				}); err != nil {
++					t.Fatalf("CDC failed on %s text: %v", tc.charset, err)
++				}
++				// The stream emits the same UTF-8 the snapshot did.
++				if name, note := values(changes, "3"); name != tc.value || note != tc.value {
++					t.Errorf("inserted row = %q, %q, want %q", name, note, tc.value)
++				}
++				if name, _ := values(changes, "1"); name != tc.value {
++					t.Errorf("updated row name = %q, want %q", name, tc.value)
++				}
++			})
++		}
++	})
++	// Each probe holds bytes the server converts differently from a naive
++	// decoder: undefined bytes it maps to C1 controls, and characters where its
++	// tables depart from the Unicode ones. The stream must emit what the
++	// snapshot's SELECT converts them to.
++	t.Run("CDC decodes every supported character set like the snapshot", func(t *testing.T) {
++		probes := []struct{ charset, hex string }{
++			{"latin1", "636166e9818d8f909d809394"},
++			{"latin2", "b1e680"},
++			{"latin5", "fdf0"},
++			{"latin7", "e09f"},
++			{"greek", "e1a1a290"},
++			{"hebrew", "f9af"},
++			{"cp850", "82"},
++			{"cp852", "d8"},
++			{"cp866", "affcfd"},
++			{"cp1250", "e8"},
++			{"cp1251", "cff0e8e2e5f2"},
++			{"cp1256", "c7"},
++			{"cp1257", "e0"},
++			{"koi8r", "f0d2c9d7c5d4"},
++			{"koi8u", "95aebea4"},
++			{"macroman", "8e"},
++			{"tis620", "a1df85"},
++			{"gbk", "c4e3bac3a1a4a1aa"},
++			{"gb2312", "c4e3bac3a1a4a1aa"},
++			{"euckr", "c7d1b1db"},
++			{"utf16", "006300e9"},
++			{"utf16le", "6300e900"},
++			{"ucs2", "4f60597d"},
++			{"utf32", "00000063000000e9"},
++		}
++		for i, p := range probes {
++			t.Run(p.charset, func(t *testing.T) {
++				table := "cdc_cs_" + p.charset
++				if _, err := db.DB.ExecContext(ctx, fmt.Sprintf(`CREATE TABLE %s (id int PRIMARY KEY, v varchar(40)) CHARSET=%s`, table, p.charset)); err != nil {
++					t.Fatal(err)
++				}
++				insert := func(id int) {
++					t.Helper()
++					if _, err := db.DB.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s VALUES (?, CAST(UNHEX(?) AS CHAR CHARACTER SET %s))`, table, p.charset), id, p.hex); err != nil {
++						t.Fatal(err)
++					}
++				}
++				insert(1)
++				src := mysqlsource.New()
++				if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN, "replication": "cdc", "server_id": 62400 + i})); err != nil {
++					t.Fatal(err)
++				}
++				defer func() { _ = src.Teardown(ctx) }()
++				snapshot := &testutil.CollectSink{}
++				defer snapshot.Release()
++				if err := src.ExtractChanges(ctx, snapshot, filament.ChangeExtractOpts{Resources: []string{table}}); err != nil {
++					t.Fatal(err)
++				}
++				insert(2)
++				changes := &testutil.CollectSink{}
++				defer changes.Release()
++				if err := src.ExtractChanges(ctx, changes, filament.ChangeExtractOpts{
++					Resources: []string{table}, Checkpoints: map[string]filament.Checkpoint{table: testutil.StreamCheckpoint(t, snapshot.Records, table)},
++				}); err != nil {
++					t.Fatalf("CDC failed on a %s value: %v", p.charset, err)
++				}
++				value := func(sink *testutil.CollectSink, id string) string {
++					t.Helper()
++					for _, batch := range sink.BatchesFor(table) {
++						rows := batch.Rows()
++						for r := range int(rows.NumRows()) {
++							if rows.Column(0).ValueStr(r) == id {
++								return rows.Column(1).ValueStr(r)
++							}
++						}
++					}
++					t.Fatalf("no %s row %s", table, id)
++					return ""
++				}
++				want, got := value(snapshot, "1"), value(changes, "2")
++				if want == "" || !utf8.ValidString(want) {
++					t.Fatalf("snapshot value %q is empty or not UTF-8", want)
++				}
++				if got != want {
++					t.Errorf("CDC value = %q (%U), snapshot value = %q (%U)", got, []rune(got), want, []rune(want))
++				}
++			})
++		}
++	})
++
++	t.Run("CDC streams ASCII and fails other text in a character set it cannot decode", func(t *testing.T) {
++		if _, err := db.DB.ExecContext(ctx, `CREATE TABLE cdc_cp932 (id int PRIMARY KEY, name varchar(20)) CHARSET=cp932`); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := db.DB.ExecContext(ctx, `INSERT INTO cdc_cp932 VALUES (1, 'abc')`); err != nil {
++			t.Fatal(err)
++		}
++		src := mysqlsource.New()
++		if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN, "replication": "cdc", "server_id": 62450})); err != nil {
++			t.Fatal(err)
++		}
++		defer func() { _ = src.Teardown(ctx) }()
++		// The snapshot reads any character set.
++		snapshot := &testutil.CollectSink{}
++		defer snapshot.Release()
++		if err := src.ExtractChanges(ctx, snapshot, filament.ChangeExtractOpts{Resources: []string{"cdc_cp932"}}); err != nil {
++			t.Fatal(err)
++		}
++		cp := testutil.StreamCheckpoint(t, snapshot.Records, "cdc_cp932")
++
++		if _, err := db.DB.ExecContext(ctx, `INSERT INTO cdc_cp932 VALUES (2, 'abc')`); err != nil {
++			t.Fatal(err)
++		}
++		ascii := &testutil.CollectSink{}
++		defer ascii.Release()
++		if err := src.ExtractChanges(ctx, ascii, filament.ChangeExtractOpts{
++			Resources: []string{"cdc_cp932"}, Checkpoints: map[string]filament.Checkpoint{"cdc_cp932": cp},
++		}); err != nil {
++			t.Fatalf("CDC failed on an ASCII value: %v", err)
++		}
++		if got := testutil.DataRecords(ascii.Records); len(got) != 1 || got[0].ID != "2" {
++			t.Fatalf("ASCII records = %v, want the row with id 2", got)
++		}
++		cp = testutil.StreamCheckpoint(t, ascii.Records, "cdc_cp932")
++
++		if _, err := db.DB.ExecContext(ctx, `INSERT INTO cdc_cp932 VALUES (3, CAST(UNHEX('93fa967b') AS CHAR CHARACTER SET cp932))`); err != nil {
++			t.Fatal(err)
++		}
++		failed := &testutil.CollectSink{}
++		defer failed.Release()
++		err := src.ExtractChanges(ctx, failed, filament.ChangeExtractOpts{
++			Resources: []string{"cdc_cp932"}, Checkpoints: map[string]filament.Checkpoint{"cdc_cp932": cp},
++		})
++		if err == nil {
++			t.Fatal("CDC streamed a cp932 value it cannot decode")
++		}
++		for _, want := range []string{`column "name"`, `"cp932"`} {
++			if !strings.Contains(err.Error(), want) {
++				t.Errorf("error %q lacks %s", err, want)
++			}
++		}
++	})
+ }
+ 
+ // snapshotBarrierSink blocks the source at its first snapshot row (a row with no

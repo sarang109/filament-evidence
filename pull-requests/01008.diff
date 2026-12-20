@@ -1,0 +1,379 @@
+diff --git a/connectors/mysql/source/cdc.go b/connectors/mysql/source/cdc.go
+index 5ddf28007..3b1ac5ac5 100644
+--- a/connectors/mysql/source/cdc.go
++++ b/connectors/mysql/source/cdc.go
+@@ -300,6 +300,9 @@ func (r *cdcRun) pushEvents(ctx context.Context, s *Source, ev *replication.Binl
+ 			if err := r.statement(ctx, s, e); err != nil {
+ 				return false, err
+ 			}
++		case *replication.ExecuteLoadQueryEvent:
++			// A LOAD DATA logged as a statement has an event of its own.
++			return false, errStatementChange()
+ 		case *replication.RowsEvent:
+ 			full, err := r.pushRowsEvent(ctx, s, ev.Header.EventType, e, cursor)
+ 			if err != nil {
+diff --git a/connectors/mysql/source/cdc_gtid.go b/connectors/mysql/source/cdc_gtid.go
+index 2fdfea00b..f604dbf33 100644
+--- a/connectors/mysql/source/cdc_gtid.go
++++ b/connectors/mysql/source/cdc_gtid.go
+@@ -179,6 +179,8 @@ func (g *gtidStream) apply(ctx context.Context, s *Source, run *cdcRun, ev *repl
+ 			return false, g.fold()
+ 		}
+ 		return false, run.statement(ctx, s, e)
++	case *replication.ExecuteLoadQueryEvent:
++		return false, errStatementChange()
+ 	case *replication.GenericEvent:
+ 		if isXAPrepare(ev) {
+ 			run.xa = false
+diff --git a/connectors/mysql/source/cdc_test.go b/connectors/mysql/source/cdc_test.go
+index 6422275d3..63572add7 100644
+--- a/connectors/mysql/source/cdc_test.go
++++ b/connectors/mysql/source/cdc_test.go
+@@ -152,3 +152,16 @@ func TestStatementKeepsDecodersAcrossTransactions(t *testing.T) {
+ 		t.Fatal("DDL kept the cached decoder")
+ 	}
+ }
++
++func TestCheckStatementFormat(t *testing.T) {
++	for _, query := range []string{"INSERT INTO orders VALUES (1)", "SELECT `app`.`add_order`()"} {
++		if err := checkStatementFormat(statementTokens(query)); err == nil {
++			t.Errorf("%q was read past", query)
++		}
++	}
++	for _, query := range []string{"BEGIN", "CREATE TABLE copy AS SELECT * FROM orders", "ALTER TABLE orders ADD note text"} {
++		if err := checkStatementFormat(statementTokens(query)); err != nil {
++			t.Errorf("%q: %v", query, err)
++		}
++	}
++}
+diff --git a/connectors/mysql/source/continuous.go b/connectors/mysql/source/continuous.go
+index 9b8f248d8..4218997d2 100644
+--- a/connectors/mysql/source/continuous.go
++++ b/connectors/mysql/source/continuous.go
+@@ -368,6 +368,10 @@ func (s *binlogSession) decode(ctx context.Context, out filament.StreamRecordSin
+ 		return step, err
+ 	case *replication.QueryEvent:
+ 		return s.query(ctx, step, e)
++	case *replication.ExecuteLoadQueryEvent:
++		if !s.replaying {
++			return step, errStatementChange()
++		}
+ 	}
+ 	if isXAPrepare(ev) {
+ 		at, err := s.commit(ctx)
+diff --git a/connectors/mysql/source/continuous_baseline.go b/connectors/mysql/source/continuous_baseline.go
+index b966b336b..74f31a1aa 100644
+--- a/connectors/mysql/source/continuous_baseline.go
++++ b/connectors/mysql/source/continuous_baseline.go
+@@ -158,7 +158,8 @@ func cursorFrom(g streamkit.BaselineCursor) (baselineCursor, error) {
+ 			return c, errors.New("mysql: baseline cursor key out of range")
+ 		}
+ 	}
+-	if c.Merge != (c.Since == "") || c.RowLimit < 0 || c.ByteLimit < 0 {
++	// Since is empty for a window planned while the server had logged nothing.
++	if (c.Merge && c.Since != "") || c.RowLimit < 0 || c.ByteLimit < 0 {
+ 		return c, errors.New("mysql: baseline cursor out of range")
+ 	}
+ 	return c, nil
+diff --git a/connectors/mysql/source/continuous_test.go b/connectors/mysql/source/continuous_test.go
+index 23e935692..4621dbe9b 100644
+--- a/connectors/mysql/source/continuous_test.go
++++ b/connectors/mysql/source/continuous_test.go
+@@ -148,7 +148,14 @@ func TestBaselineCursorRoundTrip(t *testing.T) {
+ 	if err != nil || back.ByteLimit != c.ByteLimit || back.Since != c.Since || back.Hi[0] != "199" {
+ 		t.Fatalf("round trip = %+v %v", back, err)
+ 	}
+-	c.Merge = true
++	c.Since = ""
++	if g, err = c.generic(); err != nil {
++		t.Fatal(err)
++	}
++	if back, err = cursorFrom(g); err != nil || back.Since != "" {
++		t.Fatalf("cursor planned at an empty position = %+v %v", back, err)
++	}
++	c.Merge, c.Since = true, "3e11fa47-71ca-11e1-9e33-c80aa9429562:1-5"
+ 	if g, err = c.generic(); err != nil {
+ 		t.Fatal(err)
+ 	}
+diff --git a/connectors/mysql/source/source.go b/connectors/mysql/source/source.go
+index 8a6df5841..1fcfbe4fd 100644
+--- a/connectors/mysql/source/source.go
++++ b/connectors/mysql/source/source.go
+@@ -214,6 +214,19 @@ func (s *Source) Configure(ctx context.Context, cfg filament.Config) error {
+ 		_ = resolved.Tunnel.Close()
+ 		return fmt.Errorf("mysql source: ping: %w", err)
+ 	}
++	// Under tls=preferred the driver falls back to plaintext, which the
++	// replication client cannot, so it follows what this connection got.
++	if s.binlogTLS != nil && mc.AllowFallbackToPlaintext {
++		var name, cipher string
++		if err := db.QueryRowContext(ctx, "SHOW SESSION STATUS LIKE 'Ssl_cipher'").Scan(&name, &cipher); err != nil {
++			_ = db.Close()
++			_ = resolved.Tunnel.Close()
++			return fmt.Errorf("mysql source: read the connection's TLS cipher: %w", err)
++		}
++		if cipher == "" {
++			s.binlogTLS = nil
++		}
++	}
+ 	s.db = db
+ 	return nil
+ }
+diff --git a/connectors/mysql/source/statements.go b/connectors/mysql/source/statements.go
+index a7f99093a..d61331057 100644
+--- a/connectors/mysql/source/statements.go
++++ b/connectors/mysql/source/statements.go
+@@ -80,13 +80,20 @@ func createSelect(tokens []string) bool {
+ 	return false
+ }
+ 
++// errStatementChange refuses a change logged as the statement that made it,
++// without the rows.
++func errStatementChange() error {
++	return errors.New("mysql: statement-based change in the binlog without row events; set binlog_format to ROW in every writer session and resync from a new position")
++}
++
+ // A writer can override binlog_format for its own session. Statement DML
+-// may touch several tables, so the default schema cannot rule it out.
++// may touch several tables, so the default schema cannot rule it out. A stored
++// function that writes is logged as the SELECT that called it.
+ func checkStatementFormat(tokens []string) error {
+ 	if len(tokens) > 0 {
+ 		switch strings.ToUpper(tokens[0]) {
+-		case "INSERT", "REPLACE", "UPDATE", "DELETE", "LOAD", "WITH", "CALL":
+-			return errors.New("mysql: statement-based change in the binlog without row events; set binlog_format to ROW in every writer session and resync from a new position")
++		case "INSERT", "REPLACE", "UPDATE", "DELETE", "LOAD", "WITH", "CALL", "SELECT":
++			return errStatementChange()
+ 		}
+ 	}
+ 	return nil
+diff --git a/docs/pages/connectors/sources/mysql.mdx b/docs/pages/connectors/sources/mysql.mdx
+index c61cdf948..16e11cc5c 100644
+--- a/docs/pages/connectors/sources/mysql.mdx
++++ b/docs/pages/connectors/sources/mysql.mdx
+@@ -126,6 +126,12 @@ Behavior worth knowing.
+   without some of their columns. A run fails at the first such change to a CDC
+   table rather than write NULL over the columns left out. Set the option back
+   to `FULL` in that session, then re-snapshot the table.
++- A session with `binlog_format` set to `STATEMENT` or `MIXED` logs changes as
++  statements, without their rows, including a `LOAD DATA` and a stored function
++  that writes. A run fails at the first such change. Set the option back to
++  `ROW` in that session, then re-snapshot every table on the pipeline. A
++  statement does not say which tables it changed, and a table left behind reads
++  it again.
+ - `TRUNCATE TABLE` is logged as a statement without the rows it deletes, so a
+   run fails at a truncate of a CDC table. Re-snapshot the table.
+ - `ALTER TABLE` with `DROP`, `TRUNCATE`, `EXCHANGE`, `DISCARD` or `IMPORT
+diff --git a/tests/integration/connectors/mysql/cdc/plaintext_test.go b/tests/integration/connectors/mysql/cdc/plaintext_test.go
+new file mode 100644
+index 000000000..5c260d8d1
+--- /dev/null
++++ b/tests/integration/connectors/mysql/cdc/plaintext_test.go
+@@ -0,0 +1,64 @@
++//go:build integration
++
++package cdc_test
++
++import (
++	"context"
++	"testing"
++	"time"
++
++	"github.com/galaxy-io/filament"
++	mysqlsource "github.com/galaxy-io/filament/connectors/mysql/source"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++)
++
++// Under tls=preferred, the default, the driver reads a server without TLS in
++// plaintext, and the replication client must do the same.
++func TestMySQLChangeCaptureFromAServerWithoutTLS(t *testing.T) {
++	db := testcontainers.SharedMySQL(t)
++	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
++	defer cancel()
++	exec := func(statements ...string) {
++		t.Helper()
++		for _, statement := range statements {
++			if _, err := db.RootDB.ExecContext(ctx, statement); err != nil {
++				t.Fatalf("%s: %v", statement, err)
++			}
++		}
++	}
++	var versions string
++	if err := db.RootDB.QueryRowContext(ctx, "SELECT @@global.tls_version").Scan(&versions); err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() {
++		for _, statement := range []string{"SET GLOBAL tls_version = '" + versions + "'", "ALTER INSTANCE RELOAD TLS"} {
++			if _, err := db.RootDB.Exec(statement); err != nil {
++				t.Errorf("%s: %v", statement, err)
++			}
++		}
++	})
++	// An unusable TLS setup, reloaded without rollback, leaves the server without TLS.
++	exec("SET GLOBAL tls_version = ''", "ALTER INSTANCE RELOAD TLS NO ROLLBACK ON ERROR", "CREATE TABLE test.plaintext (id bigint PRIMARY KEY)")
++
++	src := mysqlsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN + "&tls=preferred", "replication": "cdc", "server_id": 62600})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(context.Background()) }()
++	first := &testutil.CollectSink{}
++	defer first.Release()
++	if err := src.ExtractChanges(ctx, first, filament.ChangeExtractOpts{Resources: []string{"plaintext"}}); err != nil {
++		t.Fatal(err)
++	}
++	exec("INSERT INTO test.plaintext VALUES (1)")
++	next := &testutil.CollectSink{}
++	defer next.Release()
++	checkpoints := map[string]filament.Checkpoint{"plaintext": testutil.StreamCheckpoint(t, first.Records, "plaintext")}
++	if err := src.ExtractChanges(ctx, next, filament.ChangeExtractOpts{Resources: []string{"plaintext"}, Checkpoints: checkpoints}); err != nil {
++		t.Fatal(err)
++	}
++	if got := len(testutil.DataRecords(next.Records)); got != 1 {
++		t.Fatalf("read %d changes, want 1", got)
++	}
++}
+diff --git a/tests/integration/connectors/mysql/cdc/statement_format_test.go b/tests/integration/connectors/mysql/cdc/statement_format_test.go
+new file mode 100644
+index 000000000..cf2865c6d
+--- /dev/null
++++ b/tests/integration/connectors/mysql/cdc/statement_format_test.go
+@@ -0,0 +1,108 @@
++//go:build integration
++
++package cdc_test
++
++import (
++	"context"
++	"io"
++	"strings"
++	"testing"
++	"time"
++
++	mysqldriver "github.com/go-sql-driver/mysql"
++
++	"github.com/galaxy-io/filament"
++	mysqlsource "github.com/galaxy-io/filament/connectors/mysql/source"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++)
++
++// A session that logs statements leaves no row events. A LOAD DATA is logged as
++// an event of its own, and a stored function that writes as the SELECT that
++// called it, so both must be refused rather than read past.
++func TestMySQLStatementFormatChangesAreRefused(t *testing.T) {
++	db := testcontainers.SharedMySQL(t)
++	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
++	defer cancel()
++	mysqldriver.RegisterReaderHandler("statement_rows", func() io.Reader { return strings.NewReader("2\n") })
++	t.Cleanup(func() { mysqldriver.DeregisterReaderHandler("statement_rows") })
++	exec := func(t *testing.T, statements ...string) {
++		t.Helper()
++		conn, err := db.RootDB.Conn(ctx)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() { _ = conn.Close() }()
++		for _, statement := range append([]string{"USE test"}, statements...) {
++			if _, err := conn.ExecContext(ctx, statement); err != nil {
++				t.Fatalf("%s: %v", statement, err)
++			}
++		}
++	}
++	exec(t, "SET GLOBAL log_bin_trust_function_creators = 1", "SET GLOBAL local_infile = 1")
++
++	for i, tc := range []struct{ name, change string }{
++		{"load", "LOAD DATA LOCAL INFILE 'Reader::statement_rows' INTO TABLE stated_load"},
++		{"function", "SELECT stated_function_add()"},
++	} {
++		table := "stated_" + tc.name
++		exec(t, "CREATE TABLE "+table+" (id bigint PRIMARY KEY)", "INSERT INTO "+table+" VALUES (1)")
++		if tc.name == "function" {
++			exec(t, "CREATE FUNCTION stated_function_add() RETURNS int DETERMINISTIC MODIFIES SQL DATA BEGIN INSERT INTO stated_function VALUES (2); RETURN 1; END")
++		}
++
++		t.Run(tc.name+"/bounded", func(t *testing.T) {
++			src := mysqlsource.New()
++			if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN, "replication": "cdc", "server_id": 62500 + 2*i})); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = src.Teardown(context.Background()) }()
++			out := &testutil.CollectSink{}
++			defer out.Release()
++			if err := src.ExtractChanges(ctx, out, filament.ChangeExtractOpts{Resources: []string{table}}); err != nil {
++				t.Fatal(err)
++			}
++			cp := testutil.StreamCheckpoint(t, out.Records, table)
++			exec(t, "SET SESSION binlog_format = 'STATEMENT'", tc.change, "SET SESSION binlog_format = 'ROW'", "DELETE FROM "+table+" WHERE id = 2")
++			next := &testutil.CollectSink{}
++			defer next.Release()
++			err := src.ExtractChanges(ctx, next, filament.ChangeExtractOpts{Resources: []string{table}, Checkpoints: map[string]filament.Checkpoint{table: cp}})
++			if err == nil || !strings.Contains(err.Error(), "statement-based change") {
++				t.Fatalf("err = %v, want a refusal of the statement", err)
++			}
++		})
++
++		t.Run(tc.name+"/continuous", func(t *testing.T) {
++			src := mysqlsource.New()
++			if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN, "replication": "cdc", "snapshot_mode": "none", "server_id": 62501 + 2*i})); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = src.Teardown(context.Background()) }()
++			session, err := src.OpenStream(ctx, filament.StreamOpenOpts{
++				Resources:      []string{table},
++				Attempt:        filament.AttemptRef{RunID: "run", ExecutionID: "execution", StreamID: "stated-" + tc.name, Generation: 1, Token: 1},
++				CheckAuthority: func(context.Context) error { return nil },
++			})
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = session.Close(context.Background()) }()
++			exec(t, "SET SESSION binlog_format = 'STATEMENT'", tc.change, "SET SESSION binlog_format = 'ROW'", "DELETE FROM "+table+" WHERE id = 2")
++			out := &collector{}
++			defer out.Release()
++			for range 20 {
++				coverage, err := session.Read(ctx, out, filament.Boundary{MaxRecords: 1000, MaxWait: 300 * time.Millisecond, MaxAge: 300 * time.Millisecond})
++				if err == nil && len(coverage.Positions) > 0 {
++					t.Fatalf("the statement was read past, to %v", coverage.Positions)
++				}
++				if err != nil {
++					if !strings.Contains(err.Error(), "statement-based change") {
++						t.Fatalf("err = %v, want a refusal of the statement", err)
++					}
++					return
++				}
++			}
++			t.Fatal("the statement was never refused")
++		})
++	}
++}
+diff --git a/tests/integration/connectors/mysql/cdc/suite_test.go b/tests/integration/connectors/mysql/cdc/suite_test.go
+index 1f4acb449..1fdd28bcb 100644
+--- a/tests/integration/connectors/mysql/cdc/suite_test.go
++++ b/tests/integration/connectors/mysql/cdc/suite_test.go
+@@ -96,6 +96,24 @@ func TestMySQLContinuousCDCWindowByteResizeReplay(t *testing.T) {
+ 	cdcsuite.RunWindowResize(t, initial, resumed, 400)
+ }
+ 
++// emptyBinlog is a server that has logged no transaction yet, as one is just
++// after GTIDs are turned on: its executed set is empty.
++type emptyBinlog struct{ mysqlAdapter }
++
++func (a emptyBinlog) CreateTable(ctx context.Context, table string, rows int) error {
++	if err := a.mysqlAdapter.CreateTable(ctx, table, rows); err != nil {
++		return err
++	}
++	_, err := a.db.RootDB.ExecContext(ctx, "RESET BINARY LOGS AND GTIDS")
++	return err
++}
++
++// The initial copy plans its windows from an empty position.
++func TestMySQLContinuousCDCStartsAtAnEmptyPosition(t *testing.T) {
++	a := emptyBinlog{mysqlAdapter{db: suiteServer(t), key: "bigint", pageSize: 2}}
++	cdcsuite.RunWindowResize(t, a, a, 200)
++}
++
+ // A collated text key merges every window.
+ func TestMySQLContinuousCDCSuiteCollatedKey(t *testing.T) {
+ 	cdcsuite.Run(t, mysqlAdapter{db: suiteServer(t), key: "varchar(20)", idOf: "LPAD(%s, 12, '0')"}, cdcsuite.Options{Rows: 600, StallUnordered: true})

@@ -1,0 +1,453 @@
+[
+  {
+    "sha": "06aa05f3203ac1c7288b1a2cd868a3284d1f003f",
+    "short": "06aa05f3",
+    "date": "2026-12-15T11:56:34-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Implement character set decoding for MySQL binlog text columns",
+    "prs": [
+      977
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "bdcf93b772ceb7586d4c87d2d03215acd7ac463e",
+    "short": "bdcf93b7",
+    "date": "2026-12-15T12:43:23-06:00",
+    "author": "sarang109",
+    "email": "51379541+sarang109@users.noreply.github.com",
+    "committer": "GitHub",
+    "subject": "fix(mysql): decode non-UTF-8 text columns in CDC (#977)",
+    "prs": [
+      977
+    ],
+    "on_default_branch": true,
+    "first_release_tag": "v0.66.0"
+  },
+  {
+    "sha": "b810b326570c04b9dfd22c8bc6ba0e9f98e4131f",
+    "short": "b810b326",
+    "date": "2026-12-15T14:13:38-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(tracker): implement durable stream position handling and add tests for checkpoint persistence",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "bcfc982e4b811b04c36f94709c40be714d94c8a5",
+    "short": "bcfc982e",
+    "date": "2026-12-15T14:45:17-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): address review of the CDC stream position change",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "9a4e9c4fc0752d7234c296f599112544283c529b",
+    "short": "9a4e9c4f",
+    "date": "2026-12-15T14:50:18-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): record a held resource once and clear discarded positions",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "9efc4ddd2ec96c2bcf11dfa71b125a5f1fc42c4c",
+    "short": "9efc4ddd",
+    "date": "2026-12-15T14:54:01-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): clear a discarded position only for a held routed stream",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "8005ae455cc738c605c6685ed5640f38154a0bcf",
+    "short": "8005ae45",
+    "date": "2026-12-15T14:58:35-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): drop a lost attempt's positions when the run restarts",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "63b31e3fd3db617eec40f3dc79e1064aedfe1929",
+    "short": "63b31e3f",
+    "date": "2026-12-15T15:04:01-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "refactor(tracker): split the resource.failed fold out of applyWithSeq",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+    "short": "6ff1aad7",
+    "date": "2026-12-15T15:26:50-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): forget a remembered position when no saved position remains",
+    "prs": [
+      978
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
+    "short": "2d4be28b",
+    "date": "2026-12-16T16:32:33-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(streamrelease): implement stream consumer release mechanism",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "a9bf3c4c7f6e4b985eecb6d4ccbd628f47ff60bd",
+    "short": "a9bf3c4c",
+    "date": "2026-12-16T19:40:13-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(replication): prevent saving positions on retired streams and enhance error handling",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "0e8a8cb425c44ca3ef526ec066b04f3dbfa60901",
+    "short": "0e8a8cb4",
+    "date": "2026-12-16T20:00:18-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tests): refactor heldSink to gatedSink for improved synchronization in Postgres tests",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "db1d5021b3e9ecaf8c5292684e7aa126a4571bbe",
+    "short": "db1d5021",
+    "date": "2026-12-17T09:59:30-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "refactor(mysql): route server differences through a flavor",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "229ee673f8d7a5600b0ae62f568d67fcfb1496de",
+    "short": "229ee673",
+    "date": "2026-12-17T10:13:27-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(mariadb): add MariaDB source and sink",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "363954225327566fc5b9d3c517a33fe04b5f40be",
+    "short": "36395422",
+    "date": "2026-12-17T10:24:08-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(mariadb): change data capture from the binlog",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "7bac44999ba9e8788f4f83a55f59bdb060adc62c",
+    "short": "7bac4499",
+    "date": "2026-12-17T10:44:07-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(mariadb): continuous stream from the binlog",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "0a9faf50a01972705fb9aed7db03cc5f3c499e5d",
+    "short": "0a9faf50",
+    "date": "2026-12-17T11:00:08-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(mysql): refuse statement-logged loads and stored functions in CDC",
+    "prs": [
+      1008,
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "c6ddbe68e57c2aa0b3429ba26442e653d0784d8c",
+    "short": "c6ddbe68",
+    "date": "2026-12-17T11:13:47-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(mysql): start a continuous stream's copy from an empty GTID position",
+    "prs": [
+      1008,
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "452705816d07a231180e8add7c3d0181895779de",
+    "short": "45270581",
+    "date": "2026-12-17T11:22:06-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(mysql): connect to the binlog in plaintext when the server has no TLS",
+    "prs": [
+      1008,
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "5e5b56d377ba045b93e31ab93251ec073e829fa6",
+    "short": "5e5b56d3",
+    "date": "2026-12-17T13:32:25-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "docs(mysql): re-snapshot every table after a statement-logged change",
+    "prs": [
+      1008
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "46ed41c28e919c5d25cca9c48a91a34ca2087ae7",
+    "short": "46ed41c2",
+    "date": "2026-12-17T13:32:25-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "docs(mysql): re-snapshot every table after a statement-logged change",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "6a42270c2dad56a3a2254b46f5be090013048bdc",
+    "short": "6a42270c",
+    "date": "2026-12-17T13:32:29-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(mariadb): address review findings on schema and binlog checks",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "f339194081b9907e9fe8b9a9a265f7a354ba3c3d",
+    "short": "f3391940",
+    "date": "2026-12-19T11:24:14-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(mariadb): cover the reported table name with a comment marker",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "0dc11169ca8c1d8a6185ab304c22e0ac1efa5116",
+    "short": "0dc11169",
+    "date": "2026-12-19T12:22:28-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Enhance MariaDB connector with improved handling of executable comments, rollback scenarios, and case sensitivity",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "7c12821cb74edefba1e8c5f28a96a3f77063d39b",
+    "short": "7c12821c",
+    "date": "2026-12-19T13:46:20-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Refactor MariaDB change capture to handle rolled back changes",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "dc6b6d5a16f0e3086ead83f74f3322f03fcc3a62",
+    "short": "dc6b6d5a",
+    "date": "2026-12-19T14:38:14-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(mariadb): enhance handling of identifiers and improve snapshot management in continuous streams",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "321b241cb420f0070386013cd4790c931c4cf878",
+    "short": "321b241c",
+    "date": "2026-12-19T17:25:31-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat: implement row quarantine functionality in pipeline",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "b609b381a4961ae92943817402bdb5869aa20d75",
+    "short": "b609b381",
+    "date": "2026-12-19T18:14:38-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: preserve row quarantine across retries",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "56aefd8403e16049f2674f725a1abe7e5d8ce088",
+    "short": "56aefd84",
+    "date": "2026-12-19T18:36:24-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat: Enhance quarantine handling and reporting",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "92ef4cc9ca82863350bf3d935612a04e1e901d5a",
+    "short": "92ef4cc9",
+    "date": "2026-12-19T19:06:18-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: harden row quarantine replay and reporting",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+    "short": "6e9b7b6c",
+    "date": "2026-12-20T08:33:41-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(mariadb): enhance binlog purge validation and ensure proper error handling",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "218b9e471431190c7b901cfa7a3c47ad2db2fbfe",
+    "short": "218b9e47",
+    "date": "2026-12-20T09:34:12-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat: add max quarantined rows per resource configuration and enhance quarantine documentation",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  }
+]
