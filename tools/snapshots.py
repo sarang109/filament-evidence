@@ -131,11 +131,12 @@ def write_index(root, state):
     L = ["# Internet Archive snapshots", "",
          "Each row is the most recent successful Wayback Machine capture of a page that backs a claim in `CONTRIBUTIONS.md`.",
          "Captures are third-party, timestamped copies, independent of GitHub. Pages are re-saved when their thread changes.", "",
-         "| Page | Wayback capture | Captured (UTC) |", "|---|---|---|"]
+         "Click the **Open archived copy** link. The page address in the first column is the original GitHub page (shown as plain text on purpose).", "",
+         "| Original page (not a link) | Archived copy | Captured (UTC) |", "|---|---|---|"]
     for url, s in rows:
         ts = ts_of(s.get("archived"))
         when = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]} {ts[8:10]}:{ts[10:12]}" if ts else s.get("captured", "")
-        L.append(f"| {url} | [{ts or 'link'}]({s.get('archived')}) | {when} |")
+        L.append(f"| `{url}` | [Open archived copy]({s.get('archived')}) | {when} |")
     with open(os.path.join(root, "snapshots", "INDEX.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
 
