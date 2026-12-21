@@ -1,0 +1,2269 @@
+{
+  "number": 1044,
+  "is_pr": true,
+  "url": "https://github.com/galaxy-io/filament/pull/1044",
+  "errors": {},
+  "detail": {
+    "url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+    "id": 5940615454,
+    "node_id": "PR_kwDOTJza_M8AAAABYhaZHg",
+    "html_url": "https://github.com/galaxy-io/filament/pull/1044",
+    "diff_url": "https://github.com/galaxy-io/filament/pull/1044.diff",
+    "patch_url": "https://github.com/galaxy-io/filament/pull/1044.patch",
+    "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044",
+    "commits_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044/commits",
+    "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044/comments",
+    "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
+    "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044/comments",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+    "number": 1044,
+    "state": "open",
+    "locked": false,
+    "title": "fix(postgres): refuse a replica identity index without the primary key",
+    "user": {
+      "login": "sarang109",
+      "id": 51379541,
+      "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+      "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/sarang109",
+      "html_url": "https://github.com/sarang109",
+      "followers_url": "https://api.github.com/users/sarang109/followers",
+      "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+      "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+      "organizations_url": "https://api.github.com/users/sarang109/orgs",
+      "repos_url": "https://api.github.com/users/sarang109/repos",
+      "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/sarang109/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Refs #894. Found while working on it, and a separate bug from the TOAST update that issue tracks.\r\n\r\nPostgreSQL CDC lost or mishandled changes on a table whose `REPLICA IDENTITY USING INDEX` index leaves out the primary key. Postgres logs the old row of an update or delete as the identity columns alone, so the decoder never saw the key.\r\n\r\n- **Delete:** emitted with a null key and no error. Keyed sinks reject it at write time with a misleading `null primary key` error. Anything that skips that check deletes nothing.\r\n- **Update that changes the index:** stopped the run with `primary-key column \"id\" is not present in tuple`.\r\n- **Update that changes the key but not the index:** Postgres logs no old row, so it was read as an insert of the new key. The old row stayed at the destination, silently.\r\n\r\nThe key can't be recovered from the stream, so these tables are now refused.\r\n\r\n### Changes\r\n\r\n- **At start**, `ensurePublication` checks each selected table and each leaf partition before touching the publication. An identity index that leaves out a key column fails the run, naming the index, the table and the column, with the fix: `REPLICA IDENTITY DEFAULT`, `FULL`, or `USING INDEX` on a unique index that includes the primary key.\r\n- **Mid-stream**, a running stream stops at the table's next change once the identity changes that way. The Relation message's key flags show it for a table. For a leaf published through its root, the null key in the old row shows it.\r\n- **Recovery:** changes below a table's floor are still skipped, so a resync can read past the bad window. A keyless delete below the floor of a destination that keeps its rows is skipped, as under a key drift. The docs say to empty such a destination before the resync.\r\n- `identityCovered` and the new check share one query for the replica identity of a table and its leaves. The column-list decision is unchanged.\r\n- The PostgreSQL source docs state the identity requirement and how to recover.\r\n\r\n### Testing\r\n\r\n- New integration tests in `tests/integration/connectors/postgres/cdc/identity_test.go` cover a table and a leaf partition at start, a table changed between scheduled runs, and a continuous stream that sees a delete, an identity change, a key change and a leaf's delete. All fail on `main` and pass here.\r\n- New unit test `TestIdentityWithoutKeyStopsTheStream` for the decoder guards and the below-floor skip.\r\n- All Postgres integration packages (`cdc`, `evolution`, `snapshot`, `stream`) and the `connectors/postgres` unit tests pass on PostgreSQL 16. `golangci-lint` run and fmt are clean for the changed files.\r\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * PostgreSQL CDC now validates replica identities, including on partitioned tables, and reports configurations that cannot reliably capture changes.\n  * Changes without required key values are handled safely, and existing checkpoints that include non-key index columns can resume without treating those columns as keys.\n  * PostgreSQL primary-key discovery and selected-column behavior now exclude index `INCLUDE` columns.\n* **Documentation**\n  * Updated PostgreSQL connector guidance with replica identity requirements, checkpoint compatibility, and recovery steps for destination keys affected by `INCLUDE` columns.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->",
+    "labels": [],
+    "milestone": null,
+    "active_lock_reason": null,
+    "created_at": "2026-12-20T20:50:31Z",
+    "updated_at": "2026-12-21T04:28:09Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": "b5b33f4630ab392b5115530f40f5ddab0c89b2d9",
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "head": {
+      "label": "sarang109:fix/postgres-cdc-replica-identity-index",
+      "ref": "fix/postgres-cdc-replica-identity-index",
+      "repo": {
+        "id": 1498121203,
+        "node_id": "R_kgDOWUuD8w",
+        "name": "filament",
+        "full_name": "sarang109/filament",
+        "owner": {
+          "login": "sarang109",
+          "id": 51379541,
+          "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+          "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/sarang109",
+          "html_url": "https://github.com/sarang109",
+          "followers_url": "https://api.github.com/users/sarang109/followers",
+          "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+          "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+          "organizations_url": "https://api.github.com/users/sarang109/orgs",
+          "repos_url": "https://api.github.com/users/sarang109/repos",
+          "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/sarang109/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "private": false,
+        "fork": true,
+        "archived": false,
+        "disabled": false,
+        "description": "Pluggable data replication with checkpointing, batching, and integrity events",
+        "homepage": "https://filament.getgalaxy.io",
+        "language": "Go",
+        "visibility": "public",
+        "is_template": false,
+        "topics": [],
+        "forks_count": 0,
+        "forks": 0,
+        "stargazers_count": 0,
+        "watchers_count": 0,
+        "watchers": 0,
+        "open_issues_count": 0,
+        "open_issues": 0,
+        "size": 31911,
+        "default_branch": "main",
+        "has_issues": false,
+        "has_projects": true,
+        "has_wiki": true,
+        "has_pages": false,
+        "has_downloads": false,
+        "has_discussions": false,
+        "has_pull_requests": true,
+        "pushed_at": "2026-12-21T04:19:22Z",
+        "created_at": "2026-12-15T17:21:43Z",
+        "updated_at": "2026-12-15T18:56:52Z",
+        "allow_forking": true,
+        "web_commit_signoff_required": false,
+        "pull_request_creation_policy": "all",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "spdx_id": "Apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "url": "https://api.github.com/repos/sarang109/filament",
+        "html_url": "https://github.com/sarang109/filament",
+        "archive_url": "https://api.github.com/repos/sarang109/filament/{archive_format}{/ref}",
+        "assignees_url": "https://api.github.com/repos/sarang109/filament/assignees{/user}",
+        "blobs_url": "https://api.github.com/repos/sarang109/filament/git/blobs{/sha}",
+        "branches_url": "https://api.github.com/repos/sarang109/filament/branches{/branch}",
+        "collaborators_url": "https://api.github.com/repos/sarang109/filament/collaborators{/collaborator}",
+        "comments_url": "https://api.github.com/repos/sarang109/filament/comments{/number}",
+        "commits_url": "https://api.github.com/repos/sarang109/filament/commits{/sha}",
+        "compare_url": "https://api.github.com/repos/sarang109/filament/compare/{base}...{head}",
+        "contents_url": "https://api.github.com/repos/sarang109/filament/contents/{+path}",
+        "contributors_url": "https://api.github.com/repos/sarang109/filament/contributors",
+        "deployments_url": "https://api.github.com/repos/sarang109/filament/deployments",
+        "downloads_url": "https://api.github.com/repos/sarang109/filament/downloads",
+        "events_url": "https://api.github.com/repos/sarang109/filament/events",
+        "forks_url": "https://api.github.com/repos/sarang109/filament/forks",
+        "git_commits_url": "https://api.github.com/repos/sarang109/filament/git/commits{/sha}",
+        "git_refs_url": "https://api.github.com/repos/sarang109/filament/git/refs{/sha}",
+        "git_tags_url": "https://api.github.com/repos/sarang109/filament/git/tags{/sha}",
+        "git_url": "git://github.com/sarang109/filament.git",
+        "issue_comment_url": "https://api.github.com/repos/sarang109/filament/issues/comments{/number}",
+        "issue_events_url": "https://api.github.com/repos/sarang109/filament/issues/events{/number}",
+        "issues_url": "https://api.github.com/repos/sarang109/filament/issues{/number}",
+        "keys_url": "https://api.github.com/repos/sarang109/filament/keys{/key_id}",
+        "labels_url": "https://api.github.com/repos/sarang109/filament/labels{/name}",
+        "languages_url": "https://api.github.com/repos/sarang109/filament/languages",
+        "merges_url": "https://api.github.com/repos/sarang109/filament/merges",
+        "milestones_url": "https://api.github.com/repos/sarang109/filament/milestones{/number}",
+        "notifications_url": "https://api.github.com/repos/sarang109/filament/notifications{?since,all,participating}",
+        "pulls_url": "https://api.github.com/repos/sarang109/filament/pulls{/number}",
+        "releases_url": "https://api.github.com/repos/sarang109/filament/releases{/id}",
+        "ssh_url": "git@github.com:sarang109/filament.git",
+        "stargazers_url": "https://api.github.com/repos/sarang109/filament/stargazers",
+        "statuses_url": "https://api.github.com/repos/sarang109/filament/statuses/{sha}",
+        "subscribers_url": "https://api.github.com/repos/sarang109/filament/subscribers",
+        "subscription_url": "https://api.github.com/repos/sarang109/filament/subscription",
+        "tags_url": "https://api.github.com/repos/sarang109/filament/tags",
+        "teams_url": "https://api.github.com/repos/sarang109/filament/teams",
+        "trees_url": "https://api.github.com/repos/sarang109/filament/git/trees{/sha}",
+        "clone_url": "https://github.com/sarang109/filament.git",
+        "mirror_url": null,
+        "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
+        "svn_url": "https://github.com/sarang109/filament"
+      },
+      "sha": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    "base": {
+      "label": "galaxy-io:main",
+      "ref": "main",
+      "repo": {
+        "id": 1285348092,
+        "node_id": "R_kgDOTJza_A",
+        "name": "filament",
+        "full_name": "galaxy-io/filament",
+        "owner": {
+          "login": "galaxy-io",
+          "id": 185579460,
+          "node_id": "O_kgDOCw-3xA",
+          "avatar_url": "https://avatars.githubusercontent.com/u/185579460?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/galaxy-io",
+          "html_url": "https://github.com/galaxy-io",
+          "followers_url": "https://api.github.com/users/galaxy-io/followers",
+          "following_url": "https://api.github.com/users/galaxy-io/following{/other_user}",
+          "gists_url": "https://api.github.com/users/galaxy-io/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/galaxy-io/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/galaxy-io/subscriptions",
+          "organizations_url": "https://api.github.com/users/galaxy-io/orgs",
+          "repos_url": "https://api.github.com/users/galaxy-io/repos",
+          "events_url": "https://api.github.com/users/galaxy-io/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/galaxy-io/received_events",
+          "type": "Organization",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "private": false,
+        "fork": false,
+        "archived": false,
+        "disabled": false,
+        "description": "Pluggable data replication with checkpointing, batching, and integrity events",
+        "homepage": "https://filament.getgalaxy.io",
+        "language": "Go",
+        "visibility": "public",
+        "is_template": false,
+        "topics": [
+          "apache-arrow",
+          "apache-iceberg",
+          "cdc",
+          "change-data-capture",
+          "data",
+          "data-collection",
+          "data-integration",
+          "data-pipeline",
+          "data-replication",
+          "elt",
+          "etl",
+          "golang",
+          "olap",
+          "self-hosted"
+        ],
+        "forks_count": 69,
+        "forks": 69,
+        "stargazers_count": 384,
+        "watchers_count": 384,
+        "watchers": 384,
+        "open_issues_count": 128,
+        "open_issues": 128,
+        "size": 32705,
+        "default_branch": "main",
+        "has_issues": true,
+        "has_projects": true,
+        "has_wiki": true,
+        "has_pages": false,
+        "has_downloads": false,
+        "has_discussions": true,
+        "has_pull_requests": true,
+        "pushed_at": "2026-12-21T17:00:31Z",
+        "created_at": "2026-06-30T18:01:23Z",
+        "updated_at": "2026-12-20T14:07:42Z",
+        "allow_forking": true,
+        "web_commit_signoff_required": false,
+        "pull_request_creation_policy": "all",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "spdx_id": "Apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament",
+        "html_url": "https://github.com/galaxy-io/filament",
+        "archive_url": "https://api.github.com/repos/galaxy-io/filament/{archive_format}{/ref}",
+        "assignees_url": "https://api.github.com/repos/galaxy-io/filament/assignees{/user}",
+        "blobs_url": "https://api.github.com/repos/galaxy-io/filament/git/blobs{/sha}",
+        "branches_url": "https://api.github.com/repos/galaxy-io/filament/branches{/branch}",
+        "collaborators_url": "https://api.github.com/repos/galaxy-io/filament/collaborators{/collaborator}",
+        "comments_url": "https://api.github.com/repos/galaxy-io/filament/comments{/number}",
+        "commits_url": "https://api.github.com/repos/galaxy-io/filament/commits{/sha}",
+        "compare_url": "https://api.github.com/repos/galaxy-io/filament/compare/{base}...{head}",
+        "contents_url": "https://api.github.com/repos/galaxy-io/filament/contents/{+path}",
+        "contributors_url": "https://api.github.com/repos/galaxy-io/filament/contributors",
+        "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
+        "downloads_url": "https://api.github.com/repos/galaxy-io/filament/downloads",
+        "events_url": "https://api.github.com/repos/galaxy-io/filament/events",
+        "forks_url": "https://api.github.com/repos/galaxy-io/filament/forks",
+        "git_commits_url": "https://api.github.com/repos/galaxy-io/filament/git/commits{/sha}",
+        "git_refs_url": "https://api.github.com/repos/galaxy-io/filament/git/refs{/sha}",
+        "git_tags_url": "https://api.github.com/repos/galaxy-io/filament/git/tags{/sha}",
+        "git_url": "git://github.com/galaxy-io/filament.git",
+        "issue_comment_url": "https://api.github.com/repos/galaxy-io/filament/issues/comments{/number}",
+        "issue_events_url": "https://api.github.com/repos/galaxy-io/filament/issues/events{/number}",
+        "issues_url": "https://api.github.com/repos/galaxy-io/filament/issues{/number}",
+        "keys_url": "https://api.github.com/repos/galaxy-io/filament/keys{/key_id}",
+        "labels_url": "https://api.github.com/repos/galaxy-io/filament/labels{/name}",
+        "languages_url": "https://api.github.com/repos/galaxy-io/filament/languages",
+        "merges_url": "https://api.github.com/repos/galaxy-io/filament/merges",
+        "milestones_url": "https://api.github.com/repos/galaxy-io/filament/milestones{/number}",
+        "notifications_url": "https://api.github.com/repos/galaxy-io/filament/notifications{?since,all,participating}",
+        "pulls_url": "https://api.github.com/repos/galaxy-io/filament/pulls{/number}",
+        "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
+        "ssh_url": "git@github.com:galaxy-io/filament.git",
+        "stargazers_url": "https://api.github.com/repos/galaxy-io/filament/stargazers",
+        "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/{sha}",
+        "subscribers_url": "https://api.github.com/repos/galaxy-io/filament/subscribers",
+        "subscription_url": "https://api.github.com/repos/galaxy-io/filament/subscription",
+        "tags_url": "https://api.github.com/repos/galaxy-io/filament/tags",
+        "teams_url": "https://api.github.com/repos/galaxy-io/filament/teams",
+        "trees_url": "https://api.github.com/repos/galaxy-io/filament/git/trees{/sha}",
+        "clone_url": "https://github.com/galaxy-io/filament.git",
+        "mirror_url": null,
+        "hooks_url": "https://api.github.com/repos/galaxy-io/filament/hooks",
+        "svn_url": "https://github.com/galaxy-io/filament"
+      },
+      "sha": "35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+      "user": {
+        "login": "galaxy-io",
+        "id": 185579460,
+        "node_id": "O_kgDOCw-3xA",
+        "avatar_url": "https://avatars.githubusercontent.com/u/185579460?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/galaxy-io",
+        "html_url": "https://github.com/galaxy-io",
+        "followers_url": "https://api.github.com/users/galaxy-io/followers",
+        "following_url": "https://api.github.com/users/galaxy-io/following{/other_user}",
+        "gists_url": "https://api.github.com/users/galaxy-io/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/galaxy-io/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/galaxy-io/subscriptions",
+        "organizations_url": "https://api.github.com/users/galaxy-io/orgs",
+        "repos_url": "https://api.github.com/users/galaxy-io/repos",
+        "events_url": "https://api.github.com/users/galaxy-io/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/galaxy-io/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    "_links": {
+      "comments": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/issues/1044/comments"
+      },
+      "commits": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044/commits"
+      },
+      "statuses": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4"
+      },
+      "html": {
+        "href": "https://github.com/galaxy-io/filament/pull/1044"
+      },
+      "issue": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/issues/1044"
+      },
+      "review_comments": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044/comments"
+      },
+      "review_comment": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}"
+      },
+      "self": {
+        "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+      }
+    },
+    "author_association": "CONTRIBUTOR",
+    "auto_merge": null,
+    "draft": false,
+    "merged": false,
+    "mergeable": null,
+    "rebaseable": null,
+    "mergeable_state": "unknown",
+    "merged_by": null,
+    "comments": 2,
+    "review_comments": 5,
+    "maintainer_can_modify": true,
+    "commits": 5,
+    "additions": 940,
+    "deletions": 29,
+    "changed_files": 11
+  },
+  "commits": [
+    {
+      "sha": "3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+      "node_id": "C_kwDOWUuD89oAKDNiYmM4ZGE0ZDA1YzUzYzgyZDhmOGZkYzQwNGVlYjNlZDM3MDYyYzY",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-20T20:50:17Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-20T20:50:17Z"
+        },
+        "message": "fix(postgres): refuse a replica identity index without the primary key\n\nA table with REPLICA IDENTITY USING INDEX on a unique index that leaves\nout the primary key logs the old row of an update or delete as the index\ncolumns alone. The decoder emitted such a delete with a null key and no\nerror, stopped on an update that changed the index, and read a key change\nthat kept the index as an insert, leaving the old row at the destination.\n\nA stream now refuses such a table, or such a leaf partition, before it\ntouches the publication. A running stream stops at the table's next change\nwhen the relation's key flags or a keyless old row show the identity\nchanged. Changes below a table's floor are still skipped, so a resync can\nread past them.",
+        "tree": {
+          "sha": "e0e29710f9fe47d71b8450d5cd04fd53db287816",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/e0e29710f9fe47d71b8450d5cd04fd53db287816"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+      "html_url": "https://github.com/galaxy-io/filament/commit/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+          "html_url": "https://github.com/galaxy-io/filament/commit/35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0"
+        }
+      ]
+    },
+    {
+      "sha": "7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+      "node_id": "C_kwDOWUuD89oAKDdlNDliODZhYWYzOGQ3ODE3YThjOWExOWNkN2RiMDFiZTgxYzVlYzA",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-20T20:50:17Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-20T20:50:17Z"
+        },
+        "message": "test(postgres): prove an identity index without the key is refused\n\nCovers a table and a leaf partition at start, a table changed between\nscheduled runs, and a running continuous stream that sees a delete, an\nidentity change, a key change and a leaf partition's delete.",
+        "tree": {
+          "sha": "714f613b4add928585aabd3397bc238f4e5169b7",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/714f613b4add928585aabd3397bc238f4e5169b7"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+      "html_url": "https://github.com/galaxy-io/filament/commit/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+          "html_url": "https://github.com/galaxy-io/filament/commit/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6"
+        }
+      ]
+    },
+    {
+      "sha": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "node_id": "C_kwDOWUuD89oAKGIzMDc3MjE4MDQzODMxYmE3MWRjZjNkYTQ3MWYxMjhhNDkzNjFlMGY",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-20T20:50:17Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-20T20:50:17Z"
+        },
+        "message": "docs(postgres): require a replica identity that includes the primary key",
+        "tree": {
+          "sha": "aac0cc0736d1ce299995e30a8b019a09e597411d",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/aac0cc0736d1ce299995e30a8b019a09e597411d"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/b3077218043831ba71dcf3da471f128a49361e0f",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/b3077218043831ba71dcf3da471f128a49361e0f",
+      "html_url": "https://github.com/galaxy-io/filament/commit/b3077218043831ba71dcf3da471f128a49361e0f",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/b3077218043831ba71dcf3da471f128a49361e0f/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+          "html_url": "https://github.com/galaxy-io/filament/commit/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0"
+        }
+      ]
+    },
+    {
+      "sha": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "node_id": "C_kwDOWUuD89oAKDYxZDVjMGE2OTgyNWYxZjU2OTRhM2FkM2I0YTQyMWQ2ODFmYjlmOWI",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-21T04:01:15Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-21T04:01:15Z"
+        },
+        "message": "fix(postgres): enforce primary key inclusion in replica identity indexes and update related documentation",
+        "tree": {
+          "sha": "8e1d3a05b2cd3181432d725e0a8c23142d932a7a",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/8e1d3a05b2cd3181432d725e0a8c23142d932a7a"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "html_url": "https://github.com/galaxy-io/filament/commit/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "b3077218043831ba71dcf3da471f128a49361e0f",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/b3077218043831ba71dcf3da471f128a49361e0f",
+          "html_url": "https://github.com/galaxy-io/filament/commit/b3077218043831ba71dcf3da471f128a49361e0f"
+        }
+      ]
+    },
+    {
+      "sha": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "node_id": "C_kwDOWUuD89oAKGZmZGZlNTFjNjljZjQ0N2FiMGFjMjVhNGI5ZWMyYTVmZTQ0Mzc1ZjQ",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-21T04:19:10Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-21T04:19:10Z"
+        },
+        "message": "fix(postgres): enhance checks for replica identity indexes and update related tests and documentation",
+        "tree": {
+          "sha": "24f5af3b102e127cb655eb75833f131a8a5db967",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/24f5af3b102e127cb655eb75833f131a8a5db967"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "html_url": "https://github.com/galaxy-io/filament/commit/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+          "html_url": "https://github.com/galaxy-io/filament/commit/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "filename": "connectors/postgres/source/cdc.go",
+      "status": "modified",
+      "additions": 170,
+      "deletions": 21
+    },
+    {
+      "filename": "connectors/postgres/source/cdc_test.go",
+      "status": "modified",
+      "additions": 58,
+      "deletions": 0
+    },
+    {
+      "filename": "connectors/postgres/source/discover.go",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "connectors/postgres/source/incremental.go",
+      "status": "modified",
+      "additions": 24,
+      "deletions": 1
+    },
+    {
+      "filename": "connectors/postgres/source/keyset.go",
+      "status": "modified",
+      "additions": 38,
+      "deletions": 0
+    },
+    {
+      "filename": "connectors/postgres/source/schema.go",
+      "status": "modified",
+      "additions": 26,
+      "deletions": 4
+    },
+    {
+      "filename": "docs/pages/connectors/sinks/postgres.mdx",
+      "status": "modified",
+      "additions": 32,
+      "deletions": 0
+    },
+    {
+      "filename": "docs/pages/connectors/sources/postgres.mdx",
+      "status": "modified",
+      "additions": 21,
+      "deletions": 2
+    },
+    {
+      "filename": "tests/integration/connectors/postgres/cdc/columns_test.go",
+      "status": "modified",
+      "additions": 53,
+      "deletions": 0
+    },
+    {
+      "filename": "tests/integration/connectors/postgres/cdc/identity_test.go",
+      "status": "added",
+      "additions": 358,
+      "deletions": 0
+    },
+    {
+      "filename": "tests/integration/connectors/postgres/snapshot/legacy_key_test.go",
+      "status": "added",
+      "additions": 159,
+      "deletions": 0
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6432473782,
+      "node_id": "PRR_kwDOTJza_M8AAAABf2fCtg",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /><img width=\"36\" height=\"16\" alt=\"Major\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/b3077218043831ba71dcf3da471f128a49361e0f/runs/7de3b264-1c58-4c4d-803b-3c2c4a026c55/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-9bbcf46f034ddae32d6b40a0\">Exclude primary-index INCLUDE attributes from the required key.</a><!-- actionable-inline:373287844d1d35f0d3cf3b7c4e7ceb93a78a3ce50f84a387e89c2637a0cba8fc --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /><img width=\"37\" height=\"16\" alt=\"Minor\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /></picture></sub> · 2</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/b3077218043831ba71dcf3da471f128a49361e0f/runs/7de3b264-1c58-4c4d-803b-3c2c4a026c55/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-31a9052426d3cb489455a788\">Exclude INCLUDE attributes from identity-key coverage.</a><!-- actionable-inline:151b36e80d8006f74a1cfdc47dae85f6116c906866c4af19a53aa76077e85f9b --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/b3077218043831ba71dcf3da471f128a49361e0f/runs/7de3b264-1c58-4c4d-803b-3c2c4a026c55/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-db7d68b81236ac7ff5ece6c0\">Preserve the leaf partition's schema in the error.</a><!-- actionable-inline:eef057b0b71e8cf74edce43742ebe3d6030dab3035d0c29e7970b680ba742557 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `7de3b264-1c58-4c4d-803b-3c2c4a026c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0 and b3077218043831ba71dcf3da471f128a49361e0f.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 4</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc.go`\n* `connectors/postgres/source/cdc_test.go`\n* `docs/pages/connectors/sources/postgres.mdx`\n* `tests/integration/connectors/postgres/cdc/identity_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=01615a66-1a22-472e-ba50-5b6e1bb7dcd3 attempt=710f26c3-aecb-4636-8dd2-5c9f748ac54e batch=1/1 -->",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6432473782",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "author_association": "NONE",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6432473782"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-20T20:59:52Z",
+      "commit_id": "b3077218043831ba71dcf3da471f128a49361e0f"
+    },
+    {
+      "id": 6433983000,
+      "node_id": "PRR_kwDOTJza_M8AAAABf37KGA",
+      "user": {
+        "login": "Shahzeb-DataEngineer",
+        "id": 126076773,
+        "node_id": "U_kgDOB4PHZQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/126076773?u=bb00fb1790f0bf2fedad3045c3f09f622275de71&v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Shahzeb-DataEngineer",
+        "html_url": "https://github.com/Shahzeb-DataEngineer",
+        "followers_url": "https://api.github.com/users/Shahzeb-DataEngineer/followers",
+        "following_url": "https://api.github.com/users/Shahzeb-DataEngineer/following{/other_user}",
+        "gists_url": "https://api.github.com/users/Shahzeb-DataEngineer/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/Shahzeb-DataEngineer/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/Shahzeb-DataEngineer/subscriptions",
+        "organizations_url": "https://api.github.com/users/Shahzeb-DataEngineer/orgs",
+        "repos_url": "https://api.github.com/users/Shahzeb-DataEngineer/repos",
+        "events_url": "https://api.github.com/users/Shahzeb-DataEngineer/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/Shahzeb-DataEngineer/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "Requesting changes - one case the startup check gets wrong both ways: INCLUDE attributes.\n\n`replicaIdentities` unnests all of `i.indkey`, and `lookupPrimaryKey` matches `a.attnum = ANY(i.indkey)`. Both include INCLUDE columns, which Postgres does not log in the old row.\n\n- `PRIMARY KEY (id) INCLUDE (payload)` with replica identity `UNIQUE (id)`: payload is treated as a key column, so `checkReplicaIdentities` refuses a table whose identity does log its key.\n- `PRIMARY KEY (id)` with identity `UNIQUE (code) INCLUDE (id)`: id counts as covered, so the startup refusal this PR promises does not happen. The decoder catches it later for a plain table, but only after publication work, and for a leaf only via the null key.\n\nRestricting both queries to the first `indnkeyatts` entries fixes both directions. A test for each shape would pin it. The rest reads right to me: check before publication, leaf identities, below-floor skip, and CI is green. CodeRabbit flagged the same two spots.",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6433983000",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "author_association": "CONTRIBUTOR",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6433983000"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-21T02:02:56Z",
+      "commit_id": "b3077218043831ba71dcf3da471f128a49361e0f"
+    },
+    {
+      "id": 6434741626,
+      "node_id": "PRR_kwDOTJza_M8AAAABf4pdeg",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /><img width=\"36\" height=\"16\" alt=\"Major\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /></picture></sub> · 2</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b/runs/23b070b0-34b7-41f3-94b4-59c6d9ac44bc/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fschema.go#finding-a5ebed47d9d818bae3b57488\">Document or enforce a destination key migration before resuming INCLUDE-key pipelines.</a><!-- actionable-inline:8f1730e18534f2aaa6d01a8e65738b447ea60ab55f3e53dcc1e84ae3873d3a14 --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b/runs/23b070b0-34b7-41f3-94b4-59c6d9ac44bc/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-e9423f7552ceb4331749e6ef\">Reject <code>REPLICA IDENTITY NOTHING</code> at startup and during streaming.</a><!-- actionable-inline:8e83f9dc3c131e6d90e9807043beba91b645523a4d6f82d7ce28d2879b8cb1e4 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `23b070b0-34b7-41f3-94b4-59c6d9ac44bc`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between b3077218043831ba71dcf3da471f128a49361e0f and 61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 8</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc.go`\n* `connectors/postgres/source/incremental.go`\n* `connectors/postgres/source/keyset.go`\n* `connectors/postgres/source/schema.go`\n* `docs/pages/connectors/sources/postgres.mdx`\n* `tests/integration/connectors/postgres/cdc/columns_test.go`\n* `tests/integration/connectors/postgres/cdc/identity_test.go`\n* `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=e886cf74-ec1b-437a-b752-050d220109c1 attempt=cf6560cc-2693-4ab9-b6f1-6d79b2d95c6a batch=1/1 -->",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434741626",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "author_association": "NONE",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434741626"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-21T04:11:19Z",
+      "commit_id": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b"
+    },
+    {
+      "id": 6434841420,
+      "node_id": "PRR_kwDOTJza_M8AAAABf4vjTA",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/outside-diff-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/outside-diff.svg\" /><img width=\"76\" height=\"16\" alt=\"Outside diff\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/outside-diff.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><div><code>connectors/postgres/source/cdc.go</code>, lines <code>709</code> · <strong>Stability &amp; Availability</strong> · <strong>Minor</strong> · <strong>Quick win</strong></div>\n<div>⚠️ <strong>Unverified finding</strong>\nThe reviewer could not settle this from the code. It is shown as a possible risk, not as a verified issue.</div>\n<div>If PostgreSQL 11 remains supported for resumed CDC streams, the new startup identity check prevents those streams from restarting: it runs this query for every keyed table, but <code>pg_partition_tree</code> was introduced in PostgreSQL 12. The repository does not state a minimum supported version. Discovery and snapshot paths already use this function, so the newly affected workflow is resuming an existing stream, not bootstrapping one.</div>\n<div>If PostgreSQL 11 is supported, select a version-compatible identity query before executing it; otherwise, document the minimum supported server version.</div>\n<!-- cr-comment:v1:2badcb64f076b3c0f5eb2630 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `6394177e-9030-44ce-b2d9-a1bc33dddeaa`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b and ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 5</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc.go`\n* `connectors/postgres/source/discover.go`\n* `docs/pages/connectors/sinks/postgres.mdx`\n* `docs/pages/connectors/sources/postgres.mdx`\n* `tests/integration/connectors/postgres/cdc/identity_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=b3e105ab-7311-4cf6-b82e-dfbac972e62a attempt=3cf00ab8-7d29-451f-8d4a-39d70c15cba3 batch=1/1 -->",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434841420",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "author_association": "NONE",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434841420"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-21T04:28:07Z",
+      "commit_id": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4"
+    }
+  ],
+  "review_comments": [
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987625",
+      "pull_request_review_id": 6432473782,
+      "id": 4994987625,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKbl2aQ",
+      "diff_hunk": "@@ -602,36 +609,107 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)\n // itself, or each leaf partition, whose own identity applies even when the\n // stream publishes through the partitioned root.\n func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {\n-\trows, err := s.pool.Query(ctx, `SELECT l.relreplident::text, COALESCE((\n-\t\tSELECT array_agg(a.attname ORDER BY k.ord)\n-\t\tFROM pg_index i\n-\t\tJOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true\n-\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n-\t\tWHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]\n+\tidentities, err := s.replicaIdentities(ctx, resource)\n+\tif err != nil {\n+\t\treturn false, err\n+\t}\n+\tfor _, id := range identities {\n+\t\tif id.partitioned {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif id.kind == \"f\" || (id.kind == \"i\" && !subsetOf(id.columns, selected)) {\n+\t\t\treturn false, nil\n+\t\t}\n+\t}\n+\treturn true, nil\n+}\n+\n+// identityFix is how to give a table a replica identity that logs its key.\n+const identityFix = \"set REPLICA IDENTITY DEFAULT, FULL, or USING INDEX on a unique index that includes the primary key\"\n+\n+// checkReplicaIdentities refuses a table whose replica identity index leaves\n+// out a primary-key column. Postgres logs the old row of an update or delete as\n+// the identity columns alone, so a delete would reach the stream with no key to\n+// delete by, and a key change that keeps the identity would log no old key.\n+// Each leaf partition's identity is checked, and so is the partitioned table's,\n+// whose identity names the key columns the stream is told about.\n+func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {\n+\tfor _, resource := range resources {\n+\t\tpks, err := s.lookupPrimaryKey(ctx, s.schema, resource)",
+      "path": "connectors/postgres/source/cdc.go",
+      "commit_id": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "original_commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/major-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Major** · **Functional Correctness** · **Quick win**\n\n**Exclude primary-index INCLUDE attributes from the required key.**\n\nWith `PRIMARY KEY(id) INCLUDE(payload)` and a separate `UNIQUE(id)` replica identity, `lookupPrimaryKey` returns both `id` and `payload`. Its query reads all `indkey` entries (`connectors/postgres/source/schema.go:24-26`). This new caller then rejects the valid identity because it omits `payload`.\n\nBefore this change, that table could complete an initial extraction without intervening changes. It now fails before extraction starts. Restrict primary-key discovery to the first `indnkeyatts` entries. Keep INCLUDE attributes out of both the startup requirement and the decoder's key metadata.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:9bbcf46f034ddae32d6b40a0 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->",
+      "created_at": "2026-12-20T20:59:52Z",
+      "updated_at": "2026-12-20T20:59:53Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4994987625",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987625"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4994987625"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987625/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": 641,
+      "original_line": 638,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 57,
+      "position": 60,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987628",
+      "pull_request_review_id": 6432473782,
+      "id": 4994987628,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKbl2bA",
+      "diff_hunk": "@@ -602,36 +609,107 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)\n // itself, or each leaf partition, whose own identity applies even when the\n // stream publishes through the partitioned root.\n func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {\n-\trows, err := s.pool.Query(ctx, `SELECT l.relreplident::text, COALESCE((\n-\t\tSELECT array_agg(a.attname ORDER BY k.ord)\n-\t\tFROM pg_index i\n-\t\tJOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true\n-\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n-\t\tWHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]\n+\tidentities, err := s.replicaIdentities(ctx, resource)\n+\tif err != nil {\n+\t\treturn false, err\n+\t}\n+\tfor _, id := range identities {\n+\t\tif id.partitioned {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif id.kind == \"f\" || (id.kind == \"i\" && !subsetOf(id.columns, selected)) {\n+\t\t\treturn false, nil\n+\t\t}\n+\t}\n+\treturn true, nil\n+}\n+\n+// identityFix is how to give a table a replica identity that logs its key.\n+const identityFix = \"set REPLICA IDENTITY DEFAULT, FULL, or USING INDEX on a unique index that includes the primary key\"\n+\n+// checkReplicaIdentities refuses a table whose replica identity index leaves\n+// out a primary-key column. Postgres logs the old row of an update or delete as\n+// the identity columns alone, so a delete would reach the stream with no key to\n+// delete by, and a key change that keeps the identity would log no old key.\n+// Each leaf partition's identity is checked, and so is the partitioned table's,\n+// whose identity names the key columns the stream is told about.\n+func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {\n+\tfor _, resource := range resources {\n+\t\tpks, err := s.lookupPrimaryKey(ctx, s.schema, resource)\n+\t\tif err != nil {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: primary key of %s: %w\", resource, err)\n+\t\t}\n+\t\tif len(pks) == 0 {\n+\t\t\tcontinue\n+\t\t}\n+\t\tidentities, err := s.replicaIdentities(ctx, resource)\n+\t\tif err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\tfor _, id := range identities {\n+\t\t\tif id.kind != \"i\" {\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t\tfor _, pk := range pks {\n+\t\t\t\tif slices.Contains(id.columns, pk.name) {\n+\t\t\t\t\tcontinue\n+\t\t\t\t}\n+\t\t\t\ttable := s.schema + \".\" + resource\n+\t\t\t\tif id.relation != resource {\n+\t\t\t\t\ttable = \"partition \" + s.schema + \".\" + id.relation + \" of \" + table",
+      "path": "connectors/postgres/source/cdc.go",
+      "commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "original_commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Preserve the leaf partition's schema in the error.**\n\nFor root `public.orders` and leaf `archive.orders_eu`, this error names `public.orders_eu`. The catalog query finds leaves by OID, so cross-schema leaves can reach this branch (`connectors/postgres/source/cdc.go:692-693`).\n\nReturn the leaf namespace with its name and use both in the diagnostic. Also distinguish the root by identity rather than `relname` alone. A leaf can have the same name as its root in another schema.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:db7d68b81236ac7ff5ece6c0 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Addressed in commit 61d5c0a",
+      "created_at": "2026-12-20T20:59:53Z",
+      "updated_at": "2026-12-21T04:02:13Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4994987628",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987628"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4994987628"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987628/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": 657,
+      "start_side": "RIGHT",
+      "line": null,
+      "original_line": 659,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 78,
+      "position": 1,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987630",
+      "pull_request_review_id": 6432473782,
+      "id": 4994987630,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKbl2bg",
+      "diff_hunk": "@@ -602,36 +609,107 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)\n // itself, or each leaf partition, whose own identity applies even when the\n // stream publishes through the partitioned root.\n func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {\n-\trows, err := s.pool.Query(ctx, `SELECT l.relreplident::text, COALESCE((\n-\t\tSELECT array_agg(a.attname ORDER BY k.ord)\n-\t\tFROM pg_index i\n-\t\tJOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true\n-\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n-\t\tWHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]\n+\tidentities, err := s.replicaIdentities(ctx, resource)\n+\tif err != nil {\n+\t\treturn false, err\n+\t}\n+\tfor _, id := range identities {\n+\t\tif id.partitioned {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif id.kind == \"f\" || (id.kind == \"i\" && !subsetOf(id.columns, selected)) {\n+\t\t\treturn false, nil\n+\t\t}\n+\t}\n+\treturn true, nil\n+}\n+\n+// identityFix is how to give a table a replica identity that logs its key.\n+const identityFix = \"set REPLICA IDENTITY DEFAULT, FULL, or USING INDEX on a unique index that includes the primary key\"\n+\n+// checkReplicaIdentities refuses a table whose replica identity index leaves\n+// out a primary-key column. Postgres logs the old row of an update or delete as\n+// the identity columns alone, so a delete would reach the stream with no key to\n+// delete by, and a key change that keeps the identity would log no old key.\n+// Each leaf partition's identity is checked, and so is the partitioned table's,\n+// whose identity names the key columns the stream is told about.\n+func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {\n+\tfor _, resource := range resources {\n+\t\tpks, err := s.lookupPrimaryKey(ctx, s.schema, resource)\n+\t\tif err != nil {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: primary key of %s: %w\", resource, err)\n+\t\t}\n+\t\tif len(pks) == 0 {\n+\t\t\tcontinue\n+\t\t}\n+\t\tidentities, err := s.replicaIdentities(ctx, resource)\n+\t\tif err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\tfor _, id := range identities {\n+\t\t\tif id.kind != \"i\" {\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t\tfor _, pk := range pks {\n+\t\t\t\tif slices.Contains(id.columns, pk.name) {\n+\t\t\t\t\tcontinue\n+\t\t\t\t}\n+\t\t\t\ttable := s.schema + \".\" + resource\n+\t\t\t\tif id.relation != resource {\n+\t\t\t\t\ttable = \"partition \" + s.schema + \".\" + id.relation + \" of \" + table\n+\t\t\t\t}\n+\t\t\t\treturn fmt.Errorf(\"postgres cdc: replica identity index %q of %s leaves out primary-key column %q, so a delete would reach the stream without its key; %s\", id.index, table, pk.name, identityFix)\n+\t\t\t}\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// replicaIdentity is the replica identity of one relation a table's changes\n+// come from.\n+type replicaIdentity struct {\n+\trelation string\n+\t// partitioned marks a partitioned table, which stores no rows. Its leaf\n+\t// partitions log their changes under their own identities.\n+\tpartitioned bool\n+\t// kind is relreplident: d (primary key), n (nothing), f (full) or i (index).\n+\tkind string\n+\t// index and columns name the identity index of kind i, columns in order.\n+\tindex   string\n+\tcolumns []string\n+}\n+\n+// replicaIdentities returns the replica identity of the table and, when it is\n+// partitioned, of each leaf partition.\n+func (s *Source) replicaIdentities(ctx context.Context, resource string) ([]replicaIdentity, error) {\n+\trows, err := s.pool.Query(ctx, `SELECT l.relname, l.relkind = 'p', l.relreplident::text, COALESCE(ri.relname, ''), ARRAY(\n+\t\t\tSELECT a.attname\n+\t\t\tFROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)\n+\t\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n+\t\t\tORDER BY k.ord)::text[]",
+      "path": "connectors/postgres/source/cdc.go",
+      "commit_id": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "original_commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Exclude INCLUDE attributes from identity-key coverage.**\n\nFor `PRIMARY KEY(id)` with replica identity `UNIQUE(code) INCLUDE(id)`, this query returns both `code` and `id`. The new startup check therefore accepts the identity. PostgreSQL logs only the index's key attributes, not its INCLUDE attributes.\n\nRestrict identity coverage to entries whose ordinal is at most `i.indnkeyatts`. PostgreSQL 16 applies this restriction in `RelationGetIndexAttrBitmap` (`src/backend/utils/cache/relcache.c:5416-5418`).\n\nThe ordinary-table decoder later rejects this identity, but publication work can already have occurred. That fallback does not satisfy the required startup refusal. Preserve the existing column-list decision separately if it must continue to consider all index attributes.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:31a9052426d3cb489455a788 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Addressed in commit 61d5c0a",
+      "created_at": "2026-12-20T20:59:53Z",
+      "updated_at": "2026-12-21T04:02:13Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4994987630",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987630"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4994987630"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4994987630/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": 702,
+      "original_start_line": 687,
+      "start_side": "RIGHT",
+      "line": 705,
+      "original_line": 689,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 108,
+      "position": 124,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4996886198",
+      "pull_request_review_id": 6434741626,
+      "id": 4996886198,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKdZutg",
+      "diff_hunk": "@@ -602,36 +609,114 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)\n // itself, or each leaf partition, whose own identity applies even when the\n // stream publishes through the partitioned root.\n func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {\n-\trows, err := s.pool.Query(ctx, `SELECT l.relreplident::text, COALESCE((\n-\t\tSELECT array_agg(a.attname ORDER BY k.ord)\n-\t\tFROM pg_index i\n-\t\tJOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true\n-\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n-\t\tWHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]\n+\tidentities, err := s.replicaIdentities(ctx, resource)\n+\tif err != nil {\n+\t\treturn false, err\n+\t}\n+\tfor _, id := range identities {\n+\t\tif id.partitioned {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif id.kind == \"f\" || (id.kind == \"i\" && !subsetOf(id.columns, selected)) {\n+\t\t\treturn false, nil\n+\t\t}\n+\t}\n+\treturn true, nil\n+}\n+\n+// identityFix is how to give a table a replica identity that logs its key.\n+const identityFix = \"set REPLICA IDENTITY DEFAULT, FULL, or USING INDEX on a unique index with every primary-key column as a key column, not an INCLUDE column\"\n+\n+// checkReplicaIdentities refuses a table whose replica identity index leaves\n+// out a primary-key column. Postgres logs the old row of an update or delete as\n+// the identity columns alone, so a delete would reach the stream with no key to\n+// delete by, and a key change that keeps the identity would log no old key.\n+// Each leaf partition's identity is checked, and so is the partitioned table's,\n+// whose identity names the key columns the stream is told about.\n+func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {\n+\tfor _, resource := range resources {\n+\t\tpks, err := s.lookupPrimaryKey(ctx, s.schema, resource)\n+\t\tif err != nil {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: primary key of %s: %w\", resource, err)\n+\t\t}\n+\t\tif len(pks) == 0 {\n+\t\t\tcontinue\n+\t\t}\n+\t\tidentities, err := s.replicaIdentities(ctx, resource)\n+\t\tif err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\tfor _, id := range identities {\n+\t\t\tif id.kind != \"i\" {\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t\tfor _, pk := range pks {\n+\t\t\t\tif slices.Contains(id.columns, pk.name) {\n+\t\t\t\t\tcontinue\n+\t\t\t\t}\n+\t\t\t\ttable := s.schema + \".\" + resource\n+\t\t\t\tif !id.root {\n+\t\t\t\t\ttable = \"partition \" + id.namespace + \".\" + id.relation + \" of \" + table",
+      "path": "connectors/postgres/source/cdc.go",
+      "commit_id": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "original_commit_id": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/major-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Major** · **Data Integrity & Integration** · **Quick win**\n\n**Reject `REPLICA IDENTITY NOTHING` at startup and during streaming.**\n\n`checkReplicaIdentities` skips every identity other than `i`, so a selected table with a primary key and identity `NOTHING` passes startup. The runtime `identityOmitsKey` guard likewise accepts non-`i` identities. PostgreSQL supplies no old tuple for `NOTHING`; `missingKey` returns -1 for that nil tuple, so a primary-key update past the floor is pushed as a plain update, leaving the old-key destination row without reporting an error. A delete past the floor instead fails with the generic `tuple has 0 columns` error.\n\nReject identity kind `n` in startup validation, including leaf partitions, and in the runtime identity guard for keyed tables. Preserve the existing below-floor skipping behavior. This makes the refusal match the documented requirement that replica identity include the primary key.\n\n<!-- fingerprinting:phantom:poseidon:mongoose55 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:e9423f7552ceb4331749e6ef -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->",
+      "created_at": "2026-12-21T04:11:19Z",
+      "updated_at": "2026-12-21T04:11:20Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4996886198",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4996886198"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4996886198"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4996886198/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": 658,
+      "start_side": "RIGHT",
+      "line": null,
+      "original_line": 659,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 78,
+      "position": 1,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4996886203",
+      "pull_request_review_id": 6434741626,
+      "id": 4996886203,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKdZuuw",
+      "diff_hunk": "@@ -14,16 +16,18 @@ import (\n type pkColumn struct{ name, typ string }\n \n // lookupPrimaryKey returns the primary-key columns of schema.table in key order.\n-// An empty result means no primary key.\n+// The index's INCLUDE columns, which indkey lists after the key, are not part of\n+// it. An empty result means no primary key.\n func (s *Source) lookupPrimaryKey(ctx context.Context, schema, table string) ([]pkColumn, error) {\n \tconst q = `\n SELECT a.attname, format_type(a.atttypid, a.atttypmod)\n FROM   pg_index i\n JOIN   pg_class cl ON cl.oid = i.indrelid\n JOIN   pg_namespace ns ON ns.oid = cl.relnamespace\n-JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = ANY(i.indkey)\n-WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary\n-ORDER  BY array_position(i.indkey, a.attnum)`\n+CROSS  JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)\n+JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = k.attnum\n+WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary AND k.ord <= i.indnkeyatts",
+      "path": "connectors/postgres/source/schema.go",
+      "commit_id": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "original_commit_id": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/major-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Major** · **Data Integrity & Integration** · **Quick win**\n\n**Document or enforce a destination key migration before resuming INCLUDE-key pipelines.**\n\nDestinations created before this change keep the composite key `(id, payload)` for `PRIMARY KEY(id) INCLUDE(payload)`. This filter now reports `[id]`, so the sink sees a key change for the same table. The sink does not migrate the destination key, and no upgrade step for this change was found in `docs/`.\n\n- With `schema_evolution` set to `strict` or `nullable_add`, `EnsureSchema` reports `ChangeKey` and `Policy.Check` returns `schema_blocked`. The pipeline cannot resume until the destination changes (connectors/postgres/sink/schema.go:56-61, schema/diff.go:87-88, schema/policy.go:53-60).\n- With the default `disabled` policy, `CREATE TABLE IF NOT EXISTS` and `ADD COLUMN IF NOT EXISTS` do nothing for an existing table (connectors/postgres/sink/schema.go:317, 333). Key-based writes then run `INSERT ... ON CONFLICT (id)` (connectors/postgres/sink/schema.go:202-221). PostgreSQL rejects that statement when no unique constraint matches `(id)`. This follows from PostgreSQL's ON CONFLICT rule and was not executed.\n\nThe filter itself is correct. Add a documented migration before resume that replaces the composite primary key with `PRIMARY KEY (id)`. Also consider having the sink report a clear error when the stored key differs from the source key. Append-only destinations do not use the key-based path and are not affected by the `disabled` case.\n\nAs per path instructions and the sink's documented behavior, `docs/pages/connectors/sinks/postgres.mdx:90-91` already says strict blocks primary-key changes for existing tables. That makes the missing upgrade step a gap for these pipelines.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:a5ebed47d9d818bae3b57488 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Addressed in commit ffdfe51",
+      "created_at": "2026-12-21T04:11:19Z",
+      "updated_at": "2026-12-21T04:20:21Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4996886203",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4996886203"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#discussion_r4996886203"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/4996886203/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": 29,
+      "original_line": 29,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 27,
+      "position": 27,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    }
+  ],
+  "comments": [
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894312456",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#issuecomment-7894312456",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044",
+      "id": 7894312456,
+      "node_id": "IC_kwDOTJza_M8AAAAB1ommCA",
+      "user": {
+        "login": "mintlify[bot]",
+        "id": 109931778,
+        "node_id": "BOT_kgDOBo1tAg",
+        "avatar_url": "https://avatars.githubusercontent.com/in/222410?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/mintlify%5Bbot%5D",
+        "html_url": "https://github.com/apps/mintlify",
+        "followers_url": "https://api.github.com/users/mintlify%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/mintlify%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/mintlify%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/mintlify%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/mintlify%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/mintlify%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/mintlify%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/mintlify%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/mintlify%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-20T20:50:35Z",
+      "updated_at": "2026-12-21T04:19:27Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `ffdfe51`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1044/checks?check_run_id=156532773353)",
+      "author_association": "NONE",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894312456/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": {
+        "id": 222410,
+        "client_id": "Iv1.1cf7b780ca980674",
+        "slug": "mintlify",
+        "node_id": "A_kwHOBYs-Es4AA2TK",
+        "owner": {
+          "login": "mintlify",
+          "id": 93011474,
+          "node_id": "O_kgDOBYs-Eg",
+          "avatar_url": "https://avatars.githubusercontent.com/u/93011474?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/mintlify",
+          "html_url": "https://github.com/mintlify",
+          "followers_url": "https://api.github.com/users/mintlify/followers",
+          "following_url": "https://api.github.com/users/mintlify/following{/other_user}",
+          "gists_url": "https://api.github.com/users/mintlify/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/mintlify/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/mintlify/subscriptions",
+          "organizations_url": "https://api.github.com/users/mintlify/orgs",
+          "repos_url": "https://api.github.com/users/mintlify/repos",
+          "events_url": "https://api.github.com/users/mintlify/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/mintlify/received_events",
+          "type": "Organization",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "name": "Mintlify",
+        "description": "> [!IMPORTANT]  \r\n> Do not install the Mintlify GitHub App through GitHub - you must do it through [the dashboard](https://dashboard.mintlify.com) in order for the connection point from your Mintlify account to your GitHub account to be made.\r\n\r\n\r\nA GitHub app that allows you to:\r\n\r\n- Sync your GitHub repository with your docs.\r\n- Share previews of your docs with instant preview links.\r\n- Receive CI checks for syntax errors in your PRs.\r\n- Enable non-technical members of the team to contribute to the docs through our web editor.\r\n\r\nTry now on https://dashboard.mintlify.com",
+        "external_url": "https://mintlify.com",
+        "html_url": "https://github.com/apps/mintlify",
+        "created_at": "2022-07-25T01:47:53Z",
+        "updated_at": "2026-11-13T00:56:32Z",
+        "permissions": {
+          "checks": "write",
+          "contents": "write",
+          "deployments": "write",
+          "issues": "read",
+          "metadata": "read",
+          "pull_requests": "write"
+        },
+        "events": [
+          "create",
+          "delete",
+          "issues",
+          "issue_comment",
+          "public",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "push",
+          "release",
+          "repository"
+        ]
+      },
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894316465",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#issuecomment-7894316465",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044",
+      "id": 7894316465,
+      "node_id": "IC_kwDOTJza_M8AAAAB1om1sQ",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-20T20:50:51Z",
+      "updated_at": "2026-12-21T04:28:09Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `ffdfe`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4\",\"coveredCommitId\":\"ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4\",\"kind\":\"reviewed\"} -->\n\nThe change prevents unsupported replica identities from producing incorrect CDC records. Existing PostgreSQL destinations sourced from primary keys with INCLUDE columns may require manual key migration before writes can resume, and PostgreSQL 11 restart compatibility remains conditional on the supported-version policy. Merge readiness therefore depends on accepting the upgrade impact and clarifying that compatibility boundary.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now rejects selected tables whose replica identity omits a primary-key column. It detects missing key values during streaming and applies below-floor skip behavior. Primary-key discovery excludes `INCLUDE` columns, and checkpoint planning normalizes applicable saved checkpoints.\n\n**Changes: PostgreSQL CDC identity handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Separate index keys from INCLUDE columns and normalize checkpoints** <br> `connectors/postgres/source/schema.go`, `connectors/postgres/source/discover.go`, `connectors/postgres/source/keyset.go`, `connectors/postgres/source/incremental.go`, `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`|Primary-key lookup now excludes `INCLUDE` columns, while checkpoint planning removes applicable legacy `INCLUDE` columns. Tests cover key ordering and resumed progress.|\n|**Validate replica identity before publication** <br> `connectors/postgres/source/cdc.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `tests/integration/connectors/postgres/cdc/columns_test.go`, `docs/pages/connectors/sources/postgres.mdx`, `docs/pages/connectors/sinks/postgres.mdx`|The source checks replica identities on selected tables and leaf partitions before publication setup. Tests cover identity validation and column selection. Documentation describes identity requirements, recovery behavior, and destination-key migration steps.|\n|**Handle missing keys during streaming** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`|The decoder returns errors for affected changes that lack key values and skips applicable below-floor changes. Tests cover missing-key updates and deletes, including partitioned tables.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~45 minutes\n\n<!-- change_assessment_commit:\"ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  CDCSource->>ensurePublication: Check selected resources\n  ensurePublication->>replicaIdentities: Read table and leaf identity metadata\n  replicaIdentities-->>ensurePublication: Return identity index key columns\n  ensurePublication->>checkReplicaIdentities: Compare identity keys with primary keys\n  checkReplicaIdentities-->>ensurePublication: Return validation result\n  ensurePublication->>PostgreSQL: Continue publication setup if valid\n```\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): refuse a replica identity index without the primary key\" matches the main change. The changeset adds startup checks in ensurePublication that refuse PostgreSQL CDC tables who… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): refuse a replica identity index without the primary key\" matches the main change. The changeset adds startup checks in ensurePublication that refuse PostgreSQL CDC tables whose replica identity index omits primary-key columns, plus stream-time detection, docs, and tests for that refusal. The title is specific, short, and states the primary change from the developer's view.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->",
+      "author_association": "NONE",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894316465/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": {
+        "id": 347564,
+        "client_id": "Iv1.6aaafe4fe882736b",
+        "slug": "coderabbitai",
+        "node_id": "A_kwHOB96YWc4ABU2s",
+        "owner": {
+          "login": "coderabbitai",
+          "id": 132028505,
+          "node_id": "O_kgDOB96YWQ",
+          "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/coderabbitai",
+          "html_url": "https://github.com/coderabbitai",
+          "followers_url": "https://api.github.com/users/coderabbitai/followers",
+          "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+          "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+          "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+          "repos_url": "https://api.github.com/users/coderabbitai/repos",
+          "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+          "type": "Organization",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "name": "coderabbitai",
+        "description": "# Transforming Code Reviews with AI\r\n\r\n## Features\r\n\r\n**Automated Reviews**: Continuous reviews of the pull requests including incremental commits. \r\n\r\n**Summarization**: Generates high-level summary and a technical walkthrough of the PR changes. \r\n\r\n**Line-by-line review**: Provides line-by-line suggestions committable with one click.\r\n\r\n**Codebase verification**:  Verifies the impact on the overall codebase and identifies missing changes.\r\n\r\n**Insights into your code**:  Ask any questions on your codebase within the pull request \r\n\r\n**Chat about your code** : Chat with the bot around your code. The more you chat, the smarter it gets.\r\n\r\n**Issue Validation**:  Validates the PR against the linked issues and identifies other related issues \r\n\r\n\r\n\r\n",
+        "external_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "created_at": "2023-06-14T15:47:27Z",
+        "updated_at": "2026-11-01T03:09:41Z",
+        "permissions": {
+          "actions": "read",
+          "checks": "write",
+          "contents": "write",
+          "discussions": "read",
+          "issues": "write",
+          "members": "read",
+          "merge_queues": "read",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "write",
+          "workflows": "write"
+        },
+        "events": [
+          "check_run",
+          "issues",
+          "issue_comment",
+          "label",
+          "membership",
+          "merge_group",
+          "organization",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "release",
+          "repository",
+          "team"
+        ]
+      },
+      "minimized": null
+    }
+  ],
+  "timeline": [
+    {
+      "sha": "3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+      "node_id": "C_kwDOTJza_NoAKDNiYmM4ZGE0ZDA1YzUzYzgyZDhmOGZkYzQwNGVlYjNlZDM3MDYyYzY",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+      "html_url": "https://github.com/galaxy-io/filament/commit/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-20T20:50:17Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-20T20:50:17Z"
+      },
+      "tree": {
+        "sha": "e0e29710f9fe47d71b8450d5cd04fd53db287816",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/e0e29710f9fe47d71b8450d5cd04fd53db287816"
+      },
+      "message": "fix(postgres): refuse a replica identity index without the primary key\n\nA table with REPLICA IDENTITY USING INDEX on a unique index that leaves\nout the primary key logs the old row of an update or delete as the index\ncolumns alone. The decoder emitted such a delete with a null key and no\nerror, stopped on an update that changed the index, and read a key change\nthat kept the index as an insert, leaving the old row at the destination.\n\nA stream now refuses such a table, or such a leaf partition, before it\ntouches the publication. A running stream stops at the table's next change\nwhen the relation's key flags or a keyless old row show the identity\nchanged. Changes below a table's floor are still skipped, so a resync can\nread past them.",
+      "parents": [
+        {
+          "sha": "35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+          "html_url": "https://github.com/galaxy-io/filament/commit/35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "sha": "7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+      "node_id": "C_kwDOTJza_NoAKDdlNDliODZhYWYzOGQ3ODE3YThjOWExOWNkN2RiMDFiZTgxYzVlYzA",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+      "html_url": "https://github.com/galaxy-io/filament/commit/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-20T20:50:17Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-20T20:50:17Z"
+      },
+      "tree": {
+        "sha": "714f613b4add928585aabd3397bc238f4e5169b7",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/714f613b4add928585aabd3397bc238f4e5169b7"
+      },
+      "message": "test(postgres): prove an identity index without the key is refused\n\nCovers a table and a leaf partition at start, a table changed between\nscheduled runs, and a running continuous stream that sees a delete, an\nidentity change, a key change and a leaf partition's delete.",
+      "parents": [
+        {
+          "sha": "3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+          "html_url": "https://github.com/galaxy-io/filament/commit/3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "sha": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "node_id": "C_kwDOTJza_NoAKGIzMDc3MjE4MDQzODMxYmE3MWRjZjNkYTQ3MWYxMjhhNDkzNjFlMGY",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/b3077218043831ba71dcf3da471f128a49361e0f",
+      "html_url": "https://github.com/galaxy-io/filament/commit/b3077218043831ba71dcf3da471f128a49361e0f",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-20T20:50:17Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-20T20:50:17Z"
+      },
+      "tree": {
+        "sha": "aac0cc0736d1ce299995e30a8b019a09e597411d",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/aac0cc0736d1ce299995e30a8b019a09e597411d"
+      },
+      "message": "docs(postgres): require a replica identity that includes the primary key",
+      "parents": [
+        {
+          "sha": "7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+          "html_url": "https://github.com/galaxy-io/filament/commit/7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "id": 40046911834,
+      "node_id": "RRE_lADOTJza_M8AAAABqbwN8c8AAAAJUvthWg",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40046911834",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "review_requested",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-20T20:50:32Z",
+      "review_requester": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "performed_via_github_app": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894312456",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#issuecomment-7894312456",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044",
+      "id": 7894312456,
+      "node_id": "IC_kwDOTJza_M8AAAAB1ommCA",
+      "user": {
+        "login": "mintlify[bot]",
+        "id": 109931778,
+        "node_id": "BOT_kgDOBo1tAg",
+        "avatar_url": "https://avatars.githubusercontent.com/in/222410?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/mintlify%5Bbot%5D",
+        "html_url": "https://github.com/apps/mintlify",
+        "followers_url": "https://api.github.com/users/mintlify%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/mintlify%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/mintlify%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/mintlify%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/mintlify%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/mintlify%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/mintlify%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/mintlify%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/mintlify%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-20T20:50:35Z",
+      "updated_at": "2026-12-21T04:19:27Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `ffdfe51`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1044/checks?check_run_id=156532773353)",
+      "author_association": "NONE",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894312456/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": {
+        "id": 222410,
+        "client_id": "Iv1.1cf7b780ca980674",
+        "slug": "mintlify",
+        "node_id": "A_kwHOBYs-Es4AA2TK",
+        "owner": {
+          "login": "mintlify",
+          "id": 93011474,
+          "node_id": "O_kgDOBYs-Eg",
+          "avatar_url": "https://avatars.githubusercontent.com/u/93011474?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/mintlify",
+          "html_url": "https://github.com/mintlify",
+          "followers_url": "https://api.github.com/users/mintlify/followers",
+          "following_url": "https://api.github.com/users/mintlify/following{/other_user}",
+          "gists_url": "https://api.github.com/users/mintlify/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/mintlify/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/mintlify/subscriptions",
+          "organizations_url": "https://api.github.com/users/mintlify/orgs",
+          "repos_url": "https://api.github.com/users/mintlify/repos",
+          "events_url": "https://api.github.com/users/mintlify/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/mintlify/received_events",
+          "type": "Organization",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "name": "Mintlify",
+        "description": "> [!IMPORTANT]  \r\n> Do not install the Mintlify GitHub App through GitHub - you must do it through [the dashboard](https://dashboard.mintlify.com) in order for the connection point from your Mintlify account to your GitHub account to be made.\r\n\r\n\r\nA GitHub app that allows you to:\r\n\r\n- Sync your GitHub repository with your docs.\r\n- Share previews of your docs with instant preview links.\r\n- Receive CI checks for syntax errors in your PRs.\r\n- Enable non-technical members of the team to contribute to the docs through our web editor.\r\n\r\nTry now on https://dashboard.mintlify.com",
+        "external_url": "https://mintlify.com",
+        "html_url": "https://github.com/apps/mintlify",
+        "created_at": "2022-07-25T01:47:53Z",
+        "updated_at": "2026-11-13T00:56:32Z",
+        "permissions": {
+          "checks": "write",
+          "contents": "write",
+          "deployments": "write",
+          "issues": "read",
+          "metadata": "read",
+          "pull_requests": "write"
+        },
+        "events": [
+          "create",
+          "delete",
+          "issues",
+          "issue_comment",
+          "public",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "push",
+          "release",
+          "repository"
+        ]
+      },
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "mintlify[bot]",
+        "id": 109931778,
+        "node_id": "BOT_kgDOBo1tAg",
+        "avatar_url": "https://avatars.githubusercontent.com/in/222410?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/mintlify%5Bbot%5D",
+        "html_url": "https://github.com/apps/mintlify",
+        "followers_url": "https://api.github.com/users/mintlify%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/mintlify%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/mintlify%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/mintlify%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/mintlify%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/mintlify%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/mintlify%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/mintlify%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/mintlify%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894316465",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#issuecomment-7894316465",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044",
+      "id": 7894316465,
+      "node_id": "IC_kwDOTJza_M8AAAAB1om1sQ",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-20T20:50:51Z",
+      "updated_at": "2026-12-21T04:28:09Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `ffdfe`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4\",\"coveredCommitId\":\"ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4\",\"kind\":\"reviewed\"} -->\n\nThe change prevents unsupported replica identities from producing incorrect CDC records. Existing PostgreSQL destinations sourced from primary keys with INCLUDE columns may require manual key migration before writes can resume, and PostgreSQL 11 restart compatibility remains conditional on the supported-version policy. Merge readiness therefore depends on accepting the upgrade impact and clarifying that compatibility boundary.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now rejects selected tables whose replica identity omits a primary-key column. It detects missing key values during streaming and applies below-floor skip behavior. Primary-key discovery excludes `INCLUDE` columns, and checkpoint planning normalizes applicable saved checkpoints.\n\n**Changes: PostgreSQL CDC identity handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Separate index keys from INCLUDE columns and normalize checkpoints** <br> `connectors/postgres/source/schema.go`, `connectors/postgres/source/discover.go`, `connectors/postgres/source/keyset.go`, `connectors/postgres/source/incremental.go`, `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`|Primary-key lookup now excludes `INCLUDE` columns, while checkpoint planning removes applicable legacy `INCLUDE` columns. Tests cover key ordering and resumed progress.|\n|**Validate replica identity before publication** <br> `connectors/postgres/source/cdc.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `tests/integration/connectors/postgres/cdc/columns_test.go`, `docs/pages/connectors/sources/postgres.mdx`, `docs/pages/connectors/sinks/postgres.mdx`|The source checks replica identities on selected tables and leaf partitions before publication setup. Tests cover identity validation and column selection. Documentation describes identity requirements, recovery behavior, and destination-key migration steps.|\n|**Handle missing keys during streaming** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`|The decoder returns errors for affected changes that lack key values and skips applicable below-floor changes. Tests cover missing-key updates and deletes, including partitioned tables.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~45 minutes\n\n<!-- change_assessment_commit:\"ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  CDCSource->>ensurePublication: Check selected resources\n  ensurePublication->>replicaIdentities: Read table and leaf identity metadata\n  replicaIdentities-->>ensurePublication: Return identity index key columns\n  ensurePublication->>checkReplicaIdentities: Compare identity keys with primary keys\n  checkReplicaIdentities-->>ensurePublication: Return validation result\n  ensurePublication->>PostgreSQL: Continue publication setup if valid\n```\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): refuse a replica identity index without the primary key\" matches the main change. The changeset adds startup checks in ensurePublication that refuse PostgreSQL CDC tables who… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): refuse a replica identity index without the primary key\" matches the main change. The changeset adds startup checks in ensurePublication that refuse PostgreSQL CDC tables whose replica identity index omits primary-key columns, plus stream-time detection, docs, and tests for that refusal. The title is specific, short, and states the primary change from the developer's view.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->",
+      "author_association": "NONE",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894316465/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": {
+        "id": 347564,
+        "client_id": "Iv1.6aaafe4fe882736b",
+        "slug": "coderabbitai",
+        "node_id": "A_kwHOB96YWc4ABU2s",
+        "owner": {
+          "login": "coderabbitai",
+          "id": 132028505,
+          "node_id": "O_kgDOB96YWQ",
+          "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/coderabbitai",
+          "html_url": "https://github.com/coderabbitai",
+          "followers_url": "https://api.github.com/users/coderabbitai/followers",
+          "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+          "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+          "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+          "repos_url": "https://api.github.com/users/coderabbitai/repos",
+          "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+          "type": "Organization",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "name": "coderabbitai",
+        "description": "# Transforming Code Reviews with AI\r\n\r\n## Features\r\n\r\n**Automated Reviews**: Continuous reviews of the pull requests including incremental commits. \r\n\r\n**Summarization**: Generates high-level summary and a technical walkthrough of the PR changes. \r\n\r\n**Line-by-line review**: Provides line-by-line suggestions committable with one click.\r\n\r\n**Codebase verification**:  Verifies the impact on the overall codebase and identifies missing changes.\r\n\r\n**Insights into your code**:  Ask any questions on your codebase within the pull request \r\n\r\n**Chat about your code** : Chat with the bot around your code. The more you chat, the smarter it gets.\r\n\r\n**Issue Validation**:  Validates the PR against the linked issues and identifies other related issues \r\n\r\n\r\n\r\n",
+        "external_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "created_at": "2023-06-14T15:47:27Z",
+        "updated_at": "2026-11-01T03:09:41Z",
+        "permissions": {
+          "actions": "read",
+          "checks": "write",
+          "contents": "write",
+          "discussions": "read",
+          "issues": "write",
+          "members": "read",
+          "merge_queues": "read",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "write",
+          "workflows": "write"
+        },
+        "events": [
+          "check_run",
+          "issues",
+          "issue_comment",
+          "label",
+          "membership",
+          "merge_group",
+          "organization",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "release",
+          "repository",
+          "team"
+        ]
+      },
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 6432473782,
+      "node_id": "PRR_kwDOTJza_M8AAAABf2fCtg",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /><img width=\"36\" height=\"16\" alt=\"Major\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/b3077218043831ba71dcf3da471f128a49361e0f/runs/7de3b264-1c58-4c4d-803b-3c2c4a026c55/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-9bbcf46f034ddae32d6b40a0\">Exclude primary-index INCLUDE attributes from the required key.</a><!-- actionable-inline:373287844d1d35f0d3cf3b7c4e7ceb93a78a3ce50f84a387e89c2637a0cba8fc --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /><img width=\"37\" height=\"16\" alt=\"Minor\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /></picture></sub> · 2</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/b3077218043831ba71dcf3da471f128a49361e0f/runs/7de3b264-1c58-4c4d-803b-3c2c4a026c55/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-31a9052426d3cb489455a788\">Exclude INCLUDE attributes from identity-key coverage.</a><!-- actionable-inline:151b36e80d8006f74a1cfdc47dae85f6116c906866c4af19a53aa76077e85f9b --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/b3077218043831ba71dcf3da471f128a49361e0f/runs/7de3b264-1c58-4c4d-803b-3c2c4a026c55/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-db7d68b81236ac7ff5ece6c0\">Preserve the leaf partition's schema in the error.</a><!-- actionable-inline:eef057b0b71e8cf74edce43742ebe3d6030dab3035d0c29e7970b680ba742557 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `7de3b264-1c58-4c4d-803b-3c2c4a026c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0 and b3077218043831ba71dcf3da471f128a49361e0f.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 4</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc.go`\n* `connectors/postgres/source/cdc_test.go`\n* `docs/pages/connectors/sources/postgres.mdx`\n* `tests/integration/connectors/postgres/cdc/identity_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=01615a66-1a22-472e-ba50-5b6e1bb7dcd3 attempt=710f26c3-aecb-4636-8dd2-5c9f748ac54e batch=1/1 -->",
+      "commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6432473782",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6432473782"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-20T20:59:52Z",
+      "updated_at": "2026-12-20T20:59:53Z",
+      "author_association": "NONE",
+      "event": "reviewed"
+    },
+    {
+      "id": 6433983000,
+      "node_id": "PRR_kwDOTJza_M8AAAABf37KGA",
+      "user": {
+        "login": "Shahzeb-DataEngineer",
+        "id": 126076773,
+        "node_id": "U_kgDOB4PHZQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/126076773?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Shahzeb-DataEngineer",
+        "html_url": "https://github.com/Shahzeb-DataEngineer",
+        "followers_url": "https://api.github.com/users/Shahzeb-DataEngineer/followers",
+        "following_url": "https://api.github.com/users/Shahzeb-DataEngineer/following{/other_user}",
+        "gists_url": "https://api.github.com/users/Shahzeb-DataEngineer/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/Shahzeb-DataEngineer/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/Shahzeb-DataEngineer/subscriptions",
+        "organizations_url": "https://api.github.com/users/Shahzeb-DataEngineer/orgs",
+        "repos_url": "https://api.github.com/users/Shahzeb-DataEngineer/repos",
+        "events_url": "https://api.github.com/users/Shahzeb-DataEngineer/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/Shahzeb-DataEngineer/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "Requesting changes - one case the startup check gets wrong both ways: INCLUDE attributes.\n\n`replicaIdentities` unnests all of `i.indkey`, and `lookupPrimaryKey` matches `a.attnum = ANY(i.indkey)`. Both include INCLUDE columns, which Postgres does not log in the old row.\n\n- `PRIMARY KEY (id) INCLUDE (payload)` with replica identity `UNIQUE (id)`: payload is treated as a key column, so `checkReplicaIdentities` refuses a table whose identity does log its key.\n- `PRIMARY KEY (id)` with identity `UNIQUE (code) INCLUDE (id)`: id counts as covered, so the startup refusal this PR promises does not happen. The decoder catches it later for a plain table, but only after publication work, and for a leaf only via the null key.\n\nRestricting both queries to the first `indnkeyatts` entries fixes both directions. A test for each shape would pin it. The rest reads right to me: check before publication, leaf identities, below-floor skip, and CI is green. CodeRabbit flagged the same two spots.",
+      "commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6433983000",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6433983000"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-21T02:02:56Z",
+      "updated_at": "2026-12-21T02:02:56Z",
+      "author_association": "CONTRIBUTOR",
+      "event": "reviewed"
+    },
+    {
+      "sha": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "node_id": "C_kwDOTJza_NoAKDYxZDVjMGE2OTgyNWYxZjU2OTRhM2FkM2I0YTQyMWQ2ODFmYjlmOWI",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "html_url": "https://github.com/galaxy-io/filament/commit/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-21T04:01:15Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-21T04:01:15Z"
+      },
+      "tree": {
+        "sha": "8e1d3a05b2cd3181432d725e0a8c23142d932a7a",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/8e1d3a05b2cd3181432d725e0a8c23142d932a7a"
+      },
+      "message": "fix(postgres): enforce primary key inclusion in replica identity indexes and update related documentation",
+      "parents": [
+        {
+          "sha": "b3077218043831ba71dcf3da471f128a49361e0f",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/b3077218043831ba71dcf3da471f128a49361e0f",
+          "html_url": "https://github.com/galaxy-io/filament/commit/b3077218043831ba71dcf3da471f128a49361e0f"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "id": 6434741626,
+      "node_id": "PRR_kwDOTJza_M8AAAABf4pdeg",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /><img width=\"36\" height=\"16\" alt=\"Major\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/major.svg\" /></picture></sub> · 2</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b/runs/23b070b0-34b7-41f3-94b4-59c6d9ac44bc/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fschema.go#finding-a5ebed47d9d818bae3b57488\">Document or enforce a destination key migration before resuming INCLUDE-key pipelines.</a><!-- actionable-inline:8f1730e18534f2aaa6d01a8e65738b447ea60ab55f3e53dcc1e84ae3873d3a14 --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b/runs/23b070b0-34b7-41f3-94b4-59c6d9ac44bc/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=connectors%2Fpostgres%2Fsource%2Fcdc.go#finding-e9423f7552ceb4331749e6ef\">Reject <code>REPLICA IDENTITY NOTHING</code> at startup and during streaming.</a><!-- actionable-inline:8e83f9dc3c131e6d90e9807043beba91b645523a4d6f82d7ce28d2879b8cb1e4 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `23b070b0-34b7-41f3-94b4-59c6d9ac44bc`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between b3077218043831ba71dcf3da471f128a49361e0f and 61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 8</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc.go`\n* `connectors/postgres/source/incremental.go`\n* `connectors/postgres/source/keyset.go`\n* `connectors/postgres/source/schema.go`\n* `docs/pages/connectors/sources/postgres.mdx`\n* `tests/integration/connectors/postgres/cdc/columns_test.go`\n* `tests/integration/connectors/postgres/cdc/identity_test.go`\n* `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=e886cf74-ec1b-437a-b752-050d220109c1 attempt=cf6560cc-2693-4ab9-b6f1-6d79b2d95c6a batch=1/1 -->",
+      "commit_id": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434741626",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434741626"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-21T04:11:19Z",
+      "updated_at": "2026-12-21T04:11:20Z",
+      "author_association": "NONE",
+      "event": "reviewed"
+    },
+    {
+      "sha": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "node_id": "C_kwDOTJza_NoAKGZmZGZlNTFjNjljZjQ0N2FiMGFjMjVhNGI5ZWMyYTVmZTQ0Mzc1ZjQ",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "html_url": "https://github.com/galaxy-io/filament/commit/ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-21T04:19:10Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-21T04:19:10Z"
+      },
+      "tree": {
+        "sha": "24f5af3b102e127cb655eb75833f131a8a5db967",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/24f5af3b102e127cb655eb75833f131a8a5db967"
+      },
+      "message": "fix(postgres): enhance checks for replica identity indexes and update related tests and documentation",
+      "parents": [
+        {
+          "sha": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+          "html_url": "https://github.com/galaxy-io/filament/commit/61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "id": 6434841420,
+      "node_id": "PRR_kwDOTJza_M8AAAABf4vjTA",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/outside-diff-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/outside-diff.svg\" /><img width=\"76\" height=\"16\" alt=\"Outside diff\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/outside-diff.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><div><code>connectors/postgres/source/cdc.go</code>, lines <code>709</code> · <strong>Stability &amp; Availability</strong> · <strong>Minor</strong> · <strong>Quick win</strong></div>\n<div>⚠️ <strong>Unverified finding</strong>\nThe reviewer could not settle this from the code. It is shown as a possible risk, not as a verified issue.</div>\n<div>If PostgreSQL 11 remains supported for resumed CDC streams, the new startup identity check prevents those streams from restarting: it runs this query for every keyed table, but <code>pg_partition_tree</code> was introduced in PostgreSQL 12. The repository does not state a minimum supported version. Discovery and snapshot paths already use this function, so the newly affected workflow is resuming an existing stream, not bootstrapping one.</div>\n<div>If PostgreSQL 11 is supported, select a version-compatible identity query before executing it; otherwise, document the minimum supported server version.</div>\n<!-- cr-comment:v1:2badcb64f076b3c0f5eb2630 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `6394177e-9030-44ce-b2d9-a1bc33dddeaa`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b and ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 5</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc.go`\n* `connectors/postgres/source/discover.go`\n* `docs/pages/connectors/sinks/postgres.mdx`\n* `docs/pages/connectors/sources/postgres.mdx`\n* `tests/integration/connectors/postgres/cdc/identity_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=b3e105ab-7311-4cf6-b82e-dfbac972e62a attempt=3cf00ab8-7d29-451f-8d4a-39d70c15cba3 batch=1/1 -->",
+      "commit_id": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434841420",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6434841420"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-21T04:28:07Z",
+      "updated_at": "2026-12-21T04:28:07Z",
+      "author_association": "NONE",
+      "event": "reviewed"
+    }
+  ],
+  "stats": {
+    "my_comments": 0,
+    "my_reviews": 0,
+    "my_inline_comments": 0,
+    "mentions_of_me": 0,
+    "i_am_author": true,
+    "participants": [
+      "Shahzeb-DataEngineer",
+      "coderabbitai[bot]",
+      "mintlify[bot]",
+      "sarang109"
+    ]
+  }
+}

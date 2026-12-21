@@ -449,5 +449,257 @@
     ],
     "on_default_branch": false,
     "first_release_tag": ""
+  },
+  {
+    "sha": "39e2255c5929ed8409c291ed61747f17bdd3ea04",
+    "short": "39e2255c",
+    "date": "2026-12-20T10:12:57-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: reject stale heartbeats without advancing the dedup mark",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "534b73c1ec145913f7d9edda381fc32d8294443b",
+    "short": "534b73c1",
+    "date": "2026-12-20T10:36:11-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat: update tracker to handle terminal facts with later events and improve deduplication logic",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "cf00da3a9d31643f5a461c10cbf7b4b5c7d090f0",
+    "short": "cf00da3a",
+    "date": "2026-12-20T11:03:56-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: record the saved run outcome so terminal retries are not lost",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "5f2ac33a407b62a1974e7bd02eb3d0efddf3237c",
+    "short": "5f2ac33a",
+    "date": "2026-12-20T11:35:16-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: keep worker outcomes over reaper failures and unknown sequences",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "f823489dcd2fa48142d412df7cafb12389d68486",
+    "short": "f823489d",
+    "date": "2026-12-20T12:12:12-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: redeliver tracker facts that have no stream sequence",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+    "short": "2a0b9706",
+    "date": "2026-12-20T12:33:18-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: keep in-process delivery in order when a fact is retried",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "660ea6fff730e73b9e8e95591ce665a8ae6171d3",
+    "short": "660ea6ff",
+    "date": "2026-12-20T14:31:02-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): never land a null for an unchanged TOAST value",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "7143689236a76c2beabc3b9685fa6d4cacb446ac",
+    "short": "71436892",
+    "date": "2026-12-20T14:31:12-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "docs(postgres): explain unchanged TOAST values and how to recover",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "7d326dc3eadf30c38de923a564ba4d21483b3037",
+    "short": "7d326dc3",
+    "date": "2026-12-20T14:31:12-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(postgres): prove recovery from an unreadable TOAST update",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "88e7e166497cc8c35eb4fc9911a1c2653ce9ddf6",
+    "short": "88e7e166",
+    "date": "2026-12-20T14:31:12-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "feat(postgres): warn of tables an unchanged TOAST value can stop",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "b3077218043831ba71dcf3da471f128a49361e0f",
+    "short": "b3077218",
+    "date": "2026-12-20T14:50:17-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "docs(postgres): require a replica identity that includes the primary key",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "7e49b86aaf38d7817a8c9a19cd7db01be81c5ec0",
+    "short": "7e49b86a",
+    "date": "2026-12-20T14:50:17-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(postgres): prove an identity index without the key is refused",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "3bbc8da4d05c53c82d8f8fdc404eeb3ed37062c6",
+    "short": "3bbc8da4",
+    "date": "2026-12-20T14:50:17-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): refuse a replica identity index without the primary key",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "4ff9c713f1905a0704a9568e77baa18719fa96c6",
+    "short": "4ff9c713",
+    "date": "2026-12-20T14:57:13-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): name partitions and INCLUDE columns in TOAST advice",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "1b692b133ed60753fdb216b4df0a2fd77873ff36",
+    "short": "1b692b13",
+    "date": "2026-12-20T17:19:29-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): keep the schema of a partition in TOAST risk warnings",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "bc8c3127dbce228f369c519a888fb182db2a13a8",
+    "short": "bc8c3127",
+    "date": "2026-12-20T17:36:40-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(postgres): prove a stopped key change lands neither row",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "61d5c0a69825f1f5694a3ad3b4a421d681fb9f9b",
+    "short": "61d5c0a6",
+    "date": "2026-12-20T22:01:15-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): enforce primary key inclusion in replica identity indexes and update related documentation",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "ffdfe51c69cf447ab0ac25a4b9ec2a5fe44375f4",
+    "short": "ffdfe51c",
+    "date": "2026-12-20T22:19:10-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): enhance checks for replica identity indexes and update related tests and documentation",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
   }
 ]

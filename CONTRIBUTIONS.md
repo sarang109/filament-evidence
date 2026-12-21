@@ -1,6 +1,6 @@
 # Contribution ledger: galaxy-io/filament
 
-Contributor: `sarang109` · generated 2026-12-20 · every row is verifiable against `code/` (mirror) and the JSON exports.
+Contributor: `sarang109` · generated 2026-12-21 · every row is verifiable against `code/` (mirror) and the JSON exports.
 
 | # | Type | Title | State | Created | Merged | Commits by me | Comments by others | Release credit | Link | Full transcript |
 |---|------|-------|-------|---------|--------|---------------|--------------------|----------------|------|-----------------|
@@ -9,8 +9,10 @@ Contributor: `sarang109` · generated 2026-12-20 · every row is verifiable agai
 | 980 | Issue | [feature]: Quarantine bad rows instead of failing the run | open | 2026-12-15 | - | 0 | 2 | - | https://github.com/galaxy-io/filament/issues/980 | [issues/00980.md](issues/00980.md) |
 | 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 3 | 10 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
 | 1008 | PR | fix(mysql): refuse statement-logged writes and fix two CDC startup failures | open | 2026-12-17 | - | 4 | 6 | - | https://github.com/galaxy-io/filament/pull/1008 | [pull-requests/01008.md](pull-requests/01008.md) |
-| 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 14 | 19 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
-| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 5 | 16 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
+| 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 14 | 20 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
+| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 11 | 35 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
+| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 7 | 10 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
+| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 5 | 11 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
 
 ## Commits authored by me
 
@@ -48,6 +50,24 @@ Contributor: `sarang109` · generated 2026-12-20 · every row is verifiable agai
 | 2026-12-19 | `92ef4cc9` | fix: harden row quarantine replay and reporting | #1037 | no | - |
 | 2026-12-20 | `6e9b7b6c` | test(mariadb): enhance binlog purge validation and ensure proper error handling | #1009 | no | - |
 | 2026-12-20 | `218b9e47` | feat: add max quarantined rows per resource configuration and enhance quarantine documentation | #1037 | no | - |
+| 2026-12-20 | `39e2255c` | fix: reject stale heartbeats without advancing the dedup mark | #1037 | no | - |
+| 2026-12-20 | `534b73c1` | feat: update tracker to handle terminal facts with later events and improve deduplication logic | #1037 | no | - |
+| 2026-12-20 | `cf00da3a` | fix: record the saved run outcome so terminal retries are not lost | #1037 | no | - |
+| 2026-12-20 | `5f2ac33a` | fix: keep worker outcomes over reaper failures and unknown sequences | #1037 | no | - |
+| 2026-12-20 | `f823489d` | fix: redeliver tracker facts that have no stream sequence | #1037 | no | - |
+| 2026-12-20 | `2a0b9706` | fix: keep in-process delivery in order when a fact is retried | #1037 | no | - |
+| 2026-12-20 | `660ea6ff` | fix(postgres): never land a null for an unchanged TOAST value | #1043 | no | - |
+| 2026-12-20 | `71436892` | docs(postgres): explain unchanged TOAST values and how to recover | #1043 | no | - |
+| 2026-12-20 | `7d326dc3` | test(postgres): prove recovery from an unreadable TOAST update | #1043 | no | - |
+| 2026-12-20 | `88e7e166` | feat(postgres): warn of tables an unchanged TOAST value can stop | #1043 | no | - |
+| 2026-12-20 | `b3077218` | docs(postgres): require a replica identity that includes the primary key | #1044 | no | - |
+| 2026-12-20 | `7e49b86a` | test(postgres): prove an identity index without the key is refused | #1044 | no | - |
+| 2026-12-20 | `3bbc8da4` | fix(postgres): refuse a replica identity index without the primary key | #1044 | no | - |
+| 2026-12-20 | `4ff9c713` | fix(postgres): name partitions and INCLUDE columns in TOAST advice | #1043 | no | - |
+| 2026-12-20 | `1b692b13` | fix(postgres): keep the schema of a partition in TOAST risk warnings | #1043 | no | - |
+| 2026-12-20 | `bc8c3127` | test(postgres): prove a stopped key change lands neither row | #1043 | no | - |
+| 2026-12-20 | `61d5c0a6` | fix(postgres): enforce primary key inclusion in replica identity indexes and update related documentation | #1044 | no | - |
+| 2026-12-20 | `ffdfe51c` | fix(postgres): enhance checks for replica identity indexes and update related tests and documentation | #1044 | no | - |
 
 ## Other threads I commented on, reviewed, or was @-mentioned in
 

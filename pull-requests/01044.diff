@@ -1,0 +1,1232 @@
+diff --git a/connectors/postgres/source/cdc.go b/connectors/postgres/source/cdc.go
+index 942bc632e..cdc5a812e 100644
+--- a/connectors/postgres/source/cdc.go
++++ b/connectors/postgres/source/cdc.go
+@@ -88,6 +88,10 @@ type cdcRelation struct {
+ 	drift error
+ 	// keyDrift says a key column changed, so not even a delete decodes.
+ 	keyDrift bool
++	// identity says the replica identity leaves out a key column, so a delete
++	// or key change would arrive without the old key. Like drift, it fails the
++	// first change a baseline does not replace.
++	identity error
+ 	// provisional marks a layout that no applied change was read from, so the
+ 	// one that follows may differ.
+ 	provisional bool
+@@ -370,6 +374,9 @@ func (s *Source) ensurePublication(ctx context.Context, resources []string) erro
+ 	if walLevel != "logical" {
+ 		return fmt.Errorf("postgres cdc: wal_level is %q, want logical", walLevel)
+ 	}
++	if err := s.checkReplicaIdentities(ctx, resources); err != nil {
++		return err
++	}
+ 
+ 	var exists, allTables, inserts, updates, deletes bool
+ 	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_publication WHERE pubname=$1),
+@@ -602,36 +609,124 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)
+ // itself, or each leaf partition, whose own identity applies even when the
+ // stream publishes through the partitioned root.
+ func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {
+-	rows, err := s.pool.Query(ctx, `SELECT l.relreplident::text, COALESCE((
+-		SELECT array_agg(a.attname ORDER BY k.ord)
+-		FROM pg_index i
+-		JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
+-		JOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum
+-		WHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]
++	identities, err := s.replicaIdentities(ctx, resource)
++	if err != nil {
++		return false, err
++	}
++	for _, id := range identities {
++		if id.partitioned {
++			continue
++		}
++		if id.kind == "f" || (id.kind == "i" && !subsetOf(id.columns, selected)) {
++			return false, nil
++		}
++	}
++	return true, nil
++}
++
++// identityFix is how to give a table a replica identity that logs its key.
++const identityFix = "set REPLICA IDENTITY DEFAULT, FULL, or USING INDEX on a unique index with every primary-key column as a key column, not an INCLUDE column"
++
++// checkReplicaIdentities refuses a table without a replica identity, whose
++// updates and deletes Postgres rejects once it is published, and one whose
++// replica identity index leaves out a primary-key column. Postgres logs the old
++// row of an update or delete as the identity columns alone, so a delete would
++// reach the stream with no key to delete by, and a key change that keeps the
++// identity would log no old key.
++// Each leaf partition's identity is checked, and so is the partitioned table's
++// index, which names the key columns the stream is told about. A partitioned
++// table may have REPLICA IDENTITY NOTHING, since its leaves log the rows.
++func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {
++	for _, resource := range resources {
++		pks, err := s.lookupPrimaryKey(ctx, s.schema, resource)
++		if err != nil {
++			return fmt.Errorf("postgres cdc: primary key of %s: %w", resource, err)
++		}
++		if len(pks) == 0 {
++			continue
++		}
++		identities, err := s.replicaIdentities(ctx, resource)
++		if err != nil {
++			return err
++		}
++		for _, id := range identities {
++			table := s.schema + "." + resource
++			if !id.root {
++				table = "partition " + id.namespace + "." + id.relation + " of " + table
++			}
++			if id.kind == "n" && !id.partitioned {
++				return fmt.Errorf("postgres cdc: %s has REPLICA IDENTITY NOTHING, so Postgres would reject its updates and deletes once it is published; %s", table, identityFix)
++			}
++			if id.kind != "i" {
++				continue
++			}
++			if id.index == "" {
++				return fmt.Errorf("postgres cdc: replica identity index of %s was dropped, which leaves it no replica identity; %s", table, identityFix)
++			}
++			for _, pk := range pks {
++				if slices.Contains(id.columns, pk.name) {
++					continue
++				}
++				return fmt.Errorf("postgres cdc: replica identity index %q of %s leaves out primary-key column %q, so a delete would reach the stream without its key; %s", id.index, table, pk.name, identityFix)
++			}
++		}
++	}
++	return nil
++}
++
++// replicaIdentity is the replica identity of one relation a table's changes
++// come from.
++type replicaIdentity struct {
++	// root marks the table itself. A leaf partition can be in another schema,
++	// under the same name as its root.
++	root                bool
++	namespace, relation string
++	// partitioned marks a partitioned table, which stores no rows. Its leaf
++	// partitions log their changes under their own identities.
++	partitioned bool
++	// kind is relreplident: d (primary key), n (nothing), f (full) or i (index).
++	kind string
++	// index and columns name the identity index of kind i, empty once it is
++	// dropped, and its key columns, in order. Postgres neither logs its INCLUDE
++	// columns in an old row nor requires a publication's column list to cover
++	// them.
++	index   string
++	columns []string
++}
++
++// replicaIdentities returns the replica identity of the table and, when it is
++// partitioned, of each leaf partition.
++func (s *Source) replicaIdentities(ctx context.Context, resource string) ([]replicaIdentity, error) {
++	rows, err := s.pool.Query(ctx, `SELECT l.oid = c.oid, ln.nspname, l.relname, l.relkind = 'p', l.relreplident::text, COALESCE(ri.relname, ''), ARRAY(
++			SELECT a.attname
++			FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
++			JOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum
++			WHERE k.ord <= i.indnkeyatts
++			ORDER BY k.ord)::text[]
+ 		FROM pg_class c
+ 		JOIN pg_namespace n ON n.oid = c.relnamespace
+-		JOIN pg_class l ON l.oid = c.oid AND c.relkind <> 'p'
+-			OR l.oid IN (SELECT relid FROM pg_partition_tree(c.oid) WHERE isleaf AND c.relkind = 'p')
++		JOIN pg_class l ON l.oid = c.oid
++			OR (c.relkind = 'p' AND l.oid IN (SELECT relid FROM pg_partition_tree(c.oid) WHERE isleaf))
++		JOIN pg_namespace ln ON ln.oid = l.relnamespace
++		LEFT JOIN pg_index i ON i.indrelid = l.oid AND i.indisreplident
++		LEFT JOIN pg_class ri ON ri.oid = i.indexrelid
+ 		WHERE n.nspname = $1 AND c.relname = $2`, s.schema, resource)
+ 	if err != nil {
+-		return false, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
++		return nil, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
+ 	}
+ 	defer rows.Close()
+-	covered := true
++	var identities []replicaIdentity
+ 	for rows.Next() {
+-		var identity string
+-		var identityColumns []string
+-		if err := rows.Scan(&identity, &identityColumns); err != nil {
+-			return false, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
+-		}
+-		if identity == "f" || (identity == "i" && !subsetOf(identityColumns, selected)) {
+-			covered = false
++		var id replicaIdentity
++		if err := rows.Scan(&id.root, &id.namespace, &id.relation, &id.partitioned, &id.kind, &id.index, &id.columns); err != nil {
++			return nil, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
+ 		}
++		identities = append(identities, id)
+ 	}
+ 	if err := rows.Err(); err != nil {
+-		return false, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
++		return nil, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
+ 	}
+-	return covered, nil
++	return identities, nil
+ }
+ 
+ func (s *Source) serverVersion(ctx context.Context) (int, error) {
+@@ -1005,6 +1100,14 @@ func (r *pgCDCRun) process(data []byte, walStart pglogrepl.LSN) (pglogrepl.LSN,
+ 			return 0, nil
+ 		}
+ 		op := rowmodel.OpUpdate
++		if i := rel.missingKey(msg.OldTuple); i >= 0 {
++			// Without the old key the update may have moved its row. Only a
++			// baseline that replaces the row reads past it.
++			if r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
++				return 0, rel.keyNotLogged(i)
++			}
++			return 0, nil
++		}
+ 		if msg.OldTuple != nil {
+ 			// A key change is a delete of the old row and an insert of the new one.
+ 			oldKey, err := rel.keyOf(msg.OldTuple)
+@@ -1079,6 +1182,7 @@ func (r *pgCDCRun) rememberRelation(msg *pglogrepl.RelationMessage) {
+ 		if len(rel.keys) != len(t.pks) {
+ 			rel.keys, rel.tracked = nil, rel.drift != nil
+ 		}
++		rel.identity = rel.identityOmitsKey()
+ 	}
+ 	r.relations[msg.RelationID] = rel
+ }
+@@ -1099,15 +1203,20 @@ func (r *pgCDCRun) push(rel *cdcRelation, tuple, fallback *pglogrepl.TupleData,
+ 	if rel.drift != nil {
+ 		return rel.drift
+ 	}
++	if rel.identity != nil {
++		return rel.identity
++	}
+ 	return r.append(rel, tuple, fallback, op, pos)
+ }
+ 
+ // pushUnanchored takes what a table needs of a change below its floor. The
+ // baseline that follows an unanchored table's changes lands every row that
+ // still exists, so all a destination that keeps its rows needs is the deletes.
++// A delete whose old row lacks its key cannot apply, as under a key drift, so
++// such a destination is emptied before the resync that reads past it.
+ func (r *pgCDCRun) pushUnanchored(rel *cdcRelation, tuple *pglogrepl.TupleData, op rowmodel.Operation, pos cdcPosition) error {
+ 	table := rel.message.RelationName
+-	if op != rowmodel.OpDelete || !r.unanchored(table) || !r.retains[table] || rel.keyDrift {
++	if op != rowmodel.OpDelete || !r.unanchored(table) || !r.retains[table] || rel.keyDrift || rel.identity != nil || rel.missingKey(tuple) >= 0 {
+ 		return nil
+ 	}
+ 	return r.append(rel, tuple, nil, op, pos)
+@@ -1185,6 +1294,43 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {
+ 	return nil
+ }
+ 
++// identityOmitsKey reports a replica identity index that leaves out a key
++// column, which the relation's key flags show: an ALTER TABLE after the stream
++// started. A table published through its partitioned root is flagged by the
++// root's identity, so a leaf's is caught by the null key in its old rows.
++func (rel *cdcRelation) identityOmitsKey() error {
++	if rel.message.ReplicaIdentity != 'i' {
++		return nil
++	}
++	for _, i := range rel.keys {
++		if rel.message.Columns[i].Flags&1 == 0 {
++			return fmt.Errorf("postgres cdc: replica identity of %s.%s leaves out primary-key column %q, so a delete would reach the stream without its key; %s", rel.message.Namespace, rel.message.RelationName, rel.message.Columns[i].Name, identityFix)
++		}
++	}
++	return nil
++}
++
++// missingKey returns the tuple column of the first key column an old row
++// lacks, or -1. A missing row, or one of the wrong width, is left for complete
++// to report.
++func (rel *cdcRelation) missingKey(tuple *pglogrepl.TupleData) int {
++	if tuple == nil || len(tuple.Columns) != len(rel.message.Columns) {
++		return -1
++	}
++	for _, i := range rel.keys {
++		if tuple.Columns[i].DataType == pglogrepl.TupleDataTypeNull {
++			return i
++		}
++	}
++	return -1
++}
++
++// keyNotLogged is the error for an old row that lacks a key column. A key
++// column is never null, so its replica identity left the column out.
++func (rel *cdcRelation) keyNotLogged(i int) error {
++	return fmt.Errorf("postgres cdc: old row of %s.%s carries no primary-key column %q because its replica identity leaves the column out; %s", rel.message.Namespace, rel.message.RelationName, rel.message.Columns[i].Name, identityFix)
++}
++
+ // keyOf returns the tuple's primary-key values as text.
+ func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
+ 	if err := rel.complete(tuple); err != nil {
+@@ -1203,7 +1349,7 @@ func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
+ 
+ // appendTuple appends the tuple's values in schema order. An unchanged TOAST
+ // column takes its value from fallback (the old tuple); a delete appends only the
+-// key columns and nulls the rest.
++// key columns, which it must carry, and nulls the rest.
+ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pglogrepl.TupleData, op rowmodel.Operation) error {
+ 	if err := rel.complete(tuple); err != nil {
+ 		return err
+@@ -1214,6 +1360,9 @@ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pgl
+ 			continue
+ 		}
+ 		col := tuple.Columns[i]
++		if op == rowmodel.OpDelete && col.DataType == pglogrepl.TupleDataTypeNull {
++			return rel.keyNotLogged(i)
++		}
+ 		if col.DataType == pglogrepl.TupleDataTypeToast {
+ 			if fallback == nil || len(fallback.Columns) != len(tuple.Columns) || fallback.Columns[i].DataType == pglogrepl.TupleDataTypeToast {
+ 				return fmt.Errorf("postgres cdc: unchanged TOAST column %q on %s.%s has no old value; set REPLICA IDENTITY FULL", rel.message.Columns[i].Name, rel.message.Namespace, rel.message.RelationName)
+diff --git a/connectors/postgres/source/cdc_test.go b/connectors/postgres/source/cdc_test.go
+index 242e2d1e5..024f3406a 100644
+--- a/connectors/postgres/source/cdc_test.go
++++ b/connectors/postgres/source/cdc_test.go
+@@ -7,6 +7,7 @@ import (
+ 
+ 	"github.com/jackc/pglogrepl"
+ 
++	"github.com/galaxy-io/filament/arrowbatch"
+ 	"github.com/galaxy-io/filament/rowmodel"
+ )
+ 
+@@ -139,3 +140,60 @@ func TestTruncateAfterRowCursorInItsTransactionStopsTheRun(t *testing.T) {
+ 		t.Fatalf("truncate after the cursor = %v, want the truncate error", err)
+ 	}
+ }
++
++type collectInlet struct{ collect }
++
++func (c *collectInlet) Builder(_ string, _ int, schema rowmodel.Schema) (arrowbatch.RowWriter, error) {
++	return arrowbatch.NewBuilder(arrowbatch.Schema(schema), nil, arrowbatch.Options{MaxRows: 10}, &c.collect), nil
++}
++
++// A replica identity that leaves out the key logs old rows without it. The
++// relation's key flags show it for the table itself. A leaf partition
++// published through its root shows it only by the null key in its old rows.
++func TestIdentityWithoutKeyStopsTheStream(t *testing.T) {
++	const table = "t"
++	newRun := func(identity, idFlags uint8) *pgCDCRun {
++		run := &pgCDCRun{
++			sink: &collectInlet{}, schema: "public", relations: map[uint32]*cdcRelation{}, floors: map[string]cdcPosition{},
++			tracked: map[string]*cdcTable{table: {pks: []string{"id"}, schema: rowmodel.Schema{Fields: []rowmodel.Field{
++				{Name: "id", Logical: rowmodel.LogicalInt64, Native: "int8"}, {Name: "code", Logical: rowmodel.LogicalString, Native: "text"},
++			}}}},
++		}
++		run.rememberRelation(&pglogrepl.RelationMessage{RelationID: 1, Namespace: "public", RelationName: table, ReplicaIdentity: identity, Columns: []*pglogrepl.RelationMessageColumn{
++			{Name: "id", DataType: 20, Flags: idFlags}, {Name: "code", DataType: 25, Flags: 1},
++		}})
++		return run
++	}
++	const (
++		row = "N\x00\x02t\x00\x00\x00\x011t\x00\x00\x00\x01a"
++		old = "K\x00\x02nt\x00\x00\x00\x01b"
++		rel = "\x00\x00\x00\x01"
++	)
++	run := newRun('i', 0)
++	for name, change := range map[string]string{"insert": "I" + rel + row, "update": "U" + rel + row, "delete": "D" + rel + old} {
++		if _, err := run.process([]byte(change), 0x10); err == nil || !strings.Contains(err.Error(), `replica identity of public.t leaves out primary-key column "id"`) {
++			t.Errorf("%s = %v, want the identity refused", name, err)
++		}
++	}
++	run = newRun('d', 1)
++	for name, change := range map[string]string{"identity update": "U" + rel + old + row, "delete": "D" + rel + old} {
++		if _, err := run.process([]byte(change), 0x10); err == nil || !strings.Contains(err.Error(), `old row of public.t carries no primary-key column "id"`) {
++			t.Errorf("%s = %v, want the keyless old row refused", name, err)
++		}
++	}
++	if _, err := run.process([]byte("D"+rel+"K\x00\x02t\x00\x00\x00\x011n"), 0x10); err != nil {
++		t.Fatalf("delete with its key = %v", err)
++	}
++	// A resync reads past what the baseline replaces, even into a destination
++	// that keeps its rows.
++	for _, run := range []*pgCDCRun{newRun('i', 0), newRun('d', 1)} {
++		run.anchors = map[string]pgSnapshot{}
++		run.unanchor(table)
++		run.retains = map[string]bool{table: true}
++		for name, change := range map[string]string{"insert": "I" + rel + row, "identity update": "U" + rel + old + row, "delete": "D" + rel + old} {
++			if _, err := run.process([]byte(change), 0x10); err != nil {
++				t.Errorf("%s before the baseline = %v", name, err)
++			}
++		}
++	}
++}
+diff --git a/connectors/postgres/source/discover.go b/connectors/postgres/source/discover.go
+index 36c145482..ab3153d93 100644
+--- a/connectors/postgres/source/discover.go
++++ b/connectors/postgres/source/discover.go
+@@ -27,7 +27,7 @@ SELECT
+ FROM pg_class c
+ JOIN pg_namespace n ON n.oid = c.relnamespace
+ LEFT JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary
+-LEFT JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
++LEFT JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON k.ord <= i.indnkeyatts
+ LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
+ WHERE n.nspname = $1
+   AND c.relkind IN ('r', 'p')
+diff --git a/connectors/postgres/source/incremental.go b/connectors/postgres/source/incremental.go
+index ec3ec9765..28c44f156 100644
+--- a/connectors/postgres/source/incremental.go
++++ b/connectors/postgres/source/incremental.go
+@@ -60,7 +60,11 @@ func (s *Source) PlanIncremental(ctx context.Context, resources []string, prev m
+ 		}
+ 		cols := append([]string{cursor.name}, pkNames(pks)...)
+ 		types := append([]string{cursor.typ}, pkTypes(pks)...)
+-		if reused, ok := sqlcursor.ReusePlan(table, prev[table], cols, types, start); ok {
++		prior, err := s.incrementalWithoutIncludeColumns(ctx, table, pks, prev[table], lookback)
++		if err != nil {
++			return nil, fmt.Errorf("incremental %q: %w", table, err)
++		}
++		if reused, ok := sqlcursor.ReusePlan(table, prior, cols, types, start); ok {
+ 			plan[table] = reused
+ 			continue
+ 		}
+@@ -86,6 +90,25 @@ func (s *Source) PlanIncremental(ctx context.Context, resources []string, prev m
+ 	return plan, nil
+ }
+ 
++// incrementalWithoutIncludeColumns is withoutIncludeColumns for a watermark or
++// a backfill in progress, which also carries the watermark it ends in.
++func (s *Source) incrementalWithoutIncludeColumns(ctx context.Context, table string, pks []pkColumn, prev filament.Checkpoint, lookback int) (filament.Checkpoint, error) {
++	old, ok := checkpoint.ParseKeyset(prev)
++	if !ok {
++		return prev, nil
++	}
++	ks, err := s.withoutIncludeColumns(ctx, table, pks, old)
++	if err != nil || len(ks.Cols) == len(old.Cols) {
++		return prev, err
++	}
++	if promoted, ok := checkpoint.PromoteIncrementalBackfill(prev); ok {
++		watermark, _ := checkpoint.ParseKeyset(promoted)
++		watermark = truncateKey(watermark, 1+len(pks))
++		ks = checkpoint.AsIncrementalBackfill(ks, watermark.Cols, watermark.Types, watermark.Shards[0].Key, lookback)
++	}
++	return ks.ToCheckpoint(table), nil
++}
++
+ // configureCursors applies this plan's cursor configuration to each planned
+ // resource. A resource without a field in cursors selects its cursor afresh
+ // rather than keep one an earlier call set.
+diff --git a/connectors/postgres/source/keyset.go b/connectors/postgres/source/keyset.go
+index 883a0345a..090f87182 100644
+--- a/connectors/postgres/source/keyset.go
++++ b/connectors/postgres/source/keyset.go
+@@ -17,6 +17,7 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"math/big"
++	"slices"
+ 	"strconv"
+ 	"strings"
+ 	"sync"
+@@ -65,6 +66,9 @@ func (s *Source) PlanResume(ctx context.Context, resources []string, prev map[st
+ 		// completed-shard Done flags, and the original mode) — unless a ctid plan fails its
+ 		// rewrite guard, in which case the physical cursor is stale and the table re-plans.
+ 		if prevKs, ok := checkpoint.ParseKeyset(prev[table]); ok && len(prevKs.Shards) > 0 {
++			if prevKs, err = s.withoutIncludeColumns(ctx, table, pks, prevKs); err != nil {
++				return nil, err
++			}
+ 			if intact, err := s.ctidGuardIntact(ctx, table, prevKs); err != nil {
+ 				return nil, err
+ 			} else if intact {
+@@ -103,6 +107,40 @@ func (s *Source) PlanResume(ctx context.Context, resources []string, prev map[st
+ 	return plan, nil
+ }
+ 
++// withoutIncludeColumns drops the INCLUDE columns of the primary key's index
++// from a checkpoint of an earlier version, which counted them as key columns.
++// They come after the key, which is unique without them, so every cursor keeps
++// its place. A checkpoint of any other key is returned as it is.
++func (s *Source) withoutIncludeColumns(ctx context.Context, table string, pks []pkColumn, ks checkpoint.KeysetCheckpoint) (checkpoint.KeysetCheckpoint, error) {
++	key, keep := ks.Cols, len(pks)
++	if ks.Mode == checkpoint.ModeIncremental && len(key) > 0 {
++		key, keep = key[1:], keep+1 // the cursor column comes first
++	}
++	if len(key) <= len(pks) {
++		return ks, nil
++	}
++	indexed, err := s.primaryIndexColumns(ctx, s.schema, table)
++	if err != nil {
++		return ks, fmt.Errorf("lookup primary index %q: %w", table, err)
++	}
++	if !slices.Equal(key, indexed) {
++		return ks, nil
++	}
++	return truncateKey(ks, keep), nil
++}
++
++// truncateKey keeps the first n key columns of a checkpoint and its cursors. A
++// cursor may be that short already. Lo and Hi bound the leading column, or
++// heap blocks, so they stand.
++func truncateKey(ks checkpoint.KeysetCheckpoint, n int) checkpoint.KeysetCheckpoint {
++	ks.Cols, ks.Types = ks.Cols[:min(n, len(ks.Cols))], ks.Types[:min(n, len(ks.Types))]
++	ks.Shards = slices.Clone(ks.Shards)
++	for i, sh := range ks.Shards {
++		ks.Shards[i].Key = sh.Key[:min(n, len(sh.Key))]
++	}
++	return ks
++}
++
+ // planKeyset lays out a fresh (first-run) keyset checkpoint. When the LEADING primary-key
+ // column is an integer the table splits into ranges over that column for parallelism —
+ // the bound is a prefix of the key, but since the PK index is ordered leading-first, a
+diff --git a/connectors/postgres/source/schema.go b/connectors/postgres/source/schema.go
+index bf16abf59..e26c02800 100644
+--- a/connectors/postgres/source/schema.go
++++ b/connectors/postgres/source/schema.go
+@@ -5,6 +5,8 @@ import (
+ 	"fmt"
+ 	"slices"
+ 
++	"github.com/jackc/pgx/v5"
++
+ 	"github.com/galaxy-io/filament/rowmodel"
+ )
+ 
+@@ -14,16 +16,18 @@ import (
+ type pkColumn struct{ name, typ string }
+ 
+ // lookupPrimaryKey returns the primary-key columns of schema.table in key order.
+-// An empty result means no primary key.
++// The index's INCLUDE columns, which indkey lists after the key, are not part of
++// it. An empty result means no primary key.
+ func (s *Source) lookupPrimaryKey(ctx context.Context, schema, table string) ([]pkColumn, error) {
+ 	const q = `
+ SELECT a.attname, format_type(a.atttypid, a.atttypmod)
+ FROM   pg_index i
+ JOIN   pg_class cl ON cl.oid = i.indrelid
+ JOIN   pg_namespace ns ON ns.oid = cl.relnamespace
+-JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = ANY(i.indkey)
+-WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary
+-ORDER  BY array_position(i.indkey, a.attnum)`
++CROSS  JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
++JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = k.attnum
++WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary AND k.ord <= i.indnkeyatts
++ORDER  BY k.ord`
+ 	rows, err := s.pool.Query(ctx, q, schema, table)
+ 	if err != nil {
+ 		return nil, err
+@@ -40,6 +44,24 @@ ORDER  BY array_position(i.indkey, a.attnum)`
+ 	return pks, rows.Err()
+ }
+ 
++// primaryIndexColumns returns every column of the primary key's index, the key
++// in order and then its INCLUDE columns. Earlier versions took them all for the
++// key, so it is the key their checkpoints name.
++func (s *Source) primaryIndexColumns(ctx context.Context, schema, table string) ([]string, error) {
++	rows, err := s.pool.Query(ctx, `
++SELECT a.attname
++FROM   pg_index i
++JOIN   pg_class cl ON cl.oid = i.indrelid
++JOIN   pg_namespace ns ON ns.oid = cl.relnamespace
++JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = ANY(i.indkey)
++WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary
++ORDER  BY array_position(i.indkey, a.attnum)`, schema, table)
++	if err != nil {
++		return nil, err
++	}
++	return pgx.CollectRows(rows, pgx.RowTo[string])
++}
++
+ // Schema returns the column schema of one table: every live column in attribute
+ // order with its Postgres type (format_type, kept verbatim in Native for a same-engine
+ // round-trip and classified into a LogicalType), plus the primary key. It implements
+diff --git a/docs/pages/connectors/sinks/postgres.mdx b/docs/pages/connectors/sinks/postgres.mdx
+index 7d2187fa8..1d8e5b68a 100644
+--- a/docs/pages/connectors/sinks/postgres.mdx
++++ b/docs/pages/connectors/sinks/postgres.mdx
+@@ -83,6 +83,38 @@ With `schema_evolution` disabled, `EnsureSchema` runs per resource before extrac
+    nullability changes are not applied. An incompatible type change fails later
+    when a write cannot cast the value.
+ 
++**Source keys with INCLUDE columns**
++
++Earlier versions counted the `INCLUDE` columns of a PostgreSQL source's primary
++key as key columns. A source key of `PRIMARY KEY (id) INCLUDE (email)` created a
++destination table keyed on `(id, email)`. Filament now keys that table on `id`
++alone and doesn't change the existing table for you.
++
++Until you migrate it, upserts and merges into the table fail with `there is no
++unique or exclusion constraint matching the ON CONFLICT specification`. With a
++schema policy enabled, the run stops with `schema_blocked` instead.
++
++1. Pause the pipeline.
++2. Look for duplicates. The old key kept a second row when only `email` changed.
++
++   ```sql PostgreSQL
++   SELECT id FROM landing.users GROUP BY id HAVING count(*) > 1;
++   ```
++
++3. If the query returns rows, delete the outdated ones. If you can't tell which
++   are outdated, empty the table and plan to resync it.
++4. Replace the key. The old key made `email` `NOT NULL`, so drop that too if the
++   source column is nullable.
++
++   ```sql PostgreSQL
++   ALTER TABLE landing.users
++     DROP CONSTRAINT users_pkey,
++     ALTER COLUMN email DROP NOT NULL,
++     ADD PRIMARY KEY (id);
++   ```
++
++5. Resume the pipeline, or resync the table if you emptied it.
++
+ **Schema drift rules**
+ 
+ Enable `strict` or `nullable_add` to compare the complete requested schema with
+diff --git a/docs/pages/connectors/sources/postgres.mdx b/docs/pages/connectors/sources/postgres.mdx
+index 68bbfe115..65163597a 100644
+--- a/docs/pages/connectors/sources/postgres.mdx
++++ b/docs/pages/connectors/sources/postgres.mdx
+@@ -42,7 +42,7 @@ Connector ID `postgres`
+     CREATE PUBLICATION filament FOR TABLE public.customers, public.orders;
+     ```
+ 
+-    Every table you select needs a primary key.
++    Every table you select needs a primary key, and its replica identity must include that key. The default identity does, and so does `REPLICA IDENTITY FULL`. `USING INDEX` needs every primary-key column as a key column of the index, not an `INCLUDE` column.
+ 
+     Filament can create and maintain the publication itself when its user is allowed to. Most teams create it as shown and set `manage_publication` to `false`, which avoids giving Filament ownership of the tables.
+   </Step>
+@@ -213,6 +213,7 @@ Set these on a pipeline, so two pipelines can read the same connection different
+ 
+     - `wal_level=logical`.
+     - A primary key on every selected table.
++    - A replica identity on every selected table that includes its primary key.
+     - A datastore with durable replication-stream admission. The PostgreSQL datastore provides it. The in-memory datastore doesn't, and compilation fails with a precondition error.
+ 
+     **Publications**
+@@ -225,7 +226,7 @@ Set these on a pipeline, so two pipelines can read the same connection different
+ 
+     - A resource with a column selection reads only those columns in every mode. The selection must keep the primary key and any cursor column.
+     - On PostgreSQL 15 and later, a managed publication carries the selection as a column list, so the replication stream skips the unselected columns.
+-    - A table with `REPLICA IDENTITY FULL`, or an identity index the selection doesn't fully cover, can't take a column list. Its publication stays whole and the connector drops the unselected columns as it decodes.
++    - A table with `REPLICA IDENTITY FULL`, or an identity index with a key column the selection leaves out, can't take a column list. Its publication stays whole and the connector drops the unselected columns as it decodes.
+     - An administrator's publication must publish every column the pipeline reads.
+ 
+     **The first read**
+@@ -327,6 +328,15 @@ Set these on a pipeline, so two pipelines can read the same connection different
+     - A publication whose `publish` option includes `truncate` stops the run when a tracked table is truncated after its copy began. Filament keeps that option on a publication that already exists, even one it manages.
+     - A truncate before a table's copy starts, or one the copy already read past, is ignored, because the copy reads the emptied table.
+ 
++    **Replica identity**
++
++    - PostgreSQL logs an update's or delete's old row as the table's replica identity. Filament deletes and moves rows by primary key, so the identity must include it.
++    - `REPLICA IDENTITY DEFAULT` and `FULL` include it. So does `USING INDEX` on a unique index with every primary-key column as a key column. PostgreSQL doesn't log an index's `INCLUDE` columns, so a primary-key column there doesn't count.
++    - A run refuses a table whose identity index leaves out a primary-key column, before it changes the publication or reads the slot. A delete from that table couldn't remove its row, and a key change would leave the old row behind.
++    - A run also refuses a table with `REPLICA IDENTITY NOTHING` or a dropped identity index. PostgreSQL rejects updates and deletes on such a table once it is published, so your application's writes would fail.
++    - A stream that is running when a table's identity changes that way stops at the table's next change. A leaf partition's identity change can go unnoticed for longer, as described under Partitioned tables.
++    - To recover, set a supported identity and resync the table. The changes made in between can't be applied. A continuous resync into Iceberg empties the destination table first. For other destinations, empty the table yourself before the resync.
++
+     **TOAST columns**
+ 
+     - An update that carries an unchanged TOAST column with no old value is an error. Set `REPLICA IDENTITY FULL` on that table.
+@@ -354,6 +364,9 @@ Set these on a pipeline, so two pipelines can read the same connection different
+     - CDC on a partitioned table needs PostgreSQL 13 or later.
+     - A managed publication sets `publish_via_partition_root`, so changes arrive under the parent's name. An administrator's publication must set it too.
+     - Each leaf partition's own replica identity applies, so a leaf with `REPLICA IDENTITY FULL` keeps the publication whole.
++    - A run refuses a leaf whose identity index leaves out a primary-key column, or that has no replica identity, as it does a table. The parent itself may have `REPLICA IDENTITY NOTHING`.
++    - PostgreSQL can report the root's identity for a leaf's changes, so a running stream may not see a leaf's identity change. It stops at the first update or delete whose old row lacks the key. Until then inserts still apply. An update that changes the key but not the index's key columns logs no old row, so it applies as an update of the new key and leaves the old row behind.
++    - Stop the stream before you change a leaf's identity index. The next start checks every leaf.
+ 
+     **Partition maintenance that bypasses the change stream**
+ 
+@@ -362,6 +375,12 @@ Set these on a pipeline, so two pipelines can read the same connection different
+     - A foreign table partition has no WAL and can't be read by ctid, so a full read or snapshot that includes one fails.
+   </Accordion>
+ 
++  <Accordion title="Primary keys with INCLUDE columns">
++    - Only the key columns of a primary key identify a row. Its `INCLUDE` columns are read as ordinary columns.
++    - Earlier versions counted them as key columns. Saved snapshot and incremental checkpoints carry over and keep their position.
++    - Destination tables created by those versions keep the wider key. Migrate a PostgreSQL destination before you resume, as described under Table management in the [PostgreSQL sink](/pages/connectors/sinks/postgres).
++  </Accordion>
++
+   <Accordion title="Tables without a primary key">
+     - A table without a primary key can still be read in full. It falls back to the ctid path, with the ctid as the record ID.
+     - That read isn't resumable, so a resume reads the whole table again.
+diff --git a/tests/integration/connectors/postgres/cdc/columns_test.go b/tests/integration/connectors/postgres/cdc/columns_test.go
+index 198b7e84b..c62a9c300 100644
+--- a/tests/integration/connectors/postgres/cdc/columns_test.go
++++ b/tests/integration/connectors/postgres/cdc/columns_test.go
+@@ -283,3 +283,56 @@ func TestPostgresCDCColumnSelectionKeepsIndexIdentityWritable(t *testing.T) {
+ 		t.Fatalf("WAL columns = %v, want id,secret", got)
+ 	}
+ }
++
++// Postgres requires a column list to cover the identity index's key columns
++// alone, so a selection without its INCLUDE column still publishes as a list.
++func TestPostgresCDCColumnSelectionOmitsIdentityIncludeColumn(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgresCDC(t)
++	const table, slot = "cdc_include_identity", "filament_test_include_identity"
++	if _, err := pg.Pool().Exec(ctx, `
++		CREATE TABLE cdc_include_identity (id bigint PRIMARY KEY, name text NOT NULL, secret text);
++		CREATE UNIQUE INDEX cdc_include_identity_id ON cdc_include_identity (id) INCLUDE (secret);
++		ALTER TABLE cdc_include_identity REPLICA IDENTITY USING INDEX cdc_include_identity_id;
++		INSERT INTO cdc_include_identity VALUES (1, 'Ada', 'hidden'), (2, 'Bob', 'hidden');
++	`); err != nil {
++		t.Fatal(err)
++	}
++	src := pgsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "slot_name": slot})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(ctx) }()
++	if err := src.SelectColumns(map[string][]string{table: {"id", "name"}}); err != nil {
++		t.Fatal(err)
++	}
++	initial := &testutil.CollectSink{}
++	defer initial.Release()
++	if err := src.ExtractChanges(ctx, initial, filament.ChangeExtractOpts{Resources: []string{table}}); err != nil {
++		t.Fatal(err)
++	}
++	if got := publishedColumns(t, pg, slot, table); strings.Join(got, ",") != "id,name" {
++		t.Errorf("published columns = %v, want the selection id,name", got)
++	}
++	if _, err := pg.Pool().Exec(ctx, `
++		UPDATE cdc_include_identity SET name = 'Grace' WHERE id = 1;
++		DELETE FROM cdc_include_identity WHERE id = 2;
++	`); err != nil {
++		t.Fatalf("application write blocked by the publication: %v", err)
++	}
++	changes := &testutil.CollectSink{}
++	defer changes.Release()
++	if err := src.ExtractChanges(ctx, changes, filament.ChangeExtractOpts{
++		Resources:   []string{table},
++		Checkpoints: map[string]filament.Checkpoint{table: testutil.StreamCheckpoint(t, initial.Records, table)},
++	}); err != nil {
++		t.Fatal(err)
++	}
++	rows := testutil.DataRecords(changes.Records)
++	if len(rows) != 2 || rows[0].Op != filament.OpUpdate || rows[0].ID != "1" || rows[1].Op != filament.OpDelete || rows[1].ID != "2" {
++		t.Fatalf("replayed changes = %#v, want the update of 1 and the delete of 2", rows)
++	}
++	if got := batchColumns(t, changes, table); strings.Join(got, ",") != "id,name" {
++		t.Fatalf("WAL columns = %v, want id,name", got)
++	}
++}
+diff --git a/tests/integration/connectors/postgres/cdc/identity_test.go b/tests/integration/connectors/postgres/cdc/identity_test.go
+new file mode 100644
+index 000000000..ee57bf0bc
+--- /dev/null
++++ b/tests/integration/connectors/postgres/cdc/identity_test.go
+@@ -0,0 +1,358 @@
++//go:build integration
++
++package cdc_test
++
++import (
++	"context"
++	"fmt"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/checkpoint"
++	pgsource "github.com/galaxy-io/filament/connectors/postgres/source"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++)
++
++// A replica identity index that leaves out the primary key makes Postgres log
++// the old row of an update or delete as the index columns alone. A delete
++// decoded from it has no key to delete by, an update that changes the index has
++// no old key, and a key change that keeps the index logs no old row at all.
++
++// identityTable makes a table keyed on id whose identity, once identity runs,
++// is a unique index without id. Partitioned, the index is on its leaf.
++func identityTable(name string, partitioned bool) (create, identity string) {
++	if partitioned {
++		return `CREATE TABLE ` + name + ` (region text NOT NULL, id bigint NOT NULL, code text NOT NULL, PRIMARY KEY (region, id)) PARTITION BY LIST (region);
++				CREATE TABLE ` + name + `_eu PARTITION OF ` + name + ` FOR VALUES IN ('eu');
++				INSERT INTO ` + name + ` VALUES ('eu', 1, 'a'), ('eu', 2, 'b');`,
++			`CREATE UNIQUE INDEX ` + name + `_eu_code ON ` + name + `_eu (region, code);
++				ALTER TABLE ` + name + `_eu REPLICA IDENTITY USING INDEX ` + name + `_eu_code;`
++	}
++	return `CREATE TABLE ` + name + ` (id bigint PRIMARY KEY, code text NOT NULL);
++			INSERT INTO ` + name + ` VALUES (1, 'a'), (2, 'b');`,
++		`CREATE UNIQUE INDEX ` + name + `_code ON ` + name + ` (code);
++			ALTER TABLE ` + name + ` REPLICA IDENTITY USING INDEX ` + name + `_code;`
++}
++
++func TestPostgresCDCRefusesIdentityIndexWithoutKey(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgresCDC(t)
++	tableSetup, tableIdentity := identityTable("cdc_identity_nokey", false)
++	partsSetup, partsIdentity := identityTable("cdc_identity_nokey_parts", true)
++	nothingSetup, _ := identityTable("cdc_identity_nothing", false)
++	nothingPartsSetup, _ := identityTable("cdc_identity_nothing_parts", true)
++	droppedSetup, droppedIdentity := identityTable("cdc_identity_dropped", false)
++	droppedPartsSetup, droppedPartsIdentity := identityTable("cdc_identity_dropped_parts", true)
++	for _, tc := range []struct{ name, table, setup, want string }{
++		{"table", "cdc_identity_nokey", tableSetup + tableIdentity, `replica identity index "cdc_identity_nokey_code" of public.cdc_identity_nokey leaves out primary-key column "id"`},
++		{"partition", "cdc_identity_nokey_parts", partsSetup + partsIdentity, `replica identity index "cdc_identity_nokey_parts_eu_code" of partition public.cdc_identity_nokey_parts_eu of public.cdc_identity_nokey_parts leaves out primary-key column "id"`},
++		// Postgres logs an identity index's key columns, not its INCLUDE columns.
++		{"key only in INCLUDE", "cdc_identity_include_id", `
++			CREATE TABLE cdc_identity_include_id (id bigint PRIMARY KEY, code text NOT NULL);
++			CREATE UNIQUE INDEX cdc_identity_include_id_code ON cdc_identity_include_id (code) INCLUDE (id);
++			ALTER TABLE cdc_identity_include_id REPLICA IDENTITY USING INDEX cdc_identity_include_id_code;
++		`, `replica identity index "cdc_identity_include_id_code" of public.cdc_identity_include_id leaves out primary-key column "id"`},
++		// Publishing either would make Postgres reject the application's writes.
++		{
++			"nothing", "cdc_identity_nothing", nothingSetup + `ALTER TABLE cdc_identity_nothing REPLICA IDENTITY NOTHING;`,
++			`public.cdc_identity_nothing has REPLICA IDENTITY NOTHING`,
++		},
++		{
++			"partition with nothing", "cdc_identity_nothing_parts", nothingPartsSetup + `ALTER TABLE cdc_identity_nothing_parts_eu REPLICA IDENTITY NOTHING;`,
++			`partition public.cdc_identity_nothing_parts_eu of public.cdc_identity_nothing_parts has REPLICA IDENTITY NOTHING`,
++		},
++		// The table still says USING INDEX, but no index is left to name.
++		{
++			"dropped index", "cdc_identity_dropped", droppedSetup + droppedIdentity + `DROP INDEX cdc_identity_dropped_code;`,
++			`replica identity index of public.cdc_identity_dropped was dropped`,
++		},
++		{
++			"dropped partition index", "cdc_identity_dropped_parts", droppedPartsSetup + droppedPartsIdentity + `DROP INDEX cdc_identity_dropped_parts_eu_code;`,
++			`replica identity index of partition public.cdc_identity_dropped_parts_eu of public.cdc_identity_dropped_parts was dropped`,
++		},
++		// The leaf shares its root's name, so only its schema tells them apart.
++		{"partition in another schema", "cdc_identity_orders", `
++			CREATE SCHEMA cdc_identity_archive;
++			CREATE TABLE cdc_identity_orders (region text NOT NULL, id bigint NOT NULL, code text NOT NULL, PRIMARY KEY (region, id)) PARTITION BY LIST (region);
++			CREATE TABLE cdc_identity_archive.cdc_identity_orders PARTITION OF cdc_identity_orders FOR VALUES IN ('eu');
++			CREATE UNIQUE INDEX cdc_identity_orders_code ON cdc_identity_archive.cdc_identity_orders (region, code);
++			ALTER TABLE cdc_identity_archive.cdc_identity_orders REPLICA IDENTITY USING INDEX cdc_identity_orders_code;
++		`, `replica identity index "cdc_identity_orders_code" of partition cdc_identity_archive.cdc_identity_orders of public.cdc_identity_orders leaves out primary-key column "id"`},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			if _, err := pg.Pool().Exec(ctx, tc.setup); err != nil {
++				t.Fatal(err)
++			}
++			refused := func(t *testing.T, slot string, err error) {
++				t.Helper()
++				if err == nil || !strings.Contains(err.Error(), tc.want) {
++					t.Errorf("start = %v, want %s", err, tc.want)
++				}
++				var published, slotted bool
++				if err := pg.Pool().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = $1),
++					EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = $1)`, slot).Scan(&published, &slotted); err != nil {
++					t.Fatal(err)
++				}
++				if published || slotted {
++					t.Errorf("a refused table left publication=%v slot=%v, want neither", published, slotted)
++				}
++			}
++			t.Run("bounded", func(t *testing.T) {
++				slot := "filament_test_" + tc.table
++				src := pgsource.New()
++				if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "slot_name": slot})); err != nil {
++					t.Fatal(err)
++				}
++				defer func() { _ = src.Teardown(context.Background()) }()
++				refused(t, slot, src.ExtractChanges(ctx, &testutil.CollectSink{}, filament.ChangeExtractOpts{Resources: []string{tc.table}}))
++			})
++			t.Run("continuous", func(t *testing.T) {
++				src := pgsource.New()
++				if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "replication": "cdc"})); err != nil {
++					t.Fatal(err)
++				}
++				defer func() { _ = src.Teardown(context.Background()) }()
++				plan, err := src.PlanReplicationStream(filament.ReplicationStreamPlanningRequest{ReplicationStreamID: tc.table, Config: filament.NewConfig(nil)})
++				if err != nil {
++					t.Fatal(err)
++				}
++				session, err := src.OpenStream(ctx, filament.StreamOpenOpts{
++					Resources:      []string{tc.table},
++					Attempt:        filament.AttemptRef{RunID: "run", ExecutionID: "execution", StreamID: tc.table, Generation: 1, Token: 1},
++					CheckAuthority: func(context.Context) error { return nil },
++				})
++				if session != nil {
++					defer func() { _ = session.Close(context.Background()) }()
++				}
++				refused(t, plan.ConsumerName, err)
++			})
++		})
++	}
++}
++
++// A partitioned table's own REPLICA IDENTITY NOTHING does not matter while its
++// leaves log their keys, so it is not refused.
++func TestPostgresCDCStreamsPartitionedTableWithIdentityNothing(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgresCDC(t)
++	const table = "cdc_identity_nothing_root"
++	create, _ := identityTable(table, true)
++	if _, err := pg.Pool().Exec(ctx, create+`ALTER TABLE cdc_identity_nothing_root REPLICA IDENTITY NOTHING;`); err != nil {
++		t.Fatal(err)
++	}
++	src := pgsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "slot_name": "filament_test_identity_nothing_root"})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(context.Background()) }()
++	initial := &testutil.CollectSink{}
++	defer initial.Release()
++	if err := src.ExtractChanges(ctx, initial, filament.ChangeExtractOpts{Resources: []string{table}}); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := pg.Pool().Exec(ctx, `UPDATE cdc_identity_nothing_root SET id = 3 WHERE id = 1; DELETE FROM cdc_identity_nothing_root WHERE id = 2;`); err != nil {
++		t.Fatal(err)
++	}
++	changes := &testutil.CollectSink{}
++	defer changes.Release()
++	if err := src.ExtractChanges(ctx, changes, filament.ChangeExtractOpts{
++		Resources:   []string{table},
++		Checkpoints: map[string]filament.Checkpoint{table: testutil.StreamCheckpoint(t, initial.Records, table)},
++	}); err != nil {
++		t.Fatal(err)
++	}
++	var got []string
++	for _, r := range testutil.DataRecords(changes.Records) {
++		got = append(got, fmt.Sprintf("%d %s", r.Op, r.ID))
++	}
++	want := []string{
++		fmt.Sprintf("%d eu\x1f1", filament.OpDelete), fmt.Sprintf("%d eu\x1f3", filament.OpInsert), fmt.Sprintf("%d eu\x1f2", filament.OpDelete),
++	}
++	if !slices.Equal(got, want) {
++		t.Fatalf("replayed changes = %q, want %q", got, want)
++	}
++}
++
++// An INCLUDE column of the primary key's index is no part of the key, so an
++// identity without it is complete and rows are keyed without it.
++func TestPostgresCDCKeyExcludesPrimaryKeyIncludeColumns(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgresCDC(t)
++	const table, slot = "cdc_identity_pk_include", "filament_test_identity_pk_include"
++	if _, err := pg.Pool().Exec(ctx, `
++		CREATE TABLE cdc_identity_pk_include (id bigint NOT NULL, payload text, PRIMARY KEY (id) INCLUDE (payload));
++		CREATE UNIQUE INDEX cdc_identity_pk_include_id ON cdc_identity_pk_include (id);
++		ALTER TABLE cdc_identity_pk_include REPLICA IDENTITY USING INDEX cdc_identity_pk_include_id;
++		INSERT INTO cdc_identity_pk_include VALUES (1, 'a'), (2, 'b');
++	`); err != nil {
++		t.Fatal(err)
++	}
++	src := pgsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "slot_name": slot})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(context.Background()) }()
++	schema, err := src.Schema(ctx, table)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if !slices.Equal(schema.PrimaryKey, []string{"id"}) {
++		t.Errorf("schema key = %v, want id alone", schema.PrimaryKey)
++	}
++	initial := &testutil.CollectSink{}
++	defer initial.Release()
++	if err := src.ExtractChanges(ctx, initial, filament.ChangeExtractOpts{Resources: []string{table}}); err != nil {
++		t.Fatalf("bootstrap = %v", err)
++	}
++	if rows := testutil.DataRecords(initial.Records); len(rows) != 2 {
++		t.Fatalf("bootstrap rows = %#v, want 2", rows)
++	}
++	if _, err := pg.Pool().Exec(ctx, `DELETE FROM cdc_identity_pk_include WHERE id = 1`); err != nil {
++		t.Fatal(err)
++	}
++	changes := &testutil.CollectSink{}
++	defer changes.Release()
++	if err := src.ExtractChanges(ctx, changes, filament.ChangeExtractOpts{
++		Resources:   []string{table},
++		Checkpoints: map[string]filament.Checkpoint{table: testutil.StreamCheckpoint(t, initial.Records, table)},
++	}); err != nil {
++		t.Fatalf("replay = %v", err)
++	}
++	// The record's ID is its key columns, which the batch schema names.
++	rows := testutil.DataRecords(changes.Records)
++	if len(rows) != 1 || rows[0].Op != filament.OpDelete || rows[0].ID != "1" {
++		t.Fatalf("replayed changes = %#v, want the delete of 1", rows)
++	}
++}
++
++// A composite key keeps its declared order and native types, whatever order
++// the table's columns and the INCLUDE list are in.
++func TestPostgresSchemaKeepsCompositeKeyOrder(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgresCDC(t)
++	const table = "cdc_identity_composite"
++	if _, err := pg.Pool().Exec(ctx, `
++		CREATE TABLE cdc_identity_composite (
++			note text, id bigint NOT NULL, region varchar(8) NOT NULL, seq integer NOT NULL,
++			PRIMARY KEY (seq, region, id) INCLUDE (note));
++	`); err != nil {
++		t.Fatal(err)
++	}
++	src := pgsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN()})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(context.Background()) }()
++	schema, err := src.Schema(ctx, table)
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := []string{"seq", "region", "id"}
++	if !slices.Equal(schema.PrimaryKey, want) {
++		t.Errorf("schema key = %v, want %v", schema.PrimaryKey, want)
++	}
++	discovered, err := src.Discover(ctx, filament.DiscoverOpts{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	i := slices.IndexFunc(discovered.Resources, func(r filament.Resource) bool { return r.Name == table })
++	if i < 0 || !slices.Equal(discovered.Resources[i].PrimaryKey, want) {
++		t.Errorf("discovered resource %d of %+v, want %s keyed on %v", i, discovered.Resources, table, want)
++	}
++	plan, err := src.PlanResume(ctx, []string{table}, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	keyset, ok := checkpoint.ParseKeyset(plan[table])
++	if !ok || !slices.Equal(keyset.Cols, want) || !slices.Equal(keyset.Types, []string{"integer", "character varying(8)", "bigint"}) {
++		t.Errorf("planned key = %v %v, want %v in their native types", keyset.Cols, keyset.Types, want)
++	}
++}
++
++// A table given such an identity after a scheduled run is refused by the next,
++// before it reads a delete it would lose.
++func TestPostgresCDCRefusesIdentityIndexWithoutKeyOnResume(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgresCDC(t)
++	create, identity := identityTable("cdc_identity_nokey_resume", false)
++	if _, err := pg.Pool().Exec(ctx, create); err != nil {
++		t.Fatal(err)
++	}
++	src := pgsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "slot_name": "filament_test_identity_nokey_resume"})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(context.Background()) }()
++	resources := []string{"cdc_identity_nokey_resume"}
++	initial := &testutil.CollectSink{}
++	if err := src.ExtractChanges(ctx, initial, filament.ChangeExtractOpts{Resources: resources}); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := pg.Pool().Exec(ctx, identity+`DELETE FROM cdc_identity_nokey_resume WHERE id = 1;`); err != nil {
++		t.Fatal(err)
++	}
++	changes := &testutil.CollectSink{}
++	err := src.ExtractChanges(ctx, changes, filament.ChangeExtractOpts{
++		Resources:   resources,
++		Checkpoints: map[string]filament.Checkpoint{resources[0]: testutil.StreamCheckpoint(t, initial.Records, resources[0])},
++	})
++	if err == nil || !strings.Contains(err.Error(), `leaves out primary-key column "id"`) {
++		t.Fatalf("ExtractChanges = %v with changes %#v, want the identity refused", err, testutil.DataRecords(changes.Records))
++	}
++}
++
++// A continuous stream that is open when the identity changes stops on the next
++// change it would apply wrongly.
++func TestPostgresContinuousStopsOnIdentityIndexWithoutKey(t *testing.T) {
++	pg := testcontainers.SharedPostgresCDC(t)
++	for _, tc := range []struct {
++		name, table string
++		partitioned bool
++		change      string
++	}{
++		{"delete", "continuous_identity_delete", false, `DELETE FROM continuous_identity_delete WHERE id = 1`},
++		{"identity change", "continuous_identity_update", false, `UPDATE continuous_identity_update SET code = 'z' WHERE id = 1`},
++		{"key change", "continuous_identity_rekey", false, `UPDATE continuous_identity_rekey SET id = 3 WHERE id = 1`},
++		// The partitioned table's own identity is still its key, so only the
++		// old row tells.
++		{"partition delete", "continuous_identity_parts", true, `DELETE FROM continuous_identity_parts WHERE id = 1`},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
++			defer cancel()
++			create, identity := identityTable(tc.table, tc.partitioned)
++			if _, err := pg.Pool().Exec(ctx, create); err != nil {
++				t.Fatal(err)
++			}
++			src := pgsource.New()
++			if err := src.Configure(ctx, filament.NewConfig(map[string]any{
++				"dsn": pg.DSN(), "replication": "cdc", "snapshot_mode": "none",
++			})); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = src.Teardown(context.Background()) }()
++			session, err := src.OpenStream(ctx, filament.StreamOpenOpts{
++				Resources:      []string{tc.table},
++				Attempt:        filament.AttemptRef{RunID: "run", ExecutionID: "execution", StreamID: tc.table, Generation: 1, Token: 1},
++				CheckAuthority: func(context.Context) error { return nil },
++			})
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = session.Close(context.Background()) }()
++			out := &continuousCollector{}
++			defer out.Release()
++			if _, err := pg.Pool().Exec(ctx, identity+tc.change); err != nil {
++				t.Fatal(err)
++			}
++			_, err = session.Read(ctx, out, filament.Boundary{MaxRecords: 10, MaxWait: 2 * time.Second})
++			if err == nil || !strings.Contains(err.Error(), "replica identity") || !strings.Contains(err.Error(), `primary-key column "id"`) {
++				t.Fatalf("Read = %v with changes %#v, want the identity refused", err, testutil.DataRecords(out.Records))
++			}
++		})
++	}
++}
+diff --git a/tests/integration/connectors/postgres/snapshot/legacy_key_test.go b/tests/integration/connectors/postgres/snapshot/legacy_key_test.go
+new file mode 100644
+index 000000000..3714e395a
+--- /dev/null
++++ b/tests/integration/connectors/postgres/snapshot/legacy_key_test.go
+@@ -0,0 +1,159 @@
++//go:build integration
++
++package snapshot_test
++
++import (
++	"context"
++	"slices"
++	"testing"
++
++	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/checkpoint"
++	pgsource "github.com/galaxy-io/filament/connectors/postgres/source"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++)
++
++// Checkpoints planned by earlier versions count the INCLUDE columns of the
++// primary key's index as key columns. Reading on from one must neither read
++// delivered rows again nor key rows by those columns.
++
++func extractIDs(t *testing.T, src *pgsource.Source, table string, plan map[string]filament.Checkpoint) []string {
++	t.Helper()
++	out := &testutil.CollectSink{}
++	defer out.Release()
++	if err := src.ExtractFrom(context.Background(), out, filament.ExtractOpts{Resources: []string{table}}, plan); err != nil {
++		t.Fatal(err)
++	}
++	// A record's ID joins the columns its batch schema names as the key.
++	var ids []string
++	for _, record := range testutil.DataRecords(out.Records) {
++		ids = append(ids, record.ID)
++	}
++	slices.Sort(ids)
++	return ids
++}
++
++func TestPostgresIncrementalKeepsCheckpointWithIncludeColumns(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgres(t)
++	const table = "legacy_key_incremental"
++	// The cursor is an INCLUDE column too, as in a covering index.
++	if _, err := pg.Pool().Exec(ctx, `
++		CREATE TABLE legacy_key_incremental (id bigint NOT NULL, payload text, region text NOT NULL, version bigint NOT NULL,
++			PRIMARY KEY (id) INCLUDE (payload, version));
++		INSERT INTO legacy_key_incremental VALUES (1, 'p1', 'eu', 1), (2, 'p2', 'eu', 2), (3, 'p3', 'eu', 3);
++	`); err != nil {
++		t.Fatal(err)
++	}
++	src := pgsource.New()
++	if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN()})); err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = src.Teardown(ctx) }()
++
++	cols, types := []string{"version", "id", "payload", "version"}, []string{"bigint", "bigint", "text", "bigint"}
++	at := []string{"2", "2", "p2", "2"}
++	watermark := checkpoint.KeysetCheckpoint{Mode: checkpoint.ModeIncremental, Cols: cols, Types: types, Shards: []checkpoint.KeysetShard{{Key: at}}}
++	started := watermark
++	started.Meta = map[string]string{"cursor_start": "0"}
++	backfill := checkpoint.AsIncrementalBackfill(checkpoint.KeysetCheckpoint{
++		Cols: cols[1:], Types: types[1:],
++		Shards: []checkpoint.KeysetShard{{Hi: []string{"3"}, Key: []string{"1", "p1", "1"}}, {Lo: []string{"3"}}},
++	}, cols, types, at, 0)
++	// region is no INCLUDE column, so this table's key itself has changed.
++	rekeyed := watermark
++	rekeyed.Cols, rekeyed.Types = []string{"version", "id", "region"}, []string{"bigint", "bigint", "text"}
++	rekeyed.Shards = []checkpoint.KeysetShard{{Key: []string{"2", "2", "eu"}}}
++
++	for _, tc := range []struct {
++		name, start, mode string
++		prev              checkpoint.KeysetCheckpoint
++		want              []string
++	}{
++		{"watermark", "", checkpoint.ModeIncremental, watermark, []string{"3"}},
++		{"configured start", "0", checkpoint.ModeIncremental, started, []string{"3"}},
++		{"backfill in progress", "", checkpoint.ModeIncrementalBackfill, backfill, []string{"2", "3"}},
++		{"changed key", "", checkpoint.ModeIncrementalBackfill, rekeyed, []string{"1", "2", "3"}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			plan, err := src.PlanIncremental(ctx, []string{table}, map[string]filament.Checkpoint{table: tc.prev.ToCheckpoint(table)},
++				map[string]filament.ResourceCursorConfig{table: {Field: "version", Start: tc.start}})
++			if err != nil {
++				t.Fatal(err)
++			}
++			if got, _ := checkpoint.ParseKeyset(plan[table]); got.Mode != tc.mode {
++				t.Errorf("planned %s, want %s", got.Mode, tc.mode)
++			}
++			if ids := extractIDs(t, src, table, plan); !slices.Equal(ids, tc.want) {
++				t.Errorf("read %q, want %q", ids, tc.want)
++			}
++			// What the next run continues from, once this one has finished.
++			next := plan[table]
++			if promoted, ok := checkpoint.PromoteIncrementalBackfill(next); ok {
++				next = promoted
++			}
++			if ks, _ := checkpoint.ParseKeyset(next); !slices.Equal(ks.Cols, []string{"version", "id"}) || !slices.Equal(ks.Types, []string{"bigint", "bigint"}) {
++				t.Errorf("watermark columns = %v %v, want version and id", ks.Cols, ks.Types)
++			}
++		})
++	}
++}
++
++func TestPostgresResumeDropsIncludeColumnsFromKey(t *testing.T) {
++	ctx := context.Background()
++	pg := testcontainers.SharedPostgres(t)
++	for _, tc := range []struct {
++		strategy string
++		// shards is the saved progress. A ctid plan's own shard is marked done.
++		shards []checkpoint.KeysetShard
++		want   []string
++	}{
++		// The second cursor is one a resumed run wrote into the old layout,
++		// which the tracker may still hold.
++		{"keyset", []checkpoint.KeysetShard{{Hi: []string{"3"}, Key: []string{"1", "p1"}}, {Lo: []string{"3"}, Key: []string{"3"}}}, []string{"2", "4", "5"}},
++		{"bitmap", []checkpoint.KeysetShard{{Hi: []string{"3"}, Done: true}, {Lo: []string{"3"}}}, []string{"3", "4", "5"}},
++		// Only what changed since the plan is read again.
++		{"ctid", nil, []string{"5"}},
++	} {
++		t.Run(tc.strategy, func(t *testing.T) {
++			table := "legacy_key_" + tc.strategy
++			if _, err := pg.Pool().Exec(ctx, `CREATE TABLE `+table+` (id bigint NOT NULL, payload text, PRIMARY KEY (id) INCLUDE (payload));
++				INSERT INTO `+table+` SELECT g, 'p' || g FROM generate_series(1, 4) g;`); err != nil {
++				t.Fatal(err)
++			}
++			src := pgsource.New()
++			if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": pg.DSN(), "scan_strategy": tc.strategy})); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = src.Teardown(ctx) }()
++			fresh, err := src.PlanResume(ctx, []string{table}, nil)
++			if err != nil {
++				t.Fatal(err)
++			}
++			saved, ok := checkpoint.ParseKeyset(fresh[table])
++			if !ok || saved.Mode != tc.strategy {
++				t.Fatalf("fresh plan = %+v, want a %s plan", saved, tc.strategy)
++			}
++			saved.Cols, saved.Types = []string{"id", "payload"}, []string{"bigint", "text"}
++			if tc.shards != nil {
++				saved.Shards = tc.shards
++			} else {
++				saved.Shards[0].Done = true
++			}
++			if _, err := pg.Pool().Exec(ctx, `INSERT INTO `+table+` VALUES (5, 'p5')`); err != nil {
++				t.Fatal(err)
++			}
++			plan, err := src.PlanResume(ctx, []string{table}, map[string]filament.Checkpoint{table: saved.ToCheckpoint(table)})
++			if err != nil {
++				t.Fatal(err)
++			}
++			if ks, _ := checkpoint.ParseKeyset(plan[table]); !slices.Equal(ks.Cols, []string{"id"}) || !slices.Equal(ks.Types, []string{"bigint"}) {
++				t.Errorf("resumed key = %v %v, want id", ks.Cols, ks.Types)
++			}
++			if ids := extractIDs(t, src, table, plan); !slices.Equal(ids, tc.want) {
++				t.Errorf("read %q, want %q", ids, tc.want)
++			}
++		})
++	}
++}

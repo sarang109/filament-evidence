@@ -804,7 +804,7 @@
         "state": "uploaded",
         "size": 800,
         "digest": "sha256:bbdc37b0ae75a5b81da75826a1776a20f6c1b08d5e23dfac06040b87d9731d9e",
-        "download_count": 9,
+        "download_count": 10,
         "created_at": "2026-12-17T17:38:09Z",
         "updated_at": "2026-12-17T17:38:10Z",
         "browser_download_url": "https://github.com/galaxy-io/filament/releases/download/v0.68.0/checksums.txt"
@@ -876,7 +876,7 @@
         "state": "uploaded",
         "size": 46778120,
         "digest": "sha256:fc40e138a82f1147ac86d655018d1c063f40041d9c30db450f210dab593b37d3",
-        "download_count": 2,
+        "download_count": 3,
         "created_at": "2026-12-17T17:38:06Z",
         "updated_at": "2026-12-17T17:38:08Z",
         "browser_download_url": "https://github.com/galaxy-io/filament/releases/download/v0.68.0/filament-standalone_darwin_arm64.tar.gz"
@@ -1020,7 +1020,7 @@
         "state": "uploaded",
         "size": 6853836,
         "digest": "sha256:740be6a7138a47f7c08c2d80522674ddac13e5c4cbf1166e7e6f0e0e1a561f31",
-        "download_count": 4,
+        "download_count": 5,
         "created_at": "2026-12-17T17:38:04Z",
         "updated_at": "2026-12-17T17:38:05Z",
         "browser_download_url": "https://github.com/galaxy-io/filament/releases/download/v0.68.0/filament_darwin_arm64.tar.gz"
