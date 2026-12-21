@@ -7,6 +7,8 @@ Click the **Open archived copy** link. The page address in the first column is t
 
 | Original page (not a link) | Archived copy | Captured (UTC) |
 |---|---|---|
+| `https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e` | [Open archived copy](https://web.archive.org/web/20261221181458/https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e) | 2026-12-21 18:14 |
+| `https://github.com/galaxy-io/filament/issues/980` | [Open archived copy](http://web.archive.org/web/20261221183507/https://github.com/galaxy-io/filament/issues/980) | 2026-12-21 18:35 |
 | `https://github.com/galaxy-io/filament/pull/1000` | [Open archived copy](https://web.archive.org/web/20261220160631/https://github.com/galaxy-io/filament/pull/1000) | 2026-12-20 16:06 |
 | `https://github.com/galaxy-io/filament/pull/1000/commits` | [Open archived copy](http://web.archive.org/web/20261220170426/https://github.com/galaxy-io/filament/pull/1000/commits) | 2026-12-20 17:04 |
 | `https://github.com/galaxy-io/filament/pull/1000/files` | [Open archived copy](https://web.archive.org/web/20261220170039/https://github.com/galaxy-io/filament/pull/1000/files) | 2026-12-20 17:00 |
@@ -14,6 +16,15 @@ Click the **Open archived copy** link. The page address in the first column is t
 | `https://github.com/galaxy-io/filament/pull/1008/commits` | [Open archived copy](https://web.archive.org/web/20261220170955/https://github.com/galaxy-io/filament/pull/1008/commits) | 2026-12-20 17:09 |
 | `https://github.com/galaxy-io/filament/pull/1008/files` | [Open archived copy](http://web.archive.org/web/20261220170727/https://github.com/galaxy-io/filament/pull/1008/files) | 2026-12-20 17:07 |
 | `https://github.com/galaxy-io/filament/pull/1009` | [Open archived copy](http://web.archive.org/web/20261220171027/https://github.com/galaxy-io/filament/pull/1009) | 2026-12-20 17:10 |
+| `https://github.com/galaxy-io/filament/pull/1009/commits` | [Open archived copy](http://web.archive.org/web/20261221181808/https://github.com/galaxy-io/filament/pull/1009/commits) | 2026-12-21 18:18 |
+| `https://github.com/galaxy-io/filament/pull/1009/files` | [Open archived copy](https://web.archive.org/web/20261221181738/https://github.com/galaxy-io/filament/pull/1009/files) | 2026-12-21 18:17 |
+| `https://github.com/galaxy-io/filament/pull/1037/commits` | [Open archived copy](http://web.archive.org/web/20261221182430/https://github.com/galaxy-io/filament/pull/1037/commits) | 2026-12-21 18:24 |
+| `https://github.com/galaxy-io/filament/pull/1037/files` | [Open archived copy](https://web.archive.org/web/20261221182250/https://github.com/galaxy-io/filament/pull/1037/files) | 2026-12-21 18:22 |
+| `https://github.com/galaxy-io/filament/pull/1043` | [Open archived copy](https://web.archive.org/web/20261221182641/https://github.com/galaxy-io/filament/pull/1043) | 2026-12-21 18:26 |
+| `https://github.com/galaxy-io/filament/pull/1043/files` | [Open archived copy](http://web.archive.org/web/20261221182713/https://github.com/galaxy-io/filament/pull/1043/files) | 2026-12-21 18:27 |
+| `https://github.com/galaxy-io/filament/pull/1044` | [Open archived copy](https://web.archive.org/web/20261221183141/https://github.com/galaxy-io/filament/pull/1044) | 2026-12-21 18:31 |
+| `https://github.com/galaxy-io/filament/pull/1044/commits` | [Open archived copy](https://web.archive.org/web/20261221183442/https://github.com/galaxy-io/filament/pull/1044/commits) | 2026-12-21 18:34 |
+| `https://github.com/galaxy-io/filament/pull/1044/files` | [Open archived copy](http://web.archive.org/web/20261221183206/https://github.com/galaxy-io/filament/pull/1044/files) | 2026-12-21 18:32 |
 | `https://github.com/galaxy-io/filament/pull/977` | [Open archived copy](https://web.archive.org/web/20261220160134/https://github.com/galaxy-io/filament/pull/977) | 2026-12-20 16:01 |
 | `https://github.com/galaxy-io/filament/pull/977/commits` | [Open archived copy](http://web.archive.org/web/20261220164249/https://github.com/galaxy-io/filament/pull/977/commits) | 2026-12-20 16:42 |
 | `https://github.com/galaxy-io/filament/pull/977/files` | [Open archived copy](https://web.archive.org/web/20261220164217/https://github.com/galaxy-io/filament/pull/977/files) | 2026-12-20 16:42 |
