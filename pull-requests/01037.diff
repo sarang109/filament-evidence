@@ -836,22 +836,22 @@ index ee2bf26ce..d72861fa4 100644
  			{Name: "schema", Type: filament.FieldString, Default: defaultSchema, Scope: filament.ScopePipeline, Help: "Destination schema. Empty defaults to the normalized source connection name."},
  			{Name: "schema_evolution", Type: filament.FieldEnum, Default: "disabled", Scope: filament.ScopePipeline, Enum: []filament.EnumOption{{Value: "disabled", Label: "Disabled"}, {Value: "strict", Label: "Block schema changes"}, {Value: "nullable_add", Label: "Allow backward compatible additions"}}, Help: "Compare complete source schemas with destination tables before writing. Other changes block the run."},
  			{Name: "mode", Type: filament.FieldEnum, Default: "typed", Enum: []filament.EnumOption{{Value: "typed", Label: "Typed"}}, Scope: filament.ScopePipeline, Help: "Destination table mode"},
-diff --git a/datastore/postgres/migrations/00017_run_quarantine.sql b/datastore/postgres/migrations/00017_run_quarantine.sql
+diff --git a/datastore/postgres/migrations/00018_run_quarantine.sql b/datastore/postgres/migrations/00018_run_quarantine.sql
 new file mode 100644
 index 000000000..9f6e72e40
 --- /dev/null
-+++ b/datastore/postgres/migrations/00017_run_quarantine.sql
++++ b/datastore/postgres/migrations/00018_run_quarantine.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN quarantined JSONB NOT NULL DEFAULT '[]'::jsonb;
 +
 +-- +goose Down
 +ALTER TABLE runs DROP COLUMN quarantined;
-diff --git a/datastore/postgres/migrations/00018_run_outcome_seq.sql b/datastore/postgres/migrations/00018_run_outcome_seq.sql
+diff --git a/datastore/postgres/migrations/00019_run_outcome_seq.sql b/datastore/postgres/migrations/00019_run_outcome_seq.sql
 new file mode 100644
 index 000000000..1fb792e6c
 --- /dev/null
-+++ b/datastore/postgres/migrations/00018_run_outcome_seq.sql
++++ b/datastore/postgres/migrations/00019_run_outcome_seq.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN outcome_seq BIGINT NOT NULL DEFAULT 0;
@@ -888,7 +888,7 @@ index 7089a5d58..07c63a971 100644
 +SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq, quarantined, outcome_seq
  FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
 diff --git a/datastore/postgres/sqlcgen/models.go b/datastore/postgres/sqlcgen/models.go
-index 27f685dfe..c7ec2e919 100644
+index 21463f739..bfadd1655 100644
 --- a/datastore/postgres/sqlcgen/models.go
 +++ b/datastore/postgres/sqlcgen/models.go
 @@ -254,6 +254,8 @@ type Run struct {
@@ -1070,7 +1070,7 @@ index 404a19500..ff967947e 100644
  }
  
 diff --git a/datastore/postgres/store_test.go b/datastore/postgres/store_test.go
-index 2b1e36121..cecb2bce9 100644
+index 331d40bc4..0d60917a3 100644
 --- a/datastore/postgres/store_test.go
 +++ b/datastore/postgres/store_test.go
 @@ -4,6 +4,7 @@ import (
@@ -1125,22 +1125,22 @@ index 2b1e36121..cecb2bce9 100644
  func TestStore_RunLifecycle(t *testing.T) {
  	ctx := context.Background()
  	store := newTestStore(t)
-diff --git a/datastore/sqlite/migrations/00012_run_quarantine.sql b/datastore/sqlite/migrations/00012_run_quarantine.sql
+diff --git a/datastore/sqlite/migrations/00013_run_quarantine.sql b/datastore/sqlite/migrations/00013_run_quarantine.sql
 new file mode 100644
 index 000000000..badc9a5cd
 --- /dev/null
-+++ b/datastore/sqlite/migrations/00012_run_quarantine.sql
++++ b/datastore/sqlite/migrations/00013_run_quarantine.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN quarantined TEXT NOT NULL DEFAULT '[]';
 +
 +-- +goose Down
 +ALTER TABLE runs DROP COLUMN quarantined;
-diff --git a/datastore/sqlite/migrations/00013_run_outcome_seq.sql b/datastore/sqlite/migrations/00013_run_outcome_seq.sql
+diff --git a/datastore/sqlite/migrations/00014_run_outcome_seq.sql b/datastore/sqlite/migrations/00014_run_outcome_seq.sql
 new file mode 100644
 index 000000000..d180f197a
 --- /dev/null
-+++ b/datastore/sqlite/migrations/00013_run_outcome_seq.sql
++++ b/datastore/sqlite/migrations/00014_run_outcome_seq.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN outcome_seq INTEGER NOT NULL DEFAULT 0;
@@ -1180,7 +1180,7 @@ index 5253ccd35..59feb69f7 100644
  FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
 diff --git a/datastore/sqlite/run_outcome_test.go b/datastore/sqlite/run_outcome_test.go
 new file mode 100644
-index 000000000..c3ce60b39
+index 000000000..258a393ba
 --- /dev/null
 +++ b/datastore/sqlite/run_outcome_test.go
 @@ -0,0 +1,64 @@
@@ -1214,7 +1214,7 @@ index 000000000..c3ce60b39
 +		t.Fatal(err)
 +	}
 +	for _, file := range files {
-+		if file.Name() >= "00013_run_outcome_seq.sql" {
++		if file.Name() >= "00014_run_outcome_seq.sql" {
 +			continue
 +		}
 +		data, err := migrations.ReadFile("migrations/" + file.Name())
@@ -1349,7 +1349,7 @@ index 8e0f73e32..67d673402 100644
  }
  
 diff --git a/datastore/sqlite/sqlcgen/models.go b/datastore/sqlite/sqlcgen/models.go
-index a2976514b..e62ddd7f4 100644
+index 5d77d5777..fdc3c627d 100644
 --- a/datastore/sqlite/sqlcgen/models.go
 +++ b/datastore/sqlite/sqlcgen/models.go
 @@ -162,6 +162,8 @@ type Run struct {
@@ -4339,7 +4339,7 @@ index c1b5ed8b7..fbdb17daf 100644
  
  // RunStatus is the lifecycle state of a run or resource.
 diff --git a/runner/continuous.go b/runner/continuous.go
-index 30425974f..7f425a478 100644
+index 003e29608..4fca7169c 100644
 --- a/runner/continuous.go
 +++ b/runner/continuous.go
 @@ -206,6 +206,9 @@ func closeContinuousPipeline(p *pipeline.Pipeline, result error) error {

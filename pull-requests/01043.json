@@ -15,7 +15,7 @@
     "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043/comments",
     "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
     "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043/comments",
-    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/bc8c3127dbce228f369c519a888fb182db2a13a8",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
     "number": 1043,
     "state": "open",
     "locked": false,
@@ -41,15 +41,15 @@
       "user_view_type": "public",
       "site_admin": false
     },
-    "body": "## Summary\r\n\r\nRefs #894.\r\n\r\nA key-changing update with an unchanged TOAST column, on a table without `REPLICA IDENTITY FULL`, landed NULL silently. PostgreSQL sends a key-only old tuple for such an update, and the decoder took that tuple's null as the column's value.\r\n\r\n- **Decoder** (`connectors/postgres/source/cdc.go`): an unchanged value is now taken only from a logged old value. Otherwise the run stops with an error that names the table, column and WAL position, and never a row value. A key change checks the new row before it deletes the old one, so a run that stops takes neither row out of the destination. An unchanged TOAST primary-key value is read from the old tuple instead of stopping the stream. Floors, checkpoints and slot acknowledgement are unchanged.\r\n- **Warning** (`connectors/postgres/source/toast.go`): each CDC run, bounded or continuous, logs one `postgres.cdc.toast_risk` warning per selected table at risk, naming its columns. Each leaf partition is checked under its own identity. The check is advisory, and a failed check is logged without stopping the run.\r\n- **Docs**: the TOAST section of the Postgres source page and the troubleshooting entry now explain the risk, prevention, and three recovery paths. Each path is proven by a test.\r\n\r\n### Behaviour change\r\n\r\nSuch updates now stop the run instead of writing NULL.\r\n\r\n### Tests\r\n\r\nAgainst PostgreSQL 16 with values stored out of line:\r\n\r\n- A key change under the default identity stops bounded and continuous runs without landing the moved row, and lands it under `FULL`.\r\n- A stopped continuous stream holds its committed position and the slot.\r\n- Exclusion, `FULL` plus resync, and column deselection each get past the update. Resync runs into emptied and retained destinations, with a worker that dies before or after its rows land. The healthy table ends equal to its source with each change once.\r\n- Through the stream supervisor and a real datastore, a paused stream accepts a resync run on the same stream and catches up into a PostgreSQL destination.\r\n- The warning names exactly the tables at risk.\r\n\r\nThe unit and integration cases fail on `main`.\r\n\r\nRun locally:\r\n\r\n- Passed: `just test`, `go test -race` on the Postgres connector, `streamkit`, `runner` and `pipeline`, the integration suite, `just go-lint check`, `just go-format check`, and both CI builds.\r\n- Not run here: the SQL Server integration packages (container can't start on arm64 Colima) and two TPC-H e2e tests (no `duckdb` CLI locally). Neither touches CDC.\r\n\r\n### Not solved\r\n\r\nA table that can use neither `REPLICA IDENTITY FULL` nor column deselection still can't stream through such an update. That needs a sink-side design, so this PR refers to #894 rather than closing it.\r\n\r\n\r\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * PostgreSQL CDC preserves unchanged large values during updates that change a primary key when the old row contains the value.\n  * When an unchanged value is missing from replication data, the update is held and an actionable error explains recovery options.\n* **Warnings**\n  * Runs and continuous streams warn when selected tables or columns may be at risk of missing large values, including affected partitions.\n* **Documentation**\n  * Updated PostgreSQL CDC guidance and troubleshooting with risk details and recovery options, including replica identity settings, resync, and column selection.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->",
+    "body": "## Summary\r\n\r\nRefs #894.\r\n\r\nA key-changing update with an unchanged TOAST column, on a table without `REPLICA IDENTITY FULL`, landed NULL silently. PostgreSQL sends a key-only old tuple for such an update, and the decoder took that tuple's null as the column's value.\r\n\r\n- **Decoder** (`connectors/postgres/source/cdc.go`): an unchanged value is now taken only from a logged old value. Otherwise the run stops with an error that names the table, column and WAL position, and never a row value. A key change checks the new row before it deletes the old one, so a run that stops takes neither row out of the destination. An unchanged TOAST primary-key value is read from the old tuple instead of stopping the stream. Floors, checkpoints and slot acknowledgement are unchanged.\r\n- **Warning** (`connectors/postgres/source/toast.go`): each CDC run, bounded or continuous, logs one `postgres.cdc.toast_risk` warning per selected table at risk, naming its columns. Each leaf partition is checked under its own identity. The check is advisory, and a failed check is logged without stopping the run.\r\n- **Docs**: the TOAST section of the Postgres source page and the troubleshooting entry now explain the risk, prevention, and three recovery paths. Each path is proven by a test.\r\n\r\n### Behaviour change\r\n\r\nSuch updates now stop the run instead of writing NULL.\r\n\r\n### Tests\r\n\r\nAgainst PostgreSQL 16 with values stored out of line:\r\n\r\n- A key change under the default identity stops bounded and continuous runs without landing the moved row, and lands it under `FULL`.\r\n- A stopped continuous stream holds its committed position and the slot.\r\n- Exclusion, `FULL` plus resync, and column deselection each get past the update. Resync runs into emptied and retained destinations, with a worker that dies before or after its rows land. The healthy table ends equal to its source with each change once.\r\n- Through the stream supervisor and a real datastore, a paused stream accepts a resync run on the same stream and catches up into a PostgreSQL destination.\r\n- The warning names exactly the tables at risk.\r\n\r\nThe unit and integration cases fail on `main`.\r\n\r\nRun locally:\r\n\r\n- Passed: `just test`, `go test -race` on the Postgres connector, `streamkit`, `runner` and `pipeline`, the integration suite, `just go-lint check`, `just go-format check`, and both CI builds.\r\n- Not run here: the SQL Server integration packages (container can't start on arm64 Colima) and two TPC-H e2e tests (no `duckdb` CLI locally). Neither touches CDC.\r\n\r\n### Not solved\r\n\r\nA table that can use neither `REPLICA IDENTITY FULL` nor column deselection still can't stream through such an update. That needs a sink-side design, so this PR refers to #894 rather than closing it.\r\n\r\n\r\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * PostgreSQL CDC preserves unchanged large values during key-changing updates when the old row contains those values.\n  * If an unchanged value is missing from replication data, the update is held and an actionable error explains recovery options.\n* **Warnings**\n  * Runs and continuous streams warn when selected tables or columns may be at risk of missing large values, including affected partitions.\n* **Documentation**\n  * Updated PostgreSQL CDC guidance and troubleshooting with risk details and recovery options, including replica identity settings, resync, and column selection.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->",
     "labels": [],
     "milestone": null,
     "active_lock_reason": null,
     "created_at": "2026-12-20T20:33:40Z",
-    "updated_at": "2026-12-20T23:41:29Z",
+    "updated_at": "2026-12-22T05:04:40Z",
     "closed_at": null,
     "merged_at": null,
-    "merge_commit_sha": "053a8562457516ee5e72d5bd3a78765af7ca342d",
+    "merge_commit_sha": "b9364f0a303ff05d02c88362045add83f65a93e3",
     "assignee": null,
     "assignees": [],
     "requested_reviewers": [],
@@ -100,7 +100,7 @@
         "watchers": 0,
         "open_issues_count": 0,
         "open_issues": 0,
-        "size": 31911,
+        "size": 31774,
         "default_branch": "main",
         "has_issues": false,
         "has_projects": true,
@@ -109,7 +109,7 @@
         "has_downloads": false,
         "has_discussions": false,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-21T04:19:22Z",
+        "pushed_at": "2026-12-22T15:28:24Z",
         "created_at": "2026-12-15T17:21:43Z",
         "updated_at": "2026-12-15T18:56:52Z",
         "allow_forking": true,
@@ -166,7 +166,7 @@
         "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
         "svn_url": "https://github.com/sarang109/filament"
       },
-      "sha": "bc8c3127dbce228f369c519a888fb182db2a13a8",
+      "sha": "747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
       "user": {
         "login": "sarang109",
         "id": 51379541,
@@ -248,9 +248,9 @@
         "stargazers_count": 384,
         "watchers_count": 384,
         "watchers": 384,
-        "open_issues_count": 128,
-        "open_issues": 128,
-        "size": 32705,
+        "open_issues_count": 131,
+        "open_issues": 131,
+        "size": 33052,
         "default_branch": "main",
         "has_issues": true,
         "has_projects": true,
@@ -259,7 +259,7 @@
         "has_downloads": false,
         "has_discussions": true,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-21T17:00:31Z",
+        "pushed_at": "2026-12-22T15:45:57Z",
         "created_at": "2026-06-30T18:01:23Z",
         "updated_at": "2026-12-20T14:07:42Z",
         "allow_forking": true,
@@ -347,7 +347,7 @@
         "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043/commits"
       },
       "statuses": {
-        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/bc8c3127dbce228f369c519a888fb182db2a13a8"
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/747d1a12d3abc24f6f59e36a3eeff32894e7fe04"
       },
       "html": {
         "href": "https://github.com/galaxy-io/filament/pull/1043"
@@ -373,11 +373,11 @@
     "rebaseable": null,
     "mergeable_state": "unknown",
     "merged_by": null,
-    "comments": 3,
-    "review_comments": 8,
+    "comments": 8,
+    "review_comments": 11,
     "maintainer_can_modify": true,
-    "commits": 7,
-    "additions": 1509,
+    "commits": 10,
+    "additions": 1517,
     "deletions": 20,
     "changed_files": 9
   },
@@ -955,6 +955,252 @@
           "html_url": "https://github.com/galaxy-io/filament/commit/1b692b133ed60753fdb216b4df0a2fd77873ff36"
         }
       ]
+    },
+    {
+      "sha": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "node_id": "C_kwDOWUuD89oAKDdkMTJlNmIzZmVlODNiZGEwMWI0MWUxYzAyZjhjMjNjNWY3ZWQwNTE",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T03:35:35Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T03:35:35Z"
+        },
+        "message": "docs(postgres): tell upgrading users to resync tables that landed TOAST nulls",
+        "tree": {
+          "sha": "552b53b8d6554d6bde1a7aceccfcf6675b4d6ea5",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/552b53b8d6554d6bde1a7aceccfcf6675b4d6ea5"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "html_url": "https://github.com/galaxy-io/filament/commit/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "bc8c3127dbce228f369c519a888fb182db2a13a8",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/bc8c3127dbce228f369c519a888fb182db2a13a8",
+          "html_url": "https://github.com/galaxy-io/filament/commit/bc8c3127dbce228f369c519a888fb182db2a13a8"
+        }
+      ]
+    },
+    {
+      "sha": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "node_id": "C_kwDOWUuD89oAKGZlNTI0ZGNkZmNiNzFhYzViMzE4NzFkZGNjM2E5ZDVhZTBkMDcxYzE",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T03:48:56Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T03:48:56Z"
+        },
+        "message": "docs(postgres): qualify TOAST null recovery by destination and snapshot mode",
+        "tree": {
+          "sha": "482cb38d86d0d2bb72e6d42e83278b7b82ef3f58",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/482cb38d86d0d2bb72e6d42e83278b7b82ef3f58"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "html_url": "https://github.com/galaxy-io/filament/commit/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+          "html_url": "https://github.com/galaxy-io/filament/commit/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051"
+        }
+      ]
+    },
+    {
+      "sha": "747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+      "node_id": "C_kwDOWUuD89oAKDc0N2QxYTEyZDNhYmMyNGY2ZjU5ZTM2YTNlZWZmMzI4OTRlN2ZlMDQ",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T03:56:11Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T03:56:11Z"
+        },
+        "message": "docs(postgres): say a failed TOAST risk check leaves the risk unknown",
+        "tree": {
+          "sha": "a43655c460e1495bf43ccbdb290a3dbdf5332397",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/a43655c460e1495bf43ccbdb290a3dbdf5332397"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+      "html_url": "https://github.com/galaxy-io/filament/commit/747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/747d1a12d3abc24f6f59e36a3eeff32894e7fe04/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+          "html_url": "https://github.com/galaxy-io/filament/commit/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1"
+        }
+      ]
     }
   ],
   "files": [
@@ -991,13 +1237,13 @@
     {
       "filename": "docs/pages/connectors/sources/postgres.mdx",
       "status": "modified",
-      "additions": 10,
+      "additions": 16,
       "deletions": 1
     },
     {
       "filename": "docs/pages/how-to/troubleshooting.mdx",
       "status": "modified",
-      "additions": 35,
+      "additions": 37,
       "deletions": 2
     },
     {
@@ -1265,6 +1511,132 @@
       },
       "submitted_at": "2026-12-20T23:26:21Z",
       "commit_id": "1b692b133ed60753fdb216b4df0a2fd77873ff36"
+    },
+    {
+      "id": 6452642896,
+      "node_id": "PRR_kwDOTJza_M8AAAABgJuEUA",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /><img width=\"37\" height=\"16\" alt=\"Minor\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /></picture></sub> · 3</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/runs/9a6663b8-5a86-4895-b77b-04b5d89cea4e/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-504ed01c8b59aa33cdeb5a84\">Do not promise replacement for append destinations.</a><!-- actionable-inline:2ef8524d64cd797232c3de2c2bd9b7c1b001eec594bcb6d01087d5095e658962 --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/runs/9a6663b8-5a86-4895-b77b-04b5d89cea4e/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-8d6ac6e9dbfb015665e59589\">Qualify recovery for changes-only streams.</a><!-- actionable-inline:dd2a054a73c7dbdf39ea027d777d40bf3309f5764f1a2d8a6a0bce7f0196c070 --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/runs/9a6663b8-5a86-4895-b77b-04b5d89cea4e/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-cee41b0d196281bca2c901fc\">Add a discovery step for tables that were set to FULL before the upgrade.</a><!-- actionable-inline:f29bd19b52b9b1fb0fcb25712a9d52c284dcf24f97781bcd30ec589fe8139196 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `9a6663b8-5a86-4895-b77b-04b5d89cea4e`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between bc8c3127dbce228f369c519a888fb182db2a13a8 and 7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</summary>\n<dl>\n<dd>\n<br>\n\n* `docs/pages/connectors/sources/postgres.mdx`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=477715c6-b9dc-4bce-a95f-4b87d55d7175 attempt=6556b7ce-bc1d-4f5b-b4a0-8878248d3a50 batch=1/1 -->",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452642896",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "author_association": "NONE",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452642896"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "submitted_at": "2026-12-22T03:39:11Z",
+      "commit_id": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051"
+    },
+    {
+      "id": 6452775951,
+      "node_id": "PRR_kwDOTJza_M8AAAABgJ2MDw",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /><img width=\"37\" height=\"16\" alt=\"Minor\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1/runs/c054776e-1d3e-49b2-8d5b-73def24cc5aa/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-a528f81afeff42ca27931e2b\">Document when the advisory risk check fails.</a><!-- actionable-inline:906ef8d043fb647a616f95bcd9a629127b2970428441bec44bda06ee2001ab31 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `c054776e-1d3e-49b2-8d5b-73def24cc5aa`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051 and fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</summary>\n<dl>\n<dd>\n<br>\n\n* `docs/pages/connectors/sources/postgres.mdx`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=37cba419-e1e7-45fa-8ad8-47d006b081c5 attempt=ca15ba47-98c6-42b8-aa5d-e9d27d8680fe batch=1/1 -->",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452775951",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "author_association": "NONE",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452775951"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "submitted_at": "2026-12-22T03:54:09Z",
+      "commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1"
+    },
+    {
+      "id": 6452798844,
+      "node_id": "PRR_kwDOTJza_M8AAAABgJ3lfA",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452798844",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "author_association": "CONTRIBUTOR",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452798844"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "submitted_at": "2026-12-22T03:56:14Z",
+      "commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1"
     }
   ],
   "review_comments": [
@@ -1782,7 +2154,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKcJyVg",
       "diff_hunk": "@@ -0,0 +1,918 @@\n+//go:build integration\n+\n+package cdc_test\n+\n+import (\n+\t\"context\"\n+\t\"fmt\"\n+\t\"log/slog\"\n+\t\"maps\"\n+\t\"slices\"\n+\t\"strings\"\n+\t\"sync\"\n+\t\"testing\"\n+\t\"time\"\n+\n+\t\"github.com/jackc/pgx/v5\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/arrowbatch\"\n+\tpgsource \"github.com/galaxy-io/filament/connectors/postgres/source\"\n+\t\"github.com/galaxy-io/filament/streamkit\"\n+\t\"github.com/galaxy-io/filament/tests/internal/testutil\"\n+\ttestcontainers \"github.com/galaxy-io/filament/tests/testcontainers\"\n+)\n+\n+// PostgreSQL logs no value for a TOAST column an update leaves as it is. These\n+// tests make such updates on a real server, with and without an old row to\n+// take the value from.\n+\n+// missingTOAST is what the error for an unchanged TOAST value says.\n+const missingTOAST = \"unchanged TOAST column\"\n+\n+// createTOASTTable makes a table whose body is always stored out of line, and\n+// fills it with ids 1 to 3.\n+func createTOASTTable(t *testing.T, pg *testcontainers.PG, table, identity string) {\n+\tt.Helper()\n+\tident := pgx.Identifier{table}.Sanitize()\n+\tfor _, sql := range []string{\n+\t\t`CREATE TABLE ` + ident + ` (id bigint PRIMARY KEY, body text, note text NOT NULL DEFAULT '')`,\n+\t\t`ALTER TABLE ` + ident + ` ALTER COLUMN body SET STORAGE EXTERNAL`,\n+\t\t`ALTER TABLE ` + ident + ` REPLICA IDENTITY ` + identity,\n+\t\t`INSERT INTO ` + ident + ` (id, body) SELECT g, repeat('body ' || g, 2000) FROM generate_series(1, 3) g`,\n+\t} {\n+\t\tif _, err := pg.Pool().Exec(t.Context(), sql); err != nil {\n+\t\t\tt.Fatalf(\"%s: %v\", sql, err)\n+\t\t}\n+\t}\n+}\n+\n+// renderRow is a row as both the destination and the source print it.\n+func renderRow(columns map[string]string, names []string) string {\n+\tparts := make([]string, len(names))\n+\tfor i, name := range names {\n+\t\tparts[i] = columns[name]\n+\t}\n+\treturn strings.Join(parts, \"|\")\n+}\n+\n+// foldBatches applies change batches to a keyed table, in order.\n+func foldBatches(t *testing.T, rows map[string]string, batches []*arrowbatch.Batch, columns []string) {\n+\tt.Helper()\n+\tfor _, batch := range batches {\n+\t\tdata, ops := batch.Rows(), batch.Operations()\n+\t\tfor i := range int(data.NumRows()) {\n+\t\t\tvalues := map[string]string{}\n+\t\t\tfor c, field := range data.Schema().Fields() {\n+\t\t\t\tvalues[field.Name] = data.Column(c).ValueStr(i)\n+\t\t\t}\n+\t\t\tid := values[\"id\"]\n+\t\t\tif ops.Len() != 0 && ops.At(i) == filament.OpDelete {\n+\t\t\t\tdelete(rows, id)\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t\trows[id] = renderRow(values, columns)\n+\t\t}\n+\t}\n+}\n+\n+func sourceRows(t *testing.T, pg *testcontainers.PG, table string, columns []string) map[string]string {\n+\tt.Helper()\n+\texprs := make([]string, len(columns))\n+\tfor i, name := range columns {\n+\t\texprs[i] = `coalesce(` + pgx.Identifier{name}.Sanitize() + `::text, '(null)')`\n+\t}\n+\trows, err := pg.Pool().Query(t.Context(), `SELECT id::text, concat_ws('|', `+strings.Join(exprs, \", \")+`) FROM `+pgx.Identifier{table}.Sanitize())\n+\tif err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tdefer rows.Close()\n+\tout := map[string]string{}\n+\tfor rows.Next() {\n+\t\tvar id, row string\n+\t\tif err := rows.Scan(&id, &row); err != nil {\n+\t\t\tt.Fatal(err)\n+\t\t}\n+\t\tout[id] = row\n+\t}\n+\tif err := rows.Err(); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\treturn out\n+}\n+\n+// sameRows compares tables without printing their large values.\n+func sameRows(t *testing.T, table string, got, want map[string]string) {\n+\tt.Helper()\n+\tfor id, row := range want {\n+\t\tif held, ok := got[id]; !ok {\n+\t\t\tt.Errorf(\"%s: row %s is missing\", table, id)\n+\t\t} else if held != row {\n+\t\t\tt.Errorf(\"%s: row %s = %.40q (%d bytes), want %.40q (%d bytes)\", table, id, held, len(held), row, len(row))\n+\t\t}\n+\t}\n+\tfor id := range got {\n+\t\tif _, ok := want[id]; !ok {\n+\t\t\tt.Errorf(\"%s: row %s is not in the source\", table, id)\n+\t\t}\n+\t}\n+}\n+\n+// toastStream drives a continuous stream into tables that commit by epoch, and\n+// keeps certified positions the way the runner's store does.\n+type toastStream struct {\n+\tt         *testing.T\n+\tctx       context.Context\n+\tpg        *testcontainers.PG\n+\tid        string\n+\tconfig    map[string]any\n+\tcolumns   map[string][]string\n+\tsrc       *pgsource.Source\n+\topts      filament.StreamOpenOpts\n+\tsession   filament.StreamSession\n+\tout       *continuousCollector\n+\tapplied   map[string]int\n+\tcommitted filament.DomainPositions\n+\trows      map[string]map[string]string\n+}\n+\n+func newTOASTStream(t *testing.T, pg *testcontainers.PG, id string, retains bool, tables ...string) *toastStream {\n+\tt.Helper()\n+\tctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)\n+\ts := &toastStream{\n+\t\tt: t, ctx: ctx, pg: pg, id: id, columns: map[string][]string{}, committed: filament.DomainPositions{}, rows: map[string]map[string]string{},\n+\t\tconfig: map[string]any{\"dsn\": pg.DSN(), \"replication\": \"cdc\", \"max_conns\": 1},\n+\t\topts: filament.StreamOpenOpts{\n+\t\t\tResources: tables, Membership: map[string]filament.ReplicationStreamResourceStatus{}, MembershipRevision: 1,\n+\t\t\tAttempt:        filament.AttemptRef{RunID: \"run\", ExecutionID: \"execution\", StreamID: id, Generation: 1, Token: 1},\n+\t\t\tCheckAuthority: func(context.Context) error { return nil },\n+\t\t},\n+\t}\n+\tif retains {\n+\t\ts.opts.Retains = map[string]bool{}\n+\t}\n+\tfor _, table := range tables {\n+\t\ts.rows[table] = map[string]string{}\n+\t\ts.opts.Membership[table] = filament.ReplicationStreamResourceActive\n+\t\tif retains {\n+\t\t\ts.opts.Retains[table] = true\n+\t\t}\n+\t}\n+\tt.Cleanup(func() {\n+\t\ts.close()\n+\t\tclean := context.WithoutCancel(ctx)\n+\t\twaitSlotReleased(t, clean, pg, s.slot())\n+\t\t_, _ = pg.Pool().Exec(clean, `SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1`, s.slot())\n+\t\t_, _ = pg.Pool().Exec(clean, `DROP PUBLICATION IF EXISTS `+pgx.Identifier{s.slot()}.Sanitize())\n+\t\tcancel()\n+\t})\n+\treturn s\n+}\n+\n+func (s *toastStream) slot() string { return \"filament_\" + s.id }\n+\n+func (s *toastStream) exec(sql string) {\n+\ts.t.Helper()\n+\tif _, err := s.pg.Pool().Exec(s.ctx, sql); err != nil {\n+\t\ts.t.Fatalf(\"%s: %v\", sql, err)\n+\t}\n+}\n+\n+// open starts an attempt from the committed positions, as a new worker does.\n+func (s *toastStream) open() {\n+\ts.t.Helper()\n+\ts.close()\n+\ts.src = pgsource.New()\n+\tif err := s.src.Configure(s.ctx, filament.NewConfig(s.config)); err != nil {\n+\t\ts.t.Fatal(err)\n+\t}\n+\tif err := s.src.SelectColumns(s.columns); err != nil {\n+\t\ts.t.Fatal(err)\n+\t}\n+\ts.out, s.applied = &continuousCollector{}, map[string]int{}\n+\ts.opts.CommittedPositions = maps.Clone(s.committed)\n+\ts.opts.Attempt.Token++\n+\tsession, err := s.src.OpenStream(s.ctx, s.opts)\n+\tif err != nil {\n+\t\ts.t.Fatal(err)\n+\t}\n+\ts.session = session\n+}\n+\n+func (s *toastStream) close() {\n+\tif s.session != nil {\n+\t\t_ = s.session.Close(context.WithoutCancel(s.ctx))\n+\t\ts.session = nil\n+\t}\n+\tif s.src != nil {\n+\t\t_ = s.src.Teardown(context.WithoutCancel(s.ctx))\n+\t\ts.src = nil\n+\t}\n+\tif s.out != nil {\n+\t\ts.out.Release()\n+\t\ts.out = nil\n+\t}\n+}\n+\n+// land commits what the last read wrote to the destination.\n+func (s *toastStream) land() {\n+\ts.t.Helper()\n+\tfor _, control := range s.out.controls {\n+\t\tif control.Kind == filament.Truncate && !s.opts.Retains[control.Resource] {\n+\t\t\tclear(s.rows[control.Resource])\n+\t\t}\n+\t}\n+\tfor _, table := range s.opts.Resources {\n+\t\tbatches := s.out.BatchesFor(table)\n+\t\tcolumns := []string{\"body\", \"note\"}\n+\t\tif selected, ok := s.columns[table]; ok {\n+\t\t\tcolumns = selected\n+\t\t}\n+\t\tfoldBatches(s.t, s.rows[table], batches[s.applied[table]:], columns)\n+\t\ts.applied[table] = len(batches)\n+\t}\n+}\n+\n+func (s *toastStream) certify(coverage filament.Coverage) {\n+\tmaps.Copy(s.committed, coverage.Positions)\n+\tfor _, table := range coverage.Activated {\n+\t\ts.opts.Membership[table] = filament.ReplicationStreamResourceActive\n+\t}\n+}\n+\n+func (s *toastStream) read() (filament.Coverage, error) {\n+\ts.out.controls = nil\n+\treturn s.session.Read(s.ctx, s.out, filament.Boundary{MaxRecords: 1, MaxWait: 200 * time.Millisecond, MaxAge: 200 * time.Millisecond})\n+}\n+\n+// step reads, lands, certifies and acknowledges one epoch.\n+func (s *toastStream) step() error {\n+\ts.t.Helper()\n+\tcoverage, err := s.read()\n+\tif err != nil || len(coverage.Positions) == 0 {\n+\t\treturn err\n+\t}\n+\ts.land()\n+\ts.certify(coverage)\n+\treturn s.session.Acknowledge(s.ctx, coverage)",
       "path": "tests/integration/connectors/postgres/cdc/toast_test.go",
-      "commit_id": "bc8c3127dbce228f369c519a888fb182db2a13a8",
+      "commit_id": "747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
       "original_commit_id": "1b692b133ed60753fdb216b4df0a2fd77873ff36",
       "user": {
         "login": "coderabbitai[bot]",
@@ -1846,6 +2218,223 @@
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
       "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011351436",
+      "pull_request_review_id": 6452642896,
+      "id": 5011351436,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKrMnjA",
+      "diff_hunk": "@@ -329,7 +329,17 @@ Set these on a pipeline, so two pipelines can read the same connection different\n \n     **TOAST columns**\n \n-    - An update that carries an unchanged TOAST column with no old value is an error. Set `REPLICA IDENTITY FULL` on that table.\n+    PostgreSQL stores a large `text`, `bytea`, `jsonb` or similar value out of line, in the table's TOAST storage. An update that leaves such a value unchanged doesn't write it to WAL. Filament reads it from the row's old version, which WAL carries only under `REPLICA IDENTITY FULL`. Other identities carry the identity's key columns alone, without the `INCLUDE` columns of an identity index.\n+\n+    - Without the value, the update stops the run. A continuous stream stops for every table it carries, retries, and pauses after repeated failures. Filament never writes a null or a guessed value in its place, and its position doesn't move past the update.\n+    - Each CDC run logs a warning with event `postgres.cdc.toast_risk` for every selected table that can meet such an update. It names the table and the selected columns at risk, and for a partitioned table the partitions at risk. A partition outside the table's schema is named with its schema. A table isn't at risk under `REPLICA IDENTITY FULL`, or when the columns that can be stored out of line are all key columns of the identity or left out of the pipeline.\n+    - To prevent it, set `REPLICA IDENTITY FULL` on the table, or leave the large columns out of the pipeline. `FULL` makes every update and delete log the whole old row, which adds WAL on busy tables.\n+    - Each partition of a partitioned table has its own identity. Setting it on the parent doesn't change the partitions, and a partition created later starts with the default. Set `REPLICA IDENTITY FULL` on each partition the warning lists, and on new partitions as you create them.\n+    - An update that changes the primary key and leaves such a value unchanged stops the run the same way unless the table has `REPLICA IDENTITY FULL`.\n+    - A destination that keeps its rows when a table is copied again needs the table's changes from before its copy began. On such a destination an update logged before the copy can stop the stream too. Iceberg empties its table instead and isn't affected.\n+    - Earlier versions of Filament wrote a null in place of the unchanged value when such an update changed the primary key. After you upgrade, a table the warning names that had key changes may still hold those nulls in its destination. Set `REPLICA IDENTITY FULL` on it and resync it to replace them.",
+      "path": "docs/pages/connectors/sources/postgres.mdx",
+      "commit_id": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "original_commit_id": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Data Integrity & Integration** · **Quick win**\n\n**Do not promise replacement for append destinations.**\n\nAn append destination retains its history and receives the copied rows again on resync. The original nulls remain, so this instruction can leave operators believing they repaired the historical data. State this limit and describe the appropriate manual recovery.\n\n<!-- fingerprinting:phantom:triton:okapi -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:504ed01c8b59aa33cdeb5a84 -->\n\n---\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Data Integrity & Integration** · **Quick win**\n\n**Qualify recovery for changes-only streams.**\n\nWith `snapshot_mode=none`, a resync does not plan a baseline, so it cannot replace existing nulls. Explain that this recovery requires a copy and direct operators to a suitable recovery path for changes-only streams.\n\n<!-- fingerprinting:phantom:triton:okapi -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:8d6ac6e9dbfb015665e59589 -->\n\n---\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Data Integrity & Integration** · **Quick win**\n\n**Add a discovery step for tables that were set to FULL before the upgrade.**\n\nLine 340 limits the resync advice to \"a table the warning names.\" The risk query excludes tables with `relreplident = 'f'` (connectors/postgres/source/toast.go:59). A table that received the NULL while it was not `FULL`, and was then set to `FULL` before the upgrade, produces no warning. Its destination keeps the NULL, and the page gives no step that finds it. The prevention step at line 336 recommends this same change, so operators who followed it are the most likely to hit this case.\n\nThe pre-PR decoder took the NULL from the key-only old tuple. The base code keeps the key columns and nulls the rest (base connectors/postgres/source/cdc.go:1204-1206).\n\nCorrection: add a sentence to line 340 that covers tables set to `FULL` after a key change. For example: \"Also resync any table that had a key change while it was not `FULL`, including a table you later set to `FULL`. The warning does not name these tables.\"\n\n<!-- fingerprinting:phantom:triton:mongoose55 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:cee41b0d196281bca2c901fc -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Addressed in commit fe524dc",
+      "created_at": "2026-12-22T03:39:11Z",
+      "updated_at": "2026-12-22T03:49:07Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#discussion_r5011351436",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011351436"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#discussion_r5011351436"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011351436/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": null,
+      "original_line": 340,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 13,
+      "position": 1,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011462202",
+      "pull_request_review_id": 6452775951,
+      "id": 5011462202,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKrTYOg",
+      "diff_hunk": "@@ -329,7 +329,21 @@ Set these on a pipeline, so two pipelines can read the same connection different\n \n     **TOAST columns**\n \n-    - An update that carries an unchanged TOAST column with no old value is an error. Set `REPLICA IDENTITY FULL` on that table.\n+    PostgreSQL stores a large `text`, `bytea`, `jsonb` or similar value out of line, in the table's TOAST storage. An update that leaves such a value unchanged doesn't write it to WAL. Filament reads it from the row's old version, which WAL carries only under `REPLICA IDENTITY FULL`. Other identities carry the identity's key columns alone, without the `INCLUDE` columns of an identity index.\n+\n+    - Without the value, the update stops the run. A continuous stream stops for every table it carries, retries, and pauses after repeated failures. Filament never writes a null or a guessed value in its place, and its position doesn't move past the update.\n+    - Each CDC run logs a warning with event `postgres.cdc.toast_risk` for every selected table that can meet such an update. It names the table and the selected columns at risk, and for a partitioned table the partitions at risk. A partition outside the table's schema is named with its schema. A table isn't at risk under `REPLICA IDENTITY FULL`, or when the columns that can be stored out of line are all key columns of the identity or left out of the pipeline.\n+    - To prevent it, set `REPLICA IDENTITY FULL` on the table, or leave the large columns out of the pipeline. `FULL` makes every update and delete log the whole old row, which adds WAL on busy tables.\n+    - Each partition of a partitioned table has its own identity. Setting it on the parent doesn't change the partitions, and a partition created later starts with the default. Set `REPLICA IDENTITY FULL` on each partition the warning lists, and on new partitions as you create them.\n+    - An update that changes the primary key and leaves such a value unchanged stops the run the same way unless the table has `REPLICA IDENTITY FULL`.\n+    - A destination that keeps its rows when a table is copied again needs the table's changes from before its copy began. On such a destination an update logged before the copy can stop the stream too. Iceberg empties its table instead and isn't affected.\n+    - Earlier versions of Filament wrote a null in place of the unchanged value when such an update changed the primary key. Those nulls stay in the destination after you upgrade.\n+    - The `postgres.cdc.toast_risk` warning names only the tables at risk now. A table may hold such nulls if its primary key changed while it lacked `REPLICA IDENTITY FULL`, even if you set `FULL` before the upgrade and it no longer warns. Check that table's destination rows that may be affected against the source, or against any change history you keep.",
+      "path": "docs/pages/connectors/sources/postgres.mdx",
+      "commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "original_commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Low value**\n\n**Document when the advisory risk check fails.**\n\nLine 335 promises a `postgres.cdc.toast_risk` warning for every at-risk selected table, but a failed risk query instead logs `postgres.cdc.toast_check_failed`, emits no risk warnings, and lets CDC continue. Qualify that promise and mention the failure event alongside the missing-warning guidance here, so operators do not mistake an unsuccessful check for an absence of risk.\n\n<!-- fingerprinting:phantom:triton:mongoose55 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:a528f81afeff42ca27931e2b -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Confirmed as addressed by @sarang109",
+      "created_at": "2026-12-22T03:54:09Z",
+      "updated_at": "2026-12-22T03:56:30Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#discussion_r5011462202",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011462202"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#discussion_r5011462202"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011462202/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": null,
+      "original_line": 341,
+      "side": "RIGHT",
+      "author_association": "NONE",
+      "original_position": 14,
+      "position": 1,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011479471",
+      "pull_request_review_id": 6452798844,
+      "id": 5011479471,
+      "node_id": "PRRC_kwDOTJza_M8AAAABKrUbrw",
+      "diff_hunk": "@@ -329,7 +329,21 @@ Set these on a pipeline, so two pipelines can read the same connection different\n \n     **TOAST columns**\n \n-    - An update that carries an unchanged TOAST column with no old value is an error. Set `REPLICA IDENTITY FULL` on that table.\n+    PostgreSQL stores a large `text`, `bytea`, `jsonb` or similar value out of line, in the table's TOAST storage. An update that leaves such a value unchanged doesn't write it to WAL. Filament reads it from the row's old version, which WAL carries only under `REPLICA IDENTITY FULL`. Other identities carry the identity's key columns alone, without the `INCLUDE` columns of an identity index.\n+\n+    - Without the value, the update stops the run. A continuous stream stops for every table it carries, retries, and pauses after repeated failures. Filament never writes a null or a guessed value in its place, and its position doesn't move past the update.\n+    - Each CDC run logs a warning with event `postgres.cdc.toast_risk` for every selected table that can meet such an update. It names the table and the selected columns at risk, and for a partitioned table the partitions at risk. A partition outside the table's schema is named with its schema. A table isn't at risk under `REPLICA IDENTITY FULL`, or when the columns that can be stored out of line are all key columns of the identity or left out of the pipeline.\n+    - To prevent it, set `REPLICA IDENTITY FULL` on the table, or leave the large columns out of the pipeline. `FULL` makes every update and delete log the whole old row, which adds WAL on busy tables.\n+    - Each partition of a partitioned table has its own identity. Setting it on the parent doesn't change the partitions, and a partition created later starts with the default. Set `REPLICA IDENTITY FULL` on each partition the warning lists, and on new partitions as you create them.\n+    - An update that changes the primary key and leaves such a value unchanged stops the run the same way unless the table has `REPLICA IDENTITY FULL`.\n+    - A destination that keeps its rows when a table is copied again needs the table's changes from before its copy began. On such a destination an update logged before the copy can stop the stream too. Iceberg empties its table instead and isn't affected.\n+    - Earlier versions of Filament wrote a null in place of the unchanged value when such an update changed the primary key. Those nulls stay in the destination after you upgrade.\n+    - The `postgres.cdc.toast_risk` warning names only the tables at risk now. A table may hold such nulls if its primary key changed while it lacked `REPLICA IDENTITY FULL`, even if you set `FULL` before the upgrade and it no longer warns. Check that table's destination rows that may be affected against the source, or against any change history you keep.",
+      "path": "docs/pages/connectors/sources/postgres.mdx",
+      "commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "original_commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "Fixed in 747d1a12. The TOAST section now says the risk check is advisory. If it fails, the run logs `postgres.cdc.toast_check_failed`, names no tables and goes on, and that means the risk is unknown, not absent. The upgrade note says the `toast_risk` warning names tables only when the check succeeds, and the troubleshooting entry carries the same qualification.",
+      "created_at": "2026-12-22T03:56:14Z",
+      "updated_at": "2026-12-22T03:56:14Z",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#discussion_r5011479471",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011479471"
+        },
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#discussion_r5011479471"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments/5011479471/reactions",
+        "total_count": 1,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 1,
+        "eyes": 0
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": null,
+      "original_line": 341,
+      "side": "RIGHT",
+      "in_reply_to_id": 5011462202,
+      "author_association": "CONTRIBUTOR",
+      "original_position": 14,
+      "position": 1,
+      "subject_type": "line",
+      "is_copilot_code_review": false,
+      "copilot_code_review_severity": null,
+      "copilot_code_review_sources": []
     }
   ],
   "comments": [
@@ -1877,8 +2466,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:33:45Z",
-      "updated_at": "2026-12-20T23:36:47Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `bc8c312`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1043/checks?check_run_id=156432750714)",
+      "updated_at": "2026-12-22T03:56:48Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `747d1a1`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1043/checks?check_run_id=157344796668)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894055949/reactions",
@@ -1976,8 +2565,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:33:56Z",
-      "updated_at": "2026-12-20T23:41:29Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `bc8c3`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"bc8c3127dbce228f369c519a888fb182db2a13a8\",\"coveredCommitId\":\"bc8c3127dbce228f369c519a888fb182db2a13a8\",\"kind\":\"reviewed\"} -->\n\nPostgreSQL CDC now stops instead of silently substituting null for unavailable unchanged TOAST values. Affected streams require recovery before processing can continue. No concrete defect remains, but changes to replicated values and key-changing writes warrant moderate merge risk.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now resolves unchanged TOAST values from logged old tuples. If a value is unavailable, the run stops with a position-specific error instead of emitting null. The change adds advisory risk warnings, recovery guidance, and unit and integration coverage.\n\n**Changes: PostgreSQL CDC TOAST handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Resolve unchanged TOAST values** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`|Tuple decoding uses a logged old value for unchanged TOAST fields. If no value is available, it returns an error with the table, column, and WAL position. Key-changing updates check readability before deleting the old row.|\n|**Detect and report TOAST risks** <br> `connectors/postgres/source/toast.go`, `connectors/postgres/source/partitions.go`, `connectors/postgres/source/cdc.go`, `connectors/postgres/source/continuous.go`, `tests/integration/connectors/postgres/cdc/toast_test.go`, `docs/pages/connectors/sources/postgres.mdx`, `docs/pages/how-to/troubleshooting.mdx`|Bounded and continuous runs log advisory warnings for selected tables at risk, including partition-specific risks. Documentation describes the risk and recovery options.|\n|**Test CDC failures and recovery** <br> `tests/integration/connectors/postgres/cdc/toast_test.go`|Integration tests cover missing-value failures, key changes, held stream positions, and recovery through resync, exclusion, or column deselection.|\n|**Verify supervised stream recovery** <br> `tests/integration/pipeline/recovery/toast_test.go`|A pipeline integration test checks resync and continued processing on the same replication stream.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"bc8c3127dbce228f369c519a888fb182db2a13a8\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n**Possibly related issues**\n- [galaxy-io/filament#894](https://github.com/galaxy-io/filament/issues/894) — The PR retains the stop when an unchanged TOAST value has no logged old value and adds warnings and recovery guidance for that case.\n- [galaxy-io/filament#980](https://github.com/galaxy-io/filament/issues/980) — The PR retains the stream stop for missing unchanged TOAST values. It does not implement the proposed quarantine feature.\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title 'fix(postgres): never land null for unchanged TOAST values in CDC' matches the main change. The PR stops CDC from writing NULL for unchanged TOAST values during key-changing updates when the… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title 'fix(postgres): never land null for unchanged TOAST values in CDC' matches the main change. The PR stops CDC from writing NULL for unchanged TOAST values during key-changing updates when the old tuple lacks the value. It stops the run with an error instead, and recovers unchanged TOAST primary-key values from the old tuple. The title is concise, specific, and names the connector and the behavior. It does not cover the new TOAST-risk warning or the docs, which is acceptable.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `aa647adf-e2a0-4bfe-98ee-f7d5c3e0eb52`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 1b692b133ed60753fdb216b4df0a2fd77873ff36 and bc8c3127dbce228f369c519a888fb182db2a13a8.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `tests/integration/connectors/postgres/cdc/toast_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-22T05:04:40Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 747d1a12d3abc24f6f59e36a3eeff32894e7fe04\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `747d1`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"747d1a12d3abc24f6f59e36a3eeff32894e7fe04\",\"coveredCommitId\":\"747d1a12d3abc24f6f59e36a3eeff32894e7fe04\",\"kind\":\"reviewed\"} -->\n\nPostgreSQL CDC now stops when an unchanged TOAST value cannot be recovered instead of writing NULL. Affected pipelines may need configuration changes and resync before progressing. Recovery coverage is substantial, but the change to replicated-record deletion and replacement warrants moderate merge risk under the supplied policy.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now resolves unchanged TOAST values from logged old tuples. If a value is unavailable, the run stops with a position-specific error instead of emitting null. The changes add advisory risk warnings, recovery guidance, and unit and integration tests.\n\n**Changes: PostgreSQL CDC TOAST handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Resolve unchanged TOAST values** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`|Tuple decoding uses a logged old value for unchanged TOAST fields. If no value is available, it returns an error with the table, column, and WAL position. Key-changing updates check readability before deleting the old row.|\n|**Detect and report TOAST risks** <br> `connectors/postgres/source/toast.go`, `connectors/postgres/source/partitions.go`, `connectors/postgres/source/cdc.go`, `connectors/postgres/source/continuous.go`, `tests/integration/connectors/postgres/cdc/toast_test.go`|Bounded and continuous runs log advisory warnings for selected tables at risk, including partition-specific risks. Integration tests check the reported risks.|\n|**Test CDC failures and recovery** <br> `tests/integration/connectors/postgres/cdc/toast_test.go`, `docs/pages/connectors/sources/postgres.mdx`, `docs/pages/how-to/troubleshooting.mdx`|Integration tests cover missing-value failures, key changes, held stream positions, and recovery through resync, exclusion, or column deselection. The documentation describes the risks and recovery options and their limits.|\n|**Verify supervised stream recovery** <br> `tests/integration/pipeline/recovery/toast_test.go`|A pipeline integration test checks resync and continued processing on the same replication stream.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"747d1a12d3abc24f6f59e36a3eeff32894e7fe04\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  PostgreSQL WAL->>CDC decoder: Send update tuples and position\n  CDC decoder->>CDC decoder: Resolve unchanged TOAST value\n  alt Old tuple has a logged value\n    CDC decoder->>Destination: Emit readable row changes\n  else Value is unavailable\n    CDC decoder-->>Stream: Return an error without emitting the row change\n  end\n```\n\n**Possibly related issues**\n- [galaxy-io/filament#894](https://github.com/galaxy-io/filament/issues/894) — The PR adds warnings and recovery guidance for the unchanged-TOAST stream stop. Streaming past the update without `REPLICA IDENTITY FULL` or column deselection remains unresolved.\n- [galaxy-io/filament#980](https://github.com/galaxy-io/filament/issues/980) — The PR retains the stream stop for missing unchanged TOAST values but does not implement the proposed quarantine feature.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#885](https://github.com/galaxy-io/filament/pull/885): The fix's append path passes pos.change, the row-position component that `#885` introduced in cdcPosition for CDC row ordering; the fix relies on that position type.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): never land null for unchanged TOAST values in CDC\" matches the main change. The PR stops the run instead of writing NULL for unchanged TOAST values that cannot be recovered f… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): never land null for unchanged TOAST values in CDC\" matches the main change. The PR stops the run instead of writing NULL for unchanged TOAST values that cannot be recovered from the old tuple. It also adds a TOAST-risk warning, tests, and docs. The title names the Postgres CDC area and the core fix, so it is specific enough for a teammate scanning history. It does not mention the stop-with-error behavior or the new warning, but the summary does not need to cover every detail.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `e3a7c7e0-8fed-4370-ba34-1934b3da360a`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1 and 747d1a12d3abc24f6f59e36a3eeff32894e7fe04.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `docs/pages/connectors/sources/postgres.mdx`\n* `docs/pages/how-to/troubleshooting.mdx`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files skipped from review as they are similar to previous changes: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* docs/pages/connectors/sources/postgres.mdx\n* docs/pages/how-to/troubleshooting.mdx\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894058730/reactions",
@@ -2156,6 +2745,236 @@
           "sub_issues"
         ]
       },
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923827551",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7923827551",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7923827551,
+      "node_id": "IC_kwDOTJza_M8AAAAB2EwDXw",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-21T19:24:27Z",
+      "updated_at": "2026-12-21T19:24:27Z",
+      "body": "Thanks @sarang109, clear PR and the tests are thorough. Two things though:\r\n- Pipelines that silently landed NULL will start failing after the upgrade.\r\n- This and #1044 both touch connectors/postgres/source/cdc.go. I'd suggest #1044 goes first, then please merge main into this one after it lands and check for conflicts.",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923827551/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935915079",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7935915079",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7935915079,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QR0Rw",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:36:38Z",
+      "updated_at": "2026-12-22T03:36:38Z",
+      "body": "Thanks @saloni-eng.\n\n- **Pipelines that landed NULL.** Agreed, that's the intended behaviour change. From now on, such an update stops the run with an error naming the table, column and WAL position, and the troubleshooting entry gives three ways past it. Rows that already landed NULL before the upgrade stay wrong, though, so 7d12e6b3 adds an upgrade note to the TOAST section of the Postgres source page. Any table the `postgres.cdc.toast_risk` warning names, and that had key changes, may still hold those nulls. Set `REPLICA IDENTITY FULL` on it and resync it.\n- **Order with #1044.** Agreed. I test-merged the two branches and they conflict in `connectors/postgres/source/cdc.go`. I'll merge main into this branch once #1044 lands, resolve the conflict and rerun the CDC integration tests.\n",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935915079/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936216822",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7936216822",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7936216822,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QkO9g",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:50:26Z",
+      "updated_at": "2026-12-22T03:50:26Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936216822/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936350729",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7936350729",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7936350729,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QsaCQ",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:56:16Z",
+      "updated_at": "2026-12-22T03:56:16Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936350729/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7937813652",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7937813652",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7937813652,
+      "node_id": "IC_kwDOTJza_M8AAAAB2SFslA",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T05:03:06Z",
+      "updated_at": "2026-12-22T05:03:06Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7937813652/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
       "minimized": null
     }
   ],
@@ -2384,8 +3203,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:33:45Z",
-      "updated_at": "2026-12-20T23:36:47Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `bc8c312`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1043/checks?check_run_id=156432750714)",
+      "updated_at": "2026-12-22T03:56:48Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `747d1a1`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1043/checks?check_run_id=157344796668)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894055949/reactions",
@@ -2505,8 +3324,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:33:56Z",
-      "updated_at": "2026-12-20T23:41:29Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `bc8c3`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"bc8c3127dbce228f369c519a888fb182db2a13a8\",\"coveredCommitId\":\"bc8c3127dbce228f369c519a888fb182db2a13a8\",\"kind\":\"reviewed\"} -->\n\nPostgreSQL CDC now stops instead of silently substituting null for unavailable unchanged TOAST values. Affected streams require recovery before processing can continue. No concrete defect remains, but changes to replicated values and key-changing writes warrant moderate merge risk.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now resolves unchanged TOAST values from logged old tuples. If a value is unavailable, the run stops with a position-specific error instead of emitting null. The change adds advisory risk warnings, recovery guidance, and unit and integration coverage.\n\n**Changes: PostgreSQL CDC TOAST handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Resolve unchanged TOAST values** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`|Tuple decoding uses a logged old value for unchanged TOAST fields. If no value is available, it returns an error with the table, column, and WAL position. Key-changing updates check readability before deleting the old row.|\n|**Detect and report TOAST risks** <br> `connectors/postgres/source/toast.go`, `connectors/postgres/source/partitions.go`, `connectors/postgres/source/cdc.go`, `connectors/postgres/source/continuous.go`, `tests/integration/connectors/postgres/cdc/toast_test.go`, `docs/pages/connectors/sources/postgres.mdx`, `docs/pages/how-to/troubleshooting.mdx`|Bounded and continuous runs log advisory warnings for selected tables at risk, including partition-specific risks. Documentation describes the risk and recovery options.|\n|**Test CDC failures and recovery** <br> `tests/integration/connectors/postgres/cdc/toast_test.go`|Integration tests cover missing-value failures, key changes, held stream positions, and recovery through resync, exclusion, or column deselection.|\n|**Verify supervised stream recovery** <br> `tests/integration/pipeline/recovery/toast_test.go`|A pipeline integration test checks resync and continued processing on the same replication stream.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"bc8c3127dbce228f369c519a888fb182db2a13a8\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n**Possibly related issues**\n- [galaxy-io/filament#894](https://github.com/galaxy-io/filament/issues/894) — The PR retains the stop when an unchanged TOAST value has no logged old value and adds warnings and recovery guidance for that case.\n- [galaxy-io/filament#980](https://github.com/galaxy-io/filament/issues/980) — The PR retains the stream stop for missing unchanged TOAST values. It does not implement the proposed quarantine feature.\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title 'fix(postgres): never land null for unchanged TOAST values in CDC' matches the main change. The PR stops CDC from writing NULL for unchanged TOAST values during key-changing updates when the… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title 'fix(postgres): never land null for unchanged TOAST values in CDC' matches the main change. The PR stops CDC from writing NULL for unchanged TOAST values during key-changing updates when the old tuple lacks the value. It stops the run with an error instead, and recovers unchanged TOAST primary-key values from the old tuple. The title is concise, specific, and names the connector and the behavior. It does not cover the new TOAST-risk warning or the docs, which is acceptable.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `aa647adf-e2a0-4bfe-98ee-f7d5c3e0eb52`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 1b692b133ed60753fdb216b4df0a2fd77873ff36 and bc8c3127dbce228f369c519a888fb182db2a13a8.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `tests/integration/connectors/postgres/cdc/toast_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-22T05:04:40Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 747d1a12d3abc24f6f59e36a3eeff32894e7fe04\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `747d1`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"747d1a12d3abc24f6f59e36a3eeff32894e7fe04\",\"coveredCommitId\":\"747d1a12d3abc24f6f59e36a3eeff32894e7fe04\",\"kind\":\"reviewed\"} -->\n\nPostgreSQL CDC now stops when an unchanged TOAST value cannot be recovered instead of writing NULL. Affected pipelines may need configuration changes and resync before progressing. Recovery coverage is substantial, but the change to replicated-record deletion and replacement warrants moderate merge risk under the supplied policy.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now resolves unchanged TOAST values from logged old tuples. If a value is unavailable, the run stops with a position-specific error instead of emitting null. The changes add advisory risk warnings, recovery guidance, and unit and integration tests.\n\n**Changes: PostgreSQL CDC TOAST handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Resolve unchanged TOAST values** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`|Tuple decoding uses a logged old value for unchanged TOAST fields. If no value is available, it returns an error with the table, column, and WAL position. Key-changing updates check readability before deleting the old row.|\n|**Detect and report TOAST risks** <br> `connectors/postgres/source/toast.go`, `connectors/postgres/source/partitions.go`, `connectors/postgres/source/cdc.go`, `connectors/postgres/source/continuous.go`, `tests/integration/connectors/postgres/cdc/toast_test.go`|Bounded and continuous runs log advisory warnings for selected tables at risk, including partition-specific risks. Integration tests check the reported risks.|\n|**Test CDC failures and recovery** <br> `tests/integration/connectors/postgres/cdc/toast_test.go`, `docs/pages/connectors/sources/postgres.mdx`, `docs/pages/how-to/troubleshooting.mdx`|Integration tests cover missing-value failures, key changes, held stream positions, and recovery through resync, exclusion, or column deselection. The documentation describes the risks and recovery options and their limits.|\n|**Verify supervised stream recovery** <br> `tests/integration/pipeline/recovery/toast_test.go`|A pipeline integration test checks resync and continued processing on the same replication stream.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"747d1a12d3abc24f6f59e36a3eeff32894e7fe04\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  PostgreSQL WAL->>CDC decoder: Send update tuples and position\n  CDC decoder->>CDC decoder: Resolve unchanged TOAST value\n  alt Old tuple has a logged value\n    CDC decoder->>Destination: Emit readable row changes\n  else Value is unavailable\n    CDC decoder-->>Stream: Return an error without emitting the row change\n  end\n```\n\n**Possibly related issues**\n- [galaxy-io/filament#894](https://github.com/galaxy-io/filament/issues/894) — The PR adds warnings and recovery guidance for the unchanged-TOAST stream stop. Streaming past the update without `REPLICA IDENTITY FULL` or column deselection remains unresolved.\n- [galaxy-io/filament#980](https://github.com/galaxy-io/filament/issues/980) — The PR retains the stream stop for missing unchanged TOAST values but does not implement the proposed quarantine feature.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#885](https://github.com/galaxy-io/filament/pull/885): The fix's append path passes pos.change, the row-position component that `#885` introduced in cdcPosition for CDC row ordering; the fix relies on that position type.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): never land null for unchanged TOAST values in CDC\" matches the main change. The PR stops the run instead of writing NULL for unchanged TOAST values that cannot be recovered f… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): never land null for unchanged TOAST values in CDC\" matches the main change. The PR stops the run instead of writing NULL for unchanged TOAST values that cannot be recovered from the old tuple. It also adds a TOAST-risk warning, tests, and docs. The title names the Postgres CDC area and the core fix, so it is specific enough for a teammate scanning history. It does not mention the stop-with-error behavior or the new warning, but the summary does not need to cover every detail.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `e3a7c7e0-8fed-4370-ba34-1934b3da360a`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1 and 747d1a12d3abc24f6f59e36a3eeff32894e7fe04.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `docs/pages/connectors/sources/postgres.mdx`\n* `docs/pages/how-to/troubleshooting.mdx`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files skipped from review as they are similar to previous changes: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* docs/pages/connectors/sources/postgres.mdx\n* docs/pages/how-to/troubleshooting.mdx\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894058730/reactions",
@@ -2995,17 +3814,767 @@
         "verified_at": null
       },
       "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923827551",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7923827551",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7923827551,
+      "node_id": "IC_kwDOTJza_M8AAAAB2EwDXw",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-21T19:24:27Z",
+      "updated_at": "2026-12-21T19:24:27Z",
+      "body": "Thanks @sarang109, clear PR and the tests are thorough. Two things though:\r\n- Pipelines that silently landed NULL will start failing after the upgrade.\r\n- This and #1044 both touch connectors/postgres/source/cdc.go. I'd suggest #1044 goes first, then please merge main into this one after it lands and check for conflicts.",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923827551/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40162551198,
+      "node_id": "MEE_lADOTJza_M8AAAABqbkAMs8AAAAJWd_lng",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40162551198",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-21T19:24:30Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40162551556,
+      "node_id": "SE_lADOTJza_M8AAAABqbkAMs8AAAAJWd_nBA",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40162551556",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "subscribed",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-21T19:24:30Z",
+      "performed_via_github_app": null
+    },
+    {
+      "sha": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "node_id": "C_kwDOTJza_NoAKDdkMTJlNmIzZmVlODNiZGEwMWI0MWUxYzAyZjhjMjNjNWY3ZWQwNTE",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "html_url": "https://github.com/galaxy-io/filament/commit/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T03:35:35Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T03:35:35Z"
+      },
+      "tree": {
+        "sha": "552b53b8d6554d6bde1a7aceccfcf6675b4d6ea5",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/552b53b8d6554d6bde1a7aceccfcf6675b4d6ea5"
+      },
+      "message": "docs(postgres): tell upgrading users to resync tables that landed TOAST nulls",
+      "parents": [
+        {
+          "sha": "bc8c3127dbce228f369c519a888fb182db2a13a8",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/bc8c3127dbce228f369c519a888fb182db2a13a8",
+          "html_url": "https://github.com/galaxy-io/filament/commit/bc8c3127dbce228f369c519a888fb182db2a13a8"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935915079",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7935915079",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7935915079,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QR0Rw",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:36:38Z",
+      "updated_at": "2026-12-22T03:36:38Z",
+      "body": "Thanks @saloni-eng.\n\n- **Pipelines that landed NULL.** Agreed, that's the intended behaviour change. From now on, such an update stops the run with an error naming the table, column and WAL position, and the troubleshooting entry gives three ways past it. Rows that already landed NULL before the upgrade stay wrong, though, so 7d12e6b3 adds an upgrade note to the TOAST section of the Postgres source page. Any table the `postgres.cdc.toast_risk` warning names, and that had key changes, may still hold those nulls. Set `REPLICA IDENTITY FULL` on it and resync it.\n- **Order with #1044.** Agreed. I test-merged the two branches and they conflict in `connectors/postgres/source/cdc.go`. I'll merge main into this branch once #1044 lands, resolve the conflict and rerun the CDC integration tests.\n",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935915079/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40208304336,
+      "node_id": "MEE_lADOTJza_M8AAAABqbkAMs8AAAAJXJoI0A",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40208304336",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T03:36:39Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40208304539,
+      "node_id": "SE_lADOTJza_M8AAAABqbkAMs8AAAAJXJoJmw",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40208304539",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "subscribed",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T03:36:39Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 6452642896,
+      "node_id": "PRR_kwDOTJza_M8AAAABgJuEUA",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /><img width=\"37\" height=\"16\" alt=\"Minor\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /></picture></sub> · 3</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/runs/9a6663b8-5a86-4895-b77b-04b5d89cea4e/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-504ed01c8b59aa33cdeb5a84\">Do not promise replacement for append destinations.</a><!-- actionable-inline:2ef8524d64cd797232c3de2c2bd9b7c1b001eec594bcb6d01087d5095e658962 --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/runs/9a6663b8-5a86-4895-b77b-04b5d89cea4e/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-8d6ac6e9dbfb015665e59589\">Qualify recovery for changes-only streams.</a><!-- actionable-inline:dd2a054a73c7dbdf39ea027d777d40bf3309f5764f1a2d8a6a0bce7f0196c070 --></li>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051/runs/9a6663b8-5a86-4895-b77b-04b5d89cea4e/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-cee41b0d196281bca2c901fc\">Add a discovery step for tables that were set to FULL before the upgrade.</a><!-- actionable-inline:f29bd19b52b9b1fb0fcb25712a9d52c284dcf24f97781bcd30ec589fe8139196 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `9a6663b8-5a86-4895-b77b-04b5d89cea4e`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between bc8c3127dbce228f369c519a888fb182db2a13a8 and 7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</summary>\n<dl>\n<dd>\n<br>\n\n* `docs/pages/connectors/sources/postgres.mdx`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=477715c6-b9dc-4bce-a95f-4b87d55d7175 attempt=6556b7ce-bc1d-4f5b-b4a0-8878248d3a50 batch=1/1 -->",
+      "commit_id": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452642896",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452642896"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "submitted_at": "2026-12-22T03:39:11Z",
+      "updated_at": "2026-12-22T03:39:11Z",
+      "author_association": "NONE",
+      "event": "reviewed"
+    },
+    {
+      "sha": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "node_id": "C_kwDOTJza_NoAKGZlNTI0ZGNkZmNiNzFhYzViMzE4NzFkZGNjM2E5ZDVhZTBkMDcxYzE",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "html_url": "https://github.com/galaxy-io/filament/commit/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T03:48:56Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T03:48:56Z"
+      },
+      "tree": {
+        "sha": "482cb38d86d0d2bb72e6d42e83278b7b82ef3f58",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/482cb38d86d0d2bb72e6d42e83278b7b82ef3f58"
+      },
+      "message": "docs(postgres): qualify TOAST null recovery by destination and snapshot mode",
+      "parents": [
+        {
+          "sha": "7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051",
+          "html_url": "https://github.com/galaxy-io/filament/commit/7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936216822",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7936216822",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7936216822,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QkO9g",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:50:26Z",
+      "updated_at": "2026-12-22T03:50:26Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936216822/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40209413967,
+      "node_id": "MEE_lADOTJza_M8AAAABqbkAMs8AAAAJXKr3Tw",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40209413967",
+      "actor": {
+        "login": "coderabbitai",
+        "id": 132028505,
+        "node_id": "O_kgDOB96YWQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai",
+        "html_url": "https://github.com/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai/followers",
+        "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai/repos",
+        "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T03:50:27Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 6452775951,
+      "node_id": "PRR_kwDOTJza_M8AAAABgJ2MDw",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /><img width=\"37\" height=\"16\" alt=\"Minor\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/minor.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1043/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1/runs/c054776e-1d3e-49b2-8d5b-73def24cc5aa/files?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment&amp;file=docs%2Fpages%2Fconnectors%2Fsources%2Fpostgres.mdx#finding-a528f81afeff42ca27931e2b\">Document when the advisory risk check fails.</a><!-- actionable-inline:906ef8d043fb647a616f95bcd9a629127b2970428441bec44bda06ee2001ab31 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `c054776e-1d3e-49b2-8d5b-73def24cc5aa`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 7d12e6b3fee83bda01b41e1c02f8c23c5f7ed051 and fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</summary>\n<dl>\n<dd>\n<br>\n\n* `docs/pages/connectors/sources/postgres.mdx`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=37cba419-e1e7-45fa-8ad8-47d006b081c5 attempt=ca15ba47-98c6-42b8-aa5d-e9d27d8680fe batch=1/1 -->",
+      "commit_id": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452775951",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1043",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1043#pullrequestreview-6452775951"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1043"
+        }
+      },
+      "submitted_at": "2026-12-22T03:54:09Z",
+      "updated_at": "2026-12-22T03:54:09Z",
+      "author_association": "NONE",
+      "event": "reviewed"
+    },
+    {
+      "sha": "747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+      "node_id": "C_kwDOTJza_NoAKDc0N2QxYTEyZDNhYmMyNGY2ZjU5ZTM2YTNlZWZmMzI4OTRlN2ZlMDQ",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+      "html_url": "https://github.com/galaxy-io/filament/commit/747d1a12d3abc24f6f59e36a3eeff32894e7fe04",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T03:56:11Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T03:56:11Z"
+      },
+      "tree": {
+        "sha": "a43655c460e1495bf43ccbdb290a3dbdf5332397",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/a43655c460e1495bf43ccbdb290a3dbdf5332397"
+      },
+      "message": "docs(postgres): say a failed TOAST risk check leaves the risk unknown",
+      "parents": [
+        {
+          "sha": "fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1",
+          "html_url": "https://github.com/galaxy-io/filament/commit/fe524dcdfcb71ac5b31871ddcc3a9d5ae0d071c1"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936350729",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7936350729",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7936350729,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QsaCQ",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:56:16Z",
+      "updated_at": "2026-12-22T03:56:16Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7936350729/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40209963417,
+      "node_id": "MEE_lADOTJza_M8AAAABqbkAMs8AAAAJXLNZmQ",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40209963417",
+      "actor": {
+        "login": "coderabbitai",
+        "id": 132028505,
+        "node_id": "O_kgDOB96YWQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai",
+        "html_url": "https://github.com/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai/followers",
+        "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai/repos",
+        "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T03:56:18Z",
+      "performed_via_github_app": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7937813652",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1043#issuecomment-7937813652",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1043",
+      "id": 7937813652,
+      "node_id": "IC_kwDOTJza_M8AAAAB2SFslA",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T05:03:06Z",
+      "updated_at": "2026-12-22T05:03:06Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7937813652/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40215482286,
+      "node_id": "MEE_lADOTJza_M8AAAABqbkAMs8AAAAJXQePrg",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40215482286",
+      "actor": {
+        "login": "coderabbitai",
+        "id": 132028505,
+        "node_id": "O_kgDOB96YWQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai",
+        "html_url": "https://github.com/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai/followers",
+        "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai/repos",
+        "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T05:03:08Z",
+      "performed_via_github_app": null
     }
   ],
   "stats": {
-    "my_comments": 1,
-    "my_reviews": 3,
-    "my_inline_comments": 3,
-    "mentions_of_me": 0,
+    "my_comments": 5,
+    "my_reviews": 4,
+    "my_inline_comments": 4,
+    "mentions_of_me": 2,
     "i_am_author": true,
     "participants": [
       "coderabbitai[bot]",
       "mintlify[bot]",
+      "saloni-eng",
       "sarang109"
     ]
   }

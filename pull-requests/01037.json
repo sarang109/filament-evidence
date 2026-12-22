@@ -15,7 +15,7 @@
     "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1037/comments",
     "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
     "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037/comments",
-    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/46a294702dbf309e3ec5a24c48d62a66b4901355",
     "number": 1037,
     "state": "open",
     "locked": false,
@@ -41,15 +41,15 @@
       "user_view_type": "public",
       "site_admin": false
     },
-    "body": "## Summary\n\n- Add opt-in row quarantine for bounded PostgreSQL and Iceberg runs. A positive `max_quarantined_rows_per_resource` enables quarantine. The default of `0` preserves existing failure behavior.\n- Store rejected rows in the destination’s `_filament_quarantine` table with the row payload, primary key when available, and rejection reason.\n- Advance checkpoints only after quarantine entries are durable. Deduplicate replayed entries with stable IDs and verify integrity against the rows written to the target table.\n- Report quarantine counts by resource and reason in run details, metrics, and completion webhooks.\n- Record the stream sequence of each run's saved outcome in a new `runs.outcome_seq` column, so a retried completion keeps its totals and quarantine summary and is counted once. A late reaper failure no longer replaces an outcome the worker already saved. Adds migrations `00018_run_outcome_seq.sql` for PostgreSQL and `00013_run_outcome_seq.sql` for SQLite. Existing runs start at `0`.\n- Keep the in-process event bus in order for consumers with `MaxInFlight: 1`, such as the tracker. A fact that fails is retried before any later one is delivered, as NATS already does.\n\nContinuous and CDC quarantine are follow-up work.\n\n## Validation\n\n- [x] Completed two code review passes and addressed the findings.\n- [x] Passed Go unit tests, targeted race tests, lint, and Docker end-to-end tests.\n- [x] Ran the GitHub Actions `build` job locally with `act`. Both the Linux AMD64 build and the CGO worker build passed.\n- [x] The SQL Server sink, source and CDC integration suites pass, locally and in CI.\n- [x] Tested retried, late and out-of-order run outcomes in the tracker, and serial redelivery on both the in-process bus and a real NATS server.\n\nRefs #980\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n  * Bounded Iceberg and PostgreSQL runs can quarantine invalid destination rows with a configurable per-resource limit. Valid rows continue to be written, while rejected rows are recorded for review.\n  * Run status, notifications, and metrics report quarantined row counts and reasons. Totals persist across pauses and resumes, with per-run changes also reported.\n  * Serial event-bus subscriptions preserve message order while retrying unsettled messages.\n* **Bug Fixes**\n  * Invalid decimal values and PostgreSQL text values are rejected. Unsupported quarantine configurations are rejected, and run outcomes are more reliably preserved across retries and out-of-order events.\n* **Documentation**\n  * Added guidance on quarantine behavior, limits, supported run types, and reporting.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->",
+    "body": "## Summary\n\n- Add opt-in row quarantine for bounded PostgreSQL and Iceberg runs. A positive `max_quarantined_rows_per_resource` enables quarantine. The default of `0` preserves existing failure behavior.\n- Store rejected rows in the destination’s `_filament_quarantine` table with the row payload, primary key when available, and rejection reason.\n- Advance checkpoints only after quarantine entries are durable. Deduplicate replayed entries with stable IDs and verify integrity against the rows written to the target table.\n- Report quarantine counts by resource and reason in run details, metrics, and completion webhooks.\n- Record the stream sequence of each run's saved outcome in a new `runs.outcome_seq` column, so a retried completion keeps its totals and quarantine summary and is counted once. A late reaper failure no longer replaces an outcome the worker already saved. Adds migrations `00018_run_outcome_seq.sql` for PostgreSQL and `00013_run_outcome_seq.sql` for SQLite. Existing runs start at `0`.\n- Keep the in-process event bus in order for consumers with `MaxInFlight: 1`, such as the tracker. A fact that fails is retried before any later one is delivered, as NATS already does.\n\nContinuous and CDC quarantine are follow-up work.\n\n## Validation\n\n- [x] Completed two code review passes and addressed the findings.\n- [x] Passed Go unit tests, targeted race tests, lint, and Docker end-to-end tests.\n- [x] Ran the GitHub Actions `build` job locally with `act`. Both the Linux AMD64 build and the CGO worker build passed.\n- [x] The SQL Server sink, source and CDC integration suites pass, locally and in CI.\n- [x] Tested retried, late and out-of-order run outcomes in the tracker, and serial redelivery on both the in-process bus and a real NATS server.\n\nRefs #980\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n  * Added opt-in row quarantine for bounded runs using Iceberg and PostgreSQL sinks. Invalid rows can be stored separately while valid rows continue through the pipeline; configure a per-resource limit to control how many rows are quarantined.\n  * Run details, webhooks, and metrics now report quarantined row totals and changes, including across resumed and partial runs.\n  * Added serial in-process message delivery to preserve ordering while messages are retried.\n* **Documentation**\n  * Updated guides with quarantine configuration, behavior, reporting, and limitations.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->",
     "labels": [],
     "milestone": null,
     "active_lock_reason": null,
     "created_at": "2026-12-19T23:28:56Z",
-    "updated_at": "2026-12-21T15:42:36Z",
+    "updated_at": "2026-12-22T15:33:19Z",
     "closed_at": null,
     "merged_at": null,
-    "merge_commit_sha": "49c9403a1c1f8a95b1f763ae969971aa87c18332",
+    "merge_commit_sha": "6dc59d42e23caeca32ef05021a5e7d3f51ed7921",
     "assignee": null,
     "assignees": [],
     "requested_reviewers": [],
@@ -100,7 +100,7 @@
         "watchers": 0,
         "open_issues_count": 0,
         "open_issues": 0,
-        "size": 31911,
+        "size": 31774,
         "default_branch": "main",
         "has_issues": false,
         "has_projects": true,
@@ -109,7 +109,7 @@
         "has_downloads": false,
         "has_discussions": false,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-21T04:19:22Z",
+        "pushed_at": "2026-12-22T15:28:24Z",
         "created_at": "2026-12-15T17:21:43Z",
         "updated_at": "2026-12-15T18:56:52Z",
         "allow_forking": true,
@@ -166,7 +166,7 @@
         "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
         "svn_url": "https://github.com/sarang109/filament"
       },
-      "sha": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+      "sha": "46a294702dbf309e3ec5a24c48d62a66b4901355",
       "user": {
         "login": "sarang109",
         "id": 51379541,
@@ -248,9 +248,9 @@
         "stargazers_count": 384,
         "watchers_count": 384,
         "watchers": 384,
-        "open_issues_count": 128,
-        "open_issues": 128,
-        "size": 32705,
+        "open_issues_count": 131,
+        "open_issues": 131,
+        "size": 33052,
         "default_branch": "main",
         "has_issues": true,
         "has_projects": true,
@@ -259,7 +259,7 @@
         "has_downloads": false,
         "has_discussions": true,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-21T17:00:31Z",
+        "pushed_at": "2026-12-22T15:45:57Z",
         "created_at": "2026-06-30T18:01:23Z",
         "updated_at": "2026-12-20T14:07:42Z",
         "allow_forking": true,
@@ -316,7 +316,7 @@
         "hooks_url": "https://api.github.com/repos/galaxy-io/filament/hooks",
         "svn_url": "https://github.com/galaxy-io/filament"
       },
-      "sha": "35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+      "sha": "34e05f2a903046c8b55d642061eb197b149fc532",
       "user": {
         "login": "galaxy-io",
         "id": 185579460,
@@ -347,7 +347,7 @@
         "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1037/commits"
       },
       "statuses": {
-        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/2a0b97061b7bbca8416e9b4119b834ca45d4a018"
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/46a294702dbf309e3ec5a24c48d62a66b4901355"
       },
       "html": {
         "href": "https://github.com/galaxy-io/filament/pull/1037"
@@ -369,14 +369,14 @@
     "auto_merge": null,
     "draft": false,
     "merged": false,
-    "mergeable": null,
-    "rebaseable": null,
-    "mergeable_state": "unknown",
+    "mergeable": true,
+    "rebaseable": false,
+    "mergeable_state": "behind",
     "merged_by": null,
-    "comments": 15,
+    "comments": 19,
     "review_comments": 28,
     "maintainer_can_modify": true,
-    "commits": 11,
+    "commits": 13,
     "additions": 3381,
     "deletions": 216,
     "changed_files": 70
@@ -1283,6 +1283,175 @@
           "html_url": "https://github.com/galaxy-io/filament/commit/f823489dcd2fa48142d412df7cafb12389d68486"
         }
       ]
+    },
+    {
+      "sha": "a767c5970af6337b16c34b5d7aee5122afd38d97",
+      "node_id": "C_kwDOWUuD89oAKGE3NjdjNTk3MGFmNjMzN2IxNmMzNGI1ZDdhZWU1MTIyYWZkMzhkOTc",
+      "commit": {
+        "author": {
+          "name": "Leon Kozlowski",
+          "email": "leon@getgalaxy.io",
+          "date": "2026-12-22T14:38:19Z"
+        },
+        "committer": {
+          "name": "GitHub",
+          "email": "noreply@github.com",
+          "date": "2026-12-22T14:38:19Z"
+        },
+        "message": "Merge branch 'main' into feat/row-quarantine-980",
+        "tree": {
+          "sha": "ae594e2d8126879f89864710bdbe1eb158da5b91",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/ae594e2d8126879f89864710bdbe1eb158da5b91"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/a767c5970af6337b16c34b5d7aee5122afd38d97",
+        "comment_count": 0,
+        "verification": {
+          "verified": true,
+          "reason": "valid",
+          "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrKotbCRC1aQ7uu5UhlAAACicQAHfLpWbVtvQutpIoBMXa/2U6\ndIFj5f6lXbRyrCbWdB0HSkZXH4Ld6i/W+6cJ6wXiACD1uI23AL2BUf0kMLGsVyUp\niTHqNNruXRl38SIFfKFVVOCM9EXy9Hka7eOtDJVcomvX+C4vp7UAscf9wTgwVVl8\nRXynRTxPXNG3jKzhuijyPyUHDuABP/0rv6mhgNyCfsjWf62GEgfqmiiXO7pJks7Q\nRHPJvenkgK3YSjcObipk/J5MFisDB8RomJJ58wc+JQH1Ko8IAUyfciF5aOC6Mz3G\neFr+pePuLSnBGgahStGfml8ebDKYNPh5Qy9QZ0bLR0Oqt2H0Bfks14Xk+WyThFQ5\n9h3GXUb86f+L8Uicdqs2WUcHEq54iCeKPtYshT3jjKJoC8AcqrhzUQUcO5Q0MRhx\nnDdzQdMnChfWFfTFuYMTVBZ8HISluGyEGb++ZJ2kJkJHHGMZWrlWZumFZUAYEek2\norZDPTUIa3FL2WZxYcenyqlTd5BJo5Ui/KImcqQvsd0xGcXnkg29ThbY1xPBAqCf\nO4zv7bNUW4Rgap2nNR4AmZEjpQFlspL2KnE1pLGaV8WJ8OXeNmRm2axek+IQZL/e\nQD+mhYI+F2H4Dw+F0SzpvuHBIpvDyUwco/0SQr2AXkKcm0AQ/RVmGUulVZALD4Tt\n2myMUkq836CDVRqBBaoC\n=EYCr\n-----END PGP SIGNATURE-----\n",
+          "payload": "tree ae594e2d8126879f89864710bdbe1eb158da5b91\nparent 2a0b97061b7bbca8416e9b4119b834ca45d4a018\nparent 34e05f2a903046c8b55d642061eb197b149fc532\nauthor Leon Kozlowski <leon@getgalaxy.io> 1797950299 -0500\ncommitter GitHub <noreply@github.com> 1797950299 -0500\n\nMerge branch 'main' into feat/row-quarantine-980",
+          "verified_at": "2026-12-22T14:38:19Z"
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/a767c5970af6337b16c34b5d7aee5122afd38d97",
+      "html_url": "https://github.com/galaxy-io/filament/commit/a767c5970af6337b16c34b5d7aee5122afd38d97",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/a767c5970af6337b16c34b5d7aee5122afd38d97/comments",
+      "author": {
+        "login": "leonkozlowski",
+        "id": 24438337,
+        "node_id": "MDQ6VXNlcjI0NDM4MzM3",
+        "avatar_url": "https://avatars.githubusercontent.com/u/24438337?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/leonkozlowski",
+        "html_url": "https://github.com/leonkozlowski",
+        "followers_url": "https://api.github.com/users/leonkozlowski/followers",
+        "following_url": "https://api.github.com/users/leonkozlowski/following{/other_user}",
+        "gists_url": "https://api.github.com/users/leonkozlowski/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/leonkozlowski/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/leonkozlowski/subscriptions",
+        "organizations_url": "https://api.github.com/users/leonkozlowski/orgs",
+        "repos_url": "https://api.github.com/users/leonkozlowski/repos",
+        "events_url": "https://api.github.com/users/leonkozlowski/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/leonkozlowski/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "web-flow",
+        "id": 19864447,
+        "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+        "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/web-flow",
+        "html_url": "https://github.com/web-flow",
+        "followers_url": "https://api.github.com/users/web-flow/followers",
+        "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+        "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+        "organizations_url": "https://api.github.com/users/web-flow/orgs",
+        "repos_url": "https://api.github.com/users/web-flow/repos",
+        "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/web-flow/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+          "html_url": "https://github.com/galaxy-io/filament/commit/2a0b97061b7bbca8416e9b4119b834ca45d4a018"
+        },
+        {
+          "sha": "34e05f2a903046c8b55d642061eb197b149fc532",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/34e05f2a903046c8b55d642061eb197b149fc532",
+          "html_url": "https://github.com/galaxy-io/filament/commit/34e05f2a903046c8b55d642061eb197b149fc532"
+        }
+      ]
+    },
+    {
+      "sha": "46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "node_id": "C_kwDOWUuD89oAKDQ2YTI5NDcwMmRiZjMwOWUzZWM1YTI0YzQ4ZDYyYTY2YjQ5MDEzNTU",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T15:28:22Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-22T15:28:22Z"
+        },
+        "message": "fix(datastore): renumber quarantine migrations after usage data\n\nMain added usage_data at Postgres 17 and SQLite 12, the versions the\nquarantine migrations used. Goose refused the duplicates and the\nmigration lint required contiguous versions.\n\nMove run_quarantine and run_outcome_seq after usage_data (Postgres 18\nand 19, SQLite 13 and 14) with their SQL unchanged, and move the\noutcome migration test's cutoff so it still upgrades a schema without\noutcome_seq.",
+        "tree": {
+          "sha": "63a26bdc7dfa49fd41c42f9df65241507358aa47",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/63a26bdc7dfa49fd41c42f9df65241507358aa47"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/46a294702dbf309e3ec5a24c48d62a66b4901355",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "html_url": "https://github.com/galaxy-io/filament/commit/46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/46a294702dbf309e3ec5a24c48d62a66b4901355/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "a767c5970af6337b16c34b5d7aee5122afd38d97",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/a767c5970af6337b16c34b5d7aee5122afd38d97",
+          "html_url": "https://github.com/galaxy-io/filament/commit/a767c5970af6337b16c34b5d7aee5122afd38d97"
+        }
+      ]
     }
   ],
   "files": [
@@ -1365,13 +1534,13 @@
       "deletions": 0
     },
     {
-      "filename": "datastore/postgres/migrations/00017_run_quarantine.sql",
+      "filename": "datastore/postgres/migrations/00018_run_quarantine.sql",
       "status": "added",
       "additions": 5,
       "deletions": 0
     },
     {
-      "filename": "datastore/postgres/migrations/00018_run_outcome_seq.sql",
+      "filename": "datastore/postgres/migrations/00019_run_outcome_seq.sql",
       "status": "added",
       "additions": 5,
       "deletions": 0
@@ -1407,13 +1576,13 @@
       "deletions": 0
     },
     {
-      "filename": "datastore/sqlite/migrations/00012_run_quarantine.sql",
+      "filename": "datastore/sqlite/migrations/00013_run_quarantine.sql",
       "status": "added",
       "additions": 5,
       "deletions": 0
     },
     {
-      "filename": "datastore/sqlite/migrations/00013_run_outcome_seq.sql",
+      "filename": "datastore/sqlite/migrations/00014_run_outcome_seq.sql",
       "status": "added",
       "additions": 5,
       "deletions": 0
@@ -2589,6 +2758,48 @@
       },
       "submitted_at": "2026-12-20T18:26:07Z",
       "commit_id": "f823489dcd2fa48142d412df7cafb12389d68486"
+    },
+    {
+      "id": 6463064848,
+      "node_id": "PRR_kwDOTJza_M8AAAABgTqLEA",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/nitpick-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/nitpick.svg\" /><img width=\"46\" height=\"16\" alt=\"Nitpick\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/nitpick.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><div><strong>Assert the legacy quarantine list in this migration test.</strong></div>\n<div><code>datastore/sqlite/run_outcome_test.go</code>, lines <code>61–63</code> · <strong>Maintainability &amp; Code Quality</strong> · <strong>Trivial</strong> · <strong>Quick win</strong></div>\n<div>The test covers only <code>outcome_seq</code> for a legacy paused run. The quarantine migration adds <code>quarantined</code> with a <code>&apos;[]&apos;</code> default, but no assertion checks that a legacy run loads with an empty quarantine list. A regression in that default or in the decoder would pass this test. Add one assertion on the loaded quarantine summary, next to the existing status and sequence check, so the test covers both migrations it is meant to cover. Keep the existing <code>OutcomeSeq</code> assertion unchanged.</div>\n<div>As per coding guidelines, the migration files must stay append-only; this test change does not edit any migration.</div>\n<!-- cr-comment:v1:39f8c50211e5c75eeed65931 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `240fb07a-67c1-48f0-9382-170e3c589c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 2a0b97061b7bbca8416e9b4119b834ca45d4a018 and 46a294702dbf309e3ec5a24c48d62a66b4901355.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-minus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-minus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files ignored due to path filters: 1</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/iceberg/go.sum` is excluded by `!**/*.sum`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 5</summary>\n<dl>\n<dd>\n<br>\n\n* `datastore/postgres/migrations/00018_run_quarantine.sql`\n* `datastore/postgres/migrations/00019_run_outcome_seq.sql`\n* `datastore/sqlite/migrations/00013_run_quarantine.sql`\n* `datastore/sqlite/migrations/00014_run_outcome_seq.sql`\n* `datastore/sqlite/run_outcome_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=6d3b9e3f-2dbe-4731-b0f0-f14a0a1f1da7 attempt=a2116c33-84d6-4656-af4b-3690531849a1 batch=1/1 -->",
+      "state": "COMMENTED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#pullrequestreview-6463064848",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1037",
+      "author_association": "NONE",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1037#pullrequestreview-6463064848"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1037"
+        }
+      },
+      "submitted_at": "2026-12-22T15:33:16Z",
+      "commit_id": "46a294702dbf309e3ec5a24c48d62a66b4901355"
     }
   ],
   "review_comments": [
@@ -3973,7 +4184,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKayVWg",
       "diff_hunk": "@@ -213,6 +185,51 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {\n \treturn err\n }\n \n+// foldTerminal promotes checkpoints and persists the terminal state before\n+// advancing the dedup mark, so a redelivery can retry an incomplete fold. The\n+// saved run, not the mark, says whether the fact is still to be folded, because\n+// a later fact can advance the mark past a fold that failed.\n+func (m *Module) foldTerminal(ctx context.Context, f events.Fact, seq uint64, pipeline, status string) error {\n+\tstate, err := m.ds.LoadRun(ctx, f.Tenant, f.Run)\n+\tif err != nil && !errors.Is(err, filament.ErrNotFound) {\n+\t\treturn err\n+\t}\n+\tif _, failure := f.Data.(events.RunFailedEvent); settled(state, seq, failure) {\n+\t\tm.logDuplicate(f, seq)\n+\t} else {\n+\t\tif err := m.applyWithSeq(ctx, f, seq); err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\t// Counted once the run is saved, so a failed mark write cannot lose it.\n+\t\tm.observeRowQuarantine(ctx, pipeline, f.Data)\n+\t\tif m.log != nil {\n+\t\t\tm.log.Info(\"run terminal state persisted\",\n+\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"tracker.run.terminal_persisted\"},\n+\t\t\t\tfilament.Field{Key: \"tenant_id\", Value: string(f.Tenant)},\n+\t\t\t\tfilament.Field{Key: \"run_id\", Value: string(f.Run)},\n+\t\t\t\tfilament.Field{Key: \"status\", Value: status})\n+\t\t}\n+\t}\n+\t_, err = m.advance(ctx, f.Tenant, f.Run, seq)",
       "path": "internal/modules/tracker/tracker.go",
-      "commit_id": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+      "commit_id": "46a294702dbf309e3ec5a24c48d62a66b4901355",
       "original_commit_id": "cf00da3a9d31643f5a461c10cbf7b4b5c7d090f0",
       "user": {
         "login": "coderabbitai[bot]",
@@ -4262,7 +4473,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKa0KcA",
       "diff_hunk": "@@ -213,6 +185,51 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {\n \treturn err\n }\n \n+// foldTerminal promotes checkpoints and persists the terminal state before\n+// advancing the dedup mark, so a redelivery can retry an incomplete fold. The\n+// saved run, not the mark, says whether the fact is still to be folded, because\n+// a later fact can advance the mark past a fold that failed.\n+func (m *Module) foldTerminal(ctx context.Context, f events.Fact, seq uint64, pipeline, status string) error {\n+\tstate, err := m.ds.LoadRun(ctx, f.Tenant, f.Run)\n+\tif err != nil && !errors.Is(err, filament.ErrNotFound) {\n+\t\treturn err\n+\t}\n+\tif _, failure := f.Data.(events.RunFailedEvent); settled(state, seq, failure) {\n+\t\tm.logDuplicate(f, seq)\n+\t} else {\n+\t\tif err := m.applyWithSeq(ctx, f, seq); err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\t// Counted once the run is saved, so a failed mark write cannot lose it.\n+\t\tm.observeRowQuarantine(ctx, pipeline, f.Data)\n+\t\tif m.log != nil {\n+\t\t\tm.log.Info(\"run terminal state persisted\",\n+\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"tracker.run.terminal_persisted\"},\n+\t\t\t\tfilament.Field{Key: \"tenant_id\", Value: string(f.Tenant)},\n+\t\t\t\tfilament.Field{Key: \"run_id\", Value: string(f.Run)},\n+\t\t\t\tfilament.Field{Key: \"status\", Value: status})\n+\t\t}\n+\t}\n+\t_, err = m.advance(ctx, f.Tenant, f.Run, seq)",
       "path": "internal/modules/tracker/tracker.go",
-      "commit_id": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+      "commit_id": "46a294702dbf309e3ec5a24c48d62a66b4901355",
       "original_commit_id": "cf00da3a9d31643f5a461c10cbf7b4b5c7d090f0",
       "user": {
         "login": "sarang109",
@@ -4481,7 +4692,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKa05xQ",
       "diff_hunk": "@@ -213,6 +185,51 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {\n \treturn err\n }\n \n+// foldTerminal promotes checkpoints and persists the terminal state before\n+// advancing the dedup mark, so a redelivery can retry an incomplete fold. The\n+// saved run, not the mark, says whether the fact is still to be folded, because\n+// a later fact can advance the mark past a fold that failed.\n+func (m *Module) foldTerminal(ctx context.Context, f events.Fact, seq uint64, pipeline, status string) error {\n+\tstate, err := m.ds.LoadRun(ctx, f.Tenant, f.Run)\n+\tif err != nil && !errors.Is(err, filament.ErrNotFound) {\n+\t\treturn err\n+\t}\n+\tif _, failure := f.Data.(events.RunFailedEvent); settled(state, seq, failure) {\n+\t\tm.logDuplicate(f, seq)\n+\t} else {\n+\t\tif err := m.applyWithSeq(ctx, f, seq); err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\t// Counted once the run is saved, so a failed mark write cannot lose it.\n+\t\tm.observeRowQuarantine(ctx, pipeline, f.Data)\n+\t\tif m.log != nil {\n+\t\t\tm.log.Info(\"run terminal state persisted\",\n+\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"tracker.run.terminal_persisted\"},\n+\t\t\t\tfilament.Field{Key: \"tenant_id\", Value: string(f.Tenant)},\n+\t\t\t\tfilament.Field{Key: \"run_id\", Value: string(f.Run)},\n+\t\t\t\tfilament.Field{Key: \"status\", Value: status})\n+\t\t}\n+\t}\n+\t_, err = m.advance(ctx, f.Tenant, f.Run, seq)",
       "path": "internal/modules/tracker/tracker.go",
-      "commit_id": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+      "commit_id": "46a294702dbf309e3ec5a24c48d62a66b4901355",
       "original_commit_id": "cf00da3a9d31643f5a461c10cbf7b4b5c7d090f0",
       "user": {
         "login": "coderabbitai[bot]",
@@ -4650,8 +4861,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-19T23:29:17Z",
-      "updated_at": "2026-12-20T18:58:03Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 2a0b97061b7bbca8416e9b4119b834ca45d4a018\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>2a0b9</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `2a0b9`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"2a0b97061b7bbca8416e9b4119b834ca45d4a018\",\"coveredCommitId\":\"2a0b97061b7bbca8416e9b4119b834ca45d4a018\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs. The pipeline validates rows, stores rejected-row entries, filters rejected rows before target writes, and carries quarantine counts through run state, events, metrics, and webhooks. Enabled quarantine is rejected for CDC and continuous runs.\n\n**Changes: Bounded row quarantine**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Quarantine contracts and execution limits** <br> `quarantine.go`, `internal/compile/*`, `runner/destinations.go`, `pipeline/control.go`, `connectors/{postgres,iceberg}/sink/spec.go`|Adds quarantine configuration, entry types, and sink interfaces. Compilation and runner setup validate the limit and reject unsupported execution modes or destinations.|\n|**Pipeline filtering and checkpoint metadata** <br> `pipeline/quarantine.go`, `pipeline/writer.go`, `pipeline/inlet.go`, `pipeline/pipeline.go`, `arrowbatch/*`, `pipeline/transform.go`, `pipeline/packer.go`, `runner/runner.go`, `runner/extractor.go`|The pipeline validates rejections, enforces the per-resource limit, writes quarantine entries, and filters rejected rows before applying accepted rows. Row keys, checkpoint metadata, and reshape handling support stable identities across replay.|\n|**PostgreSQL and Iceberg persistence** <br> `connectors/{postgres,iceberg}/sink/*`, `tests/integration/connectors/postgres/evolution/quarantine_test.go`|Both sinks validate supported row values and write quarantine entries. Iceberg commits quarantine jobs separately. Tests cover persistence, commit failures, and replay.|\n|**Run state and outcome handling** <br> `run.go`, `datastore/{postgres,sqlite}/*`, `runner/emitter.go`, `internal/modules/tracker/*`, `eventbus/inproc/inproc.go`, `tests/integration/eventbus/nats/durable_test.go`|Run state persists quarantine summaries and terminal outcome sequences. Tracker and event-bus changes handle terminal fact ordering and redelivery.|\n|**Reporting and documentation** <br> `events/*`, `internal/notifier/*`, `server/convert.go`, `telemetry/catalog.go`, `docs/pages/guides/*`|Completion, partial, and paused events carry summaries and deltas. Tracking, metrics, server output, webhooks, and guides expose quarantine details.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"2a0b97061b7bbca8416e9b4119b834ca45d4a018\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p1\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  Runner->>Pipeline: Process batch\n  Pipeline->>DestinationSink: Validate rows\n  DestinationSink-->>Pipeline: Return rejection indexes\n  Pipeline->>DestinationSink: Write quarantine entries\n  DestinationSink-->>Pipeline: Confirm durable entries\n  Pipeline->>DestinationSink: Apply accepted rows\n  DestinationSink-->>Pipeline: Return write receipt\n  Pipeline-->>Runner: Report batch progress\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#980](https://github.com/galaxy-io/filament/issues/980) — The PR implements bounded-run quarantine, while continuous and CDC quarantine remain deferred.\n- [galaxy-io/filament#892](https://github.com/galaxy-io/filament/issues/892) — The PR quarantines rejected Iceberg rows in bounded runs, but does not change NaN-to-decimal conversion.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#683](https://github.com/galaxy-io/filament/pull/683): The tracker's terminal completion path skips uncommitted failed resources introduced by `#683`'s failed-resource isolation; this PR's quarantine work builds on that run outcome handling.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`, `migrations`\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a `_filament_… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a `_filament_quarantine` table. The title is short, specific, and uses a conventional commit prefix.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `05e59032-56fb-4d32-8540-31c85009bae7`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between f823489dcd2fa48142d412df7cafb12389d68486 and 2a0b97061b7bbca8416e9b4119b834ca45d4a018.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 5</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `eventbus/inproc/inproc.go`\n* `eventbus/inproc/inproc_test.go`\n* `internal/modules/tracker/outcome_test.go`\n* `internal/modules/tracker/tracker.go`\n* `tests/integration/eventbus/nats/durable_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-22T15:33:19Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 46a294702dbf309e3ec5a24c48d62a66b4901355\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>46a29</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `46a29`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"46a294702dbf309e3ec5a24c48d62a66b4901355\",\"coveredCommitId\":\"46a294702dbf309e3ec5a24c48d62a66b4901355\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\nThe change adds opt-in quarantine and updates persisted run outcomes. No concrete blocking defect remains in the supplied findings, but schema and outcome-accounting changes carry moderate production exposure under the merge policy.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThis PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs. It validates and stores rejected rows before advancing batch progress, persists quarantine summaries and terminal outcome sequences, and reports quarantine totals in run state, metrics, and notifications. In-process serial subscriptions now retry nacked messages before later deliveries.\n\n**Changes: Bounded row quarantine**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Quarantine contracts and execution limits** <br> `quarantine.go`, `internal/compile/*`, `runner/destinations.go`, sink specs, `pipeline/control.go`|Defines quarantine entries, sink interfaces, and the per-resource limit. Compilation and runner setup reject unsupported CDC or continuous execution, unsupported sinks, and reserved quarantine-table destinations.|\n|**Pipeline filtering and checkpoint metadata** <br> `pipeline/quarantine.go`, `pipeline/writer.go`, `pipeline/inlet.go`, `pipeline/pipeline.go`, `arrowbatch/*`, `pipeline/transform.go`, `pipeline/packer.go`, pipeline tests|The pipeline validates rows, writes quarantine entries, and applies accepted rows. Row keys and checkpoint metadata support stable IDs across replay. Transform and packer handling distinguishes row-aligned output from reshaped output.|\n|**Destination validation and persistence** <br> `connectors/postgres/sink/*`, `connectors/iceberg/sink/*`, PostgreSQL integration test|PostgreSQL validates NUL bytes and invalid UTF-8; Iceberg validates supported decimal and UUID casts. Both sinks write quarantine entries, and Iceberg commits quarantine jobs separately.|\n|**Persist quarantine summaries and outcome sequences** <br> `run.go`, `datastore/postgres/*`, `datastore/sqlite/*`|Run state and both datastores save and load quarantine summaries and outcome sequences. Migrations add the fields, and tests cover resume persistence and legacy migration behavior.|\n|**Reconcile totals and emit run summaries** <br> `runner/emitter.go`, `runner/runner.go`, `runner/extractor.go`, `events/*`, runner tests|The runner reconciles durable totals and includes quarantine summaries and deltas in run events. Event helpers merge totals, calculate deltas, and format warnings.|\n|**Apply terminal outcomes in sequence** <br> `internal/modules/tracker/*`, `eventbus/inproc/*`, NATS integration test|The tracker records outcome sequences and quarantine summaries while handling retried or stale facts. Serial in-process subscriptions wait for settlement and redeliver nacked messages before later messages.|\n|**Expose quarantine reporting** <br> `telemetry/catalog.go`, `internal/notifier/*`, `server/convert.go`, documentation|Adds quarantine metrics, webhook fields, and server warnings. The guides describe configuration, supported behavior, checkpoint handling, and reporting.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"46a294702dbf309e3ec5a24c48d62a66b4901355\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  Runner->>Pipeline: Process source batch\n  Pipeline->>DestinationSink: Validate rows\n  DestinationSink-->>Pipeline: Return rejected rows\n  Pipeline->>DestinationSink: Persist quarantine entries\n  DestinationSink-->>Pipeline: Confirm durable entries\n  Pipeline->>DestinationSink: Write accepted rows\n  Pipeline-->>Runner: Return batch progress and quarantine totals\n  Runner->>DestinationSink: Reconcile durable summaries\n  Runner->>Tracker: Emit run totals and deltas\n```\n\n**Possibly related issues**\n\n- galaxy-io/filament#892: The PR adds Iceberg row quarantine for supported rejected values, but it does not change NaN-to-decimal conversion behavior described in the issue.\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a quarantine … |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a quarantine table. The title is short, specific, and states the primary feature. It omits the per-resource limit and the outcome-sequence and event-bus changes, which is acceptable because the title does not need to cover every detail.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7876683038/reactions",
@@ -4757,8 +4968,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-19T23:35:03Z",
-      "updated_at": "2026-12-20T18:33:24Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `2a0b970`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1037/checks?check_run_id=156332280578)",
+      "updated_at": "2026-12-22T15:28:31Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `46a2947`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1037/checks?check_run_id=157778309178)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7876760923/reactions",
@@ -5547,6 +5758,190 @@
       },
       "performed_via_github_app": null,
       "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923689170",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7923689170",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7923689170,
+      "node_id": "IC_kwDOTJza_M8AAAAB2Enm0g",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-21T19:18:47Z",
+      "updated_at": "2026-12-21T19:18:47Z",
+      "body": "Thanks @sarang109, both answered clearly. The backfill removal and the tests for legacy runs at 0 cover my questions and the heartbeat fix is covered too. Nothing more from me. The migrations, tracker and event bus changes would need a look",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923689170/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935947729",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7935947729",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7935947729,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QTz0Q",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:38:08Z",
+      "updated_at": "2026-12-22T03:38:08Z",
+      "body": "Thanks @saloni-eng. Who would be best to review the migrations, tracker and event bus changes? I'm happy to walk them through the outcome sequencing if that helps.\n",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935947729/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7955930991",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7955930991",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7955930991,
+      "node_id": "IC_kwDOTJza_M8AAAAB2jXfbw",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T15:04:18Z",
+      "updated_at": "2026-12-22T15:04:18Z",
+      "body": "The CI tests failed after merging main. Looking into it. ",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7955930991/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7956774007",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7956774007",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7956774007,
+      "node_id": "IC_kwDOTJza_M8AAAAB2kK8dw",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T15:29:10Z",
+      "updated_at": "2026-12-22T15:29:10Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7956774007/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
     }
   ],
   "timeline": [
@@ -5666,8 +6061,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-19T23:29:17Z",
-      "updated_at": "2026-12-20T18:58:03Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 2a0b97061b7bbca8416e9b4119b834ca45d4a018\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>2a0b9</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `2a0b9`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"2a0b97061b7bbca8416e9b4119b834ca45d4a018\",\"coveredCommitId\":\"2a0b97061b7bbca8416e9b4119b834ca45d4a018\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs. The pipeline validates rows, stores rejected-row entries, filters rejected rows before target writes, and carries quarantine counts through run state, events, metrics, and webhooks. Enabled quarantine is rejected for CDC and continuous runs.\n\n**Changes: Bounded row quarantine**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Quarantine contracts and execution limits** <br> `quarantine.go`, `internal/compile/*`, `runner/destinations.go`, `pipeline/control.go`, `connectors/{postgres,iceberg}/sink/spec.go`|Adds quarantine configuration, entry types, and sink interfaces. Compilation and runner setup validate the limit and reject unsupported execution modes or destinations.|\n|**Pipeline filtering and checkpoint metadata** <br> `pipeline/quarantine.go`, `pipeline/writer.go`, `pipeline/inlet.go`, `pipeline/pipeline.go`, `arrowbatch/*`, `pipeline/transform.go`, `pipeline/packer.go`, `runner/runner.go`, `runner/extractor.go`|The pipeline validates rejections, enforces the per-resource limit, writes quarantine entries, and filters rejected rows before applying accepted rows. Row keys, checkpoint metadata, and reshape handling support stable identities across replay.|\n|**PostgreSQL and Iceberg persistence** <br> `connectors/{postgres,iceberg}/sink/*`, `tests/integration/connectors/postgres/evolution/quarantine_test.go`|Both sinks validate supported row values and write quarantine entries. Iceberg commits quarantine jobs separately. Tests cover persistence, commit failures, and replay.|\n|**Run state and outcome handling** <br> `run.go`, `datastore/{postgres,sqlite}/*`, `runner/emitter.go`, `internal/modules/tracker/*`, `eventbus/inproc/inproc.go`, `tests/integration/eventbus/nats/durable_test.go`|Run state persists quarantine summaries and terminal outcome sequences. Tracker and event-bus changes handle terminal fact ordering and redelivery.|\n|**Reporting and documentation** <br> `events/*`, `internal/notifier/*`, `server/convert.go`, `telemetry/catalog.go`, `docs/pages/guides/*`|Completion, partial, and paused events carry summaries and deltas. Tracking, metrics, server output, webhooks, and guides expose quarantine details.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"2a0b97061b7bbca8416e9b4119b834ca45d4a018\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p1\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  Runner->>Pipeline: Process batch\n  Pipeline->>DestinationSink: Validate rows\n  DestinationSink-->>Pipeline: Return rejection indexes\n  Pipeline->>DestinationSink: Write quarantine entries\n  DestinationSink-->>Pipeline: Confirm durable entries\n  Pipeline->>DestinationSink: Apply accepted rows\n  DestinationSink-->>Pipeline: Return write receipt\n  Pipeline-->>Runner: Report batch progress\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#980](https://github.com/galaxy-io/filament/issues/980) — The PR implements bounded-run quarantine, while continuous and CDC quarantine remain deferred.\n- [galaxy-io/filament#892](https://github.com/galaxy-io/filament/issues/892) — The PR quarantines rejected Iceberg rows in bounded runs, but does not change NaN-to-decimal conversion.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#683](https://github.com/galaxy-io/filament/pull/683): The tracker's terminal completion path skips uncommitted failed resources introduced by `#683`'s failed-resource isolation; this PR's quarantine work builds on that run outcome handling.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`, `migrations`\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a `_filament_… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a `_filament_quarantine` table. The title is short, specific, and uses a conventional commit prefix.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `05e59032-56fb-4d32-8540-31c85009bae7`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between f823489dcd2fa48142d412df7cafb12389d68486 and 2a0b97061b7bbca8416e9b4119b834ca45d4a018.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 5</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `eventbus/inproc/inproc.go`\n* `eventbus/inproc/inproc_test.go`\n* `internal/modules/tracker/outcome_test.go`\n* `internal/modules/tracker/tracker.go`\n* `tests/integration/eventbus/nats/durable_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-22T15:33:19Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 46a294702dbf309e3ec5a24c48d62a66b4901355\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>46a29</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `46a29`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"46a294702dbf309e3ec5a24c48d62a66b4901355\",\"coveredCommitId\":\"46a294702dbf309e3ec5a24c48d62a66b4901355\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\nThe change adds opt-in quarantine and updates persisted run outcomes. No concrete blocking defect remains in the supplied findings, but schema and outcome-accounting changes carry moderate production exposure under the merge policy.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1037/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThis PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs. It validates and stores rejected rows before advancing batch progress, persists quarantine summaries and terminal outcome sequences, and reports quarantine totals in run state, metrics, and notifications. In-process serial subscriptions now retry nacked messages before later deliveries.\n\n**Changes: Bounded row quarantine**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Quarantine contracts and execution limits** <br> `quarantine.go`, `internal/compile/*`, `runner/destinations.go`, sink specs, `pipeline/control.go`|Defines quarantine entries, sink interfaces, and the per-resource limit. Compilation and runner setup reject unsupported CDC or continuous execution, unsupported sinks, and reserved quarantine-table destinations.|\n|**Pipeline filtering and checkpoint metadata** <br> `pipeline/quarantine.go`, `pipeline/writer.go`, `pipeline/inlet.go`, `pipeline/pipeline.go`, `arrowbatch/*`, `pipeline/transform.go`, `pipeline/packer.go`, pipeline tests|The pipeline validates rows, writes quarantine entries, and applies accepted rows. Row keys and checkpoint metadata support stable IDs across replay. Transform and packer handling distinguishes row-aligned output from reshaped output.|\n|**Destination validation and persistence** <br> `connectors/postgres/sink/*`, `connectors/iceberg/sink/*`, PostgreSQL integration test|PostgreSQL validates NUL bytes and invalid UTF-8; Iceberg validates supported decimal and UUID casts. Both sinks write quarantine entries, and Iceberg commits quarantine jobs separately.|\n|**Persist quarantine summaries and outcome sequences** <br> `run.go`, `datastore/postgres/*`, `datastore/sqlite/*`|Run state and both datastores save and load quarantine summaries and outcome sequences. Migrations add the fields, and tests cover resume persistence and legacy migration behavior.|\n|**Reconcile totals and emit run summaries** <br> `runner/emitter.go`, `runner/runner.go`, `runner/extractor.go`, `events/*`, runner tests|The runner reconciles durable totals and includes quarantine summaries and deltas in run events. Event helpers merge totals, calculate deltas, and format warnings.|\n|**Apply terminal outcomes in sequence** <br> `internal/modules/tracker/*`, `eventbus/inproc/*`, NATS integration test|The tracker records outcome sequences and quarantine summaries while handling retried or stale facts. Serial in-process subscriptions wait for settlement and redeliver nacked messages before later messages.|\n|**Expose quarantine reporting** <br> `telemetry/catalog.go`, `internal/notifier/*`, `server/convert.go`, documentation|Adds quarantine metrics, webhook fields, and server warnings. The guides describe configuration, supported behavior, checkpoint handling, and reporting.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"46a294702dbf309e3ec5a24c48d62a66b4901355\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  Runner->>Pipeline: Process source batch\n  Pipeline->>DestinationSink: Validate rows\n  DestinationSink-->>Pipeline: Return rejected rows\n  Pipeline->>DestinationSink: Persist quarantine entries\n  DestinationSink-->>Pipeline: Confirm durable entries\n  Pipeline->>DestinationSink: Write accepted rows\n  Pipeline-->>Runner: Return batch progress and quarantine totals\n  Runner->>DestinationSink: Reconcile durable summaries\n  Runner->>Tracker: Emit run totals and deltas\n```\n\n**Possibly related issues**\n\n- galaxy-io/filament#892: The PR adds Iceberg row quarantine for supported rejected values, but it does not change NaN-to-decimal conversion behavior described in the issue.\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a quarantine … |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat: quarantine invalid rows in bounded runs\" matches the main change. The PR adds opt-in row quarantine for bounded PostgreSQL and Iceberg runs, with rejected rows stored in a quarantine table. The title is short, specific, and states the primary feature. It omits the per-resource limit and the outcome-sequence and event-bus changes, which is acceptable because the title does not need to cover every detail.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7876683038/reactions",
@@ -5795,8 +6190,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-19T23:35:03Z",
-      "updated_at": "2026-12-20T18:33:24Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `2a0b970`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1037/checks?check_run_id=156332280578)",
+      "updated_at": "2026-12-22T15:28:31Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `46a2947`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1037/checks?check_run_id=157778309178)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7876760923/reactions",
@@ -8127,13 +8522,559 @@
       "commit_url": null,
       "created_at": "2026-12-21T15:42:39Z",
       "performed_via_github_app": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923689170",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7923689170",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7923689170,
+      "node_id": "IC_kwDOTJza_M8AAAAB2Enm0g",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-21T19:18:47Z",
+      "updated_at": "2026-12-21T19:18:47Z",
+      "body": "Thanks @sarang109, both answered clearly. The backfill removal and the tests for legacy runs at 0 cover my questions and the heartbeat fix is covered too. Nothing more from me. The migrations, tracker and event bus changes would need a look",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7923689170/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40162014879,
+      "node_id": "MEE_lADOTJza_M8AAAABqO5j7s8AAAAJWde2nw",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40162014879",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-21T19:18:49Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40162015096,
+      "node_id": "SE_lADOTJza_M8AAAABqO5j7s8AAAAJWde3eA",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40162015096",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "subscribed",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-21T19:18:49Z",
+      "performed_via_github_app": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935947729",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7935947729",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7935947729,
+      "node_id": "IC_kwDOTJza_M8AAAAB2QTz0Q",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T03:38:08Z",
+      "updated_at": "2026-12-22T03:38:08Z",
+      "body": "Thanks @saloni-eng. Who would be best to review the migrations, tracker and event bus changes? I'm happy to walk them through the outcome sequencing if that helps.\n",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7935947729/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40208422377,
+      "node_id": "MEE_lADOTJza_M8AAAABqO5j7s8AAAAJXJvV6Q",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40208422377",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T03:38:09Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40208422514,
+      "node_id": "SE_lADOTJza_M8AAAABqO5j7s8AAAAJXJvWcg",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40208422514",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "subscribed",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T03:38:09Z",
+      "performed_via_github_app": null
+    },
+    {
+      "sha": "a767c5970af6337b16c34b5d7aee5122afd38d97",
+      "node_id": "C_kwDOTJza_NoAKGE3NjdjNTk3MGFmNjMzN2IxNmMzNGI1ZDdhZWU1MTIyYWZkMzhkOTc",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/a767c5970af6337b16c34b5d7aee5122afd38d97",
+      "html_url": "https://github.com/galaxy-io/filament/commit/a767c5970af6337b16c34b5d7aee5122afd38d97",
+      "author": {
+        "name": "Leon Kozlowski",
+        "email": "leon@getgalaxy.io",
+        "date": "2026-12-22T14:38:19Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-22T14:38:19Z"
+      },
+      "tree": {
+        "sha": "ae594e2d8126879f89864710bdbe1eb158da5b91",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/ae594e2d8126879f89864710bdbe1eb158da5b91"
+      },
+      "message": "Merge branch 'main' into feat/row-quarantine-980",
+      "parents": [
+        {
+          "sha": "2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/2a0b97061b7bbca8416e9b4119b834ca45d4a018",
+          "html_url": "https://github.com/galaxy-io/filament/commit/2a0b97061b7bbca8416e9b4119b834ca45d4a018"
+        },
+        {
+          "sha": "34e05f2a903046c8b55d642061eb197b149fc532",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/34e05f2a903046c8b55d642061eb197b149fc532",
+          "html_url": "https://github.com/galaxy-io/filament/commit/34e05f2a903046c8b55d642061eb197b149fc532"
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrKotbCRC1aQ7uu5UhlAAACicQAHfLpWbVtvQutpIoBMXa/2U6\ndIFj5f6lXbRyrCbWdB0HSkZXH4Ld6i/W+6cJ6wXiACD1uI23AL2BUf0kMLGsVyUp\niTHqNNruXRl38SIFfKFVVOCM9EXy9Hka7eOtDJVcomvX+C4vp7UAscf9wTgwVVl8\nRXynRTxPXNG3jKzhuijyPyUHDuABP/0rv6mhgNyCfsjWf62GEgfqmiiXO7pJks7Q\nRHPJvenkgK3YSjcObipk/J5MFisDB8RomJJ58wc+JQH1Ko8IAUyfciF5aOC6Mz3G\neFr+pePuLSnBGgahStGfml8ebDKYNPh5Qy9QZ0bLR0Oqt2H0Bfks14Xk+WyThFQ5\n9h3GXUb86f+L8Uicdqs2WUcHEq54iCeKPtYshT3jjKJoC8AcqrhzUQUcO5Q0MRhx\nnDdzQdMnChfWFfTFuYMTVBZ8HISluGyEGb++ZJ2kJkJHHGMZWrlWZumFZUAYEek2\norZDPTUIa3FL2WZxYcenyqlTd5BJo5Ui/KImcqQvsd0xGcXnkg29ThbY1xPBAqCf\nO4zv7bNUW4Rgap2nNR4AmZEjpQFlspL2KnE1pLGaV8WJ8OXeNmRm2axek+IQZL/e\nQD+mhYI+F2H4Dw+F0SzpvuHBIpvDyUwco/0SQr2AXkKcm0AQ/RVmGUulVZALD4Tt\n2myMUkq836CDVRqBBaoC\n=EYCr\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree ae594e2d8126879f89864710bdbe1eb158da5b91\nparent 2a0b97061b7bbca8416e9b4119b834ca45d4a018\nparent 34e05f2a903046c8b55d642061eb197b149fc532\nauthor Leon Kozlowski <leon@getgalaxy.io> 1797950299 -0500\ncommitter GitHub <noreply@github.com> 1797950299 -0500\n\nMerge branch 'main' into feat/row-quarantine-980",
+        "verified_at": "2026-12-22T14:38:19Z"
+      },
+      "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7955930991",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7955930991",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7955930991,
+      "node_id": "IC_kwDOTJza_M8AAAAB2jXfbw",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T15:04:18Z",
+      "updated_at": "2026-12-22T15:04:18Z",
+      "body": "The CI tests failed after merging main. Looking into it. ",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7955930991/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "sha": "46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "node_id": "C_kwDOTJza_NoAKDQ2YTI5NDcwMmRiZjMwOWUzZWM1YTI0YzQ4ZDYyYTY2YjQ5MDEzNTU",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "html_url": "https://github.com/galaxy-io/filament/commit/46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T15:28:22Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-22T15:28:22Z"
+      },
+      "tree": {
+        "sha": "63a26bdc7dfa49fd41c42f9df65241507358aa47",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/63a26bdc7dfa49fd41c42f9df65241507358aa47"
+      },
+      "message": "fix(datastore): renumber quarantine migrations after usage data\n\nMain added usage_data at Postgres 17 and SQLite 12, the versions the\nquarantine migrations used. Goose refused the duplicates and the\nmigration lint required contiguous versions.\n\nMove run_quarantine and run_outcome_seq after usage_data (Postgres 18\nand 19, SQLite 13 and 14) with their SQL unchanged, and move the\noutcome migration test's cutoff so it still upgrades a schema without\noutcome_seq.",
+      "parents": [
+        {
+          "sha": "a767c5970af6337b16c34b5d7aee5122afd38d97",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/a767c5970af6337b16c34b5d7aee5122afd38d97",
+          "html_url": "https://github.com/galaxy-io/filament/commit/a767c5970af6337b16c34b5d7aee5122afd38d97"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7956774007",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#issuecomment-7956774007",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1037",
+      "id": 7956774007,
+      "node_id": "IC_kwDOTJza_M8AAAAB2kK8dw",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-22T15:29:10Z",
+      "updated_at": "2026-12-22T15:29:10Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7956774007/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40288383381,
+      "node_id": "MEE_lADOTJza_M8AAAABqO5j7s8AAAAJYV_xlQ",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40288383381",
+      "actor": {
+        "login": "coderabbitai",
+        "id": 132028505,
+        "node_id": "O_kgDOB96YWQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai",
+        "html_url": "https://github.com/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai/followers",
+        "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai/repos",
+        "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-22T15:29:13Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 6463064848,
+      "node_id": "PRR_kwDOTJza_M8AAAABgTqLEA",
+      "user": {
+        "login": "coderabbitai[bot]",
+        "id": 136622811,
+        "node_id": "BOT_kgDOCCSy2w",
+        "avatar_url": "https://avatars.githubusercontent.com/in/347564?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai%5Bbot%5D",
+        "html_url": "https://github.com/apps/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n#### Inline Comments\n\n<dl><dd>\n\n<details>\n<summary>&nbsp;&nbsp;<sub><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/nitpick-dark.svg\" /><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/nitpick.svg\" /><img width=\"46\" height=\"16\" alt=\"Nitpick\" src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/compact-v1/nitpick.svg\" /></picture></sub> · 1</summary>\n\n<dl><dd>\n\n<ol>\n<li><div><strong>Assert the legacy quarantine list in this migration test.</strong></div>\n<div><code>datastore/sqlite/run_outcome_test.go</code>, lines <code>61–63</code> · <strong>Maintainability &amp; Code Quality</strong> · <strong>Trivial</strong> · <strong>Quick win</strong></div>\n<div>The test covers only <code>outcome_seq</code> for a legacy paused run. The quarantine migration adds <code>quarantined</code> with a <code>&apos;[]&apos;</code> default, but no assertion checks that a legacy run loads with an empty quarantine list. A regression in that default or in the decoder would pass this test. Add one assertion on the loaded quarantine summary, next to the existing status and sequence check, so the test covers both migrations it is meant to cover. Keep the existing <code>OutcomeSeq</code> assertion unchanged.</div>\n<div>As per coding guidelines, the migration files must stay append-only; this test change does not edit any migration.</div>\n<!-- cr-comment:v1:39f8c50211e5c75eeed65931 --></li>\n</ol>\n\n</dd></dl>\n\n</details>\n\n</dd></dl>\n\n<h6>\n<details>\n<summary><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Review info</summary>\n<dl>\n<dd>\n<br>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `240fb07a-67c1-48f0-9382-170e3c589c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 2a0b97061b7bbca8416e9b4119b834ca45d4a018 and 46a294702dbf309e3ec5a24c48d62a66b4901355.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-minus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-minus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files ignored due to path filters: 1</summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/iceberg/go.sum` is excluded by `!**/*.sum`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 5</summary>\n<dl>\n<dd>\n<br>\n\n* `datastore/postgres/migrations/00018_run_quarantine.sql`\n* `datastore/postgres/migrations/00019_run_outcome_seq.sql`\n* `datastore/sqlite/migrations/00013_run_quarantine.sql`\n* `datastore/sqlite/migrations/00014_run_outcome_seq.sql`\n* `datastore/sqlite/run_outcome_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- This is an auto-generated comment by CodeRabbit for review status -->\n\n<!-- coderabbit-review-publication v1 publication=6d3b9e3f-2dbe-4731-b0f0-f14a0a1f1da7 attempt=a2116c33-84d6-4656-af4b-3690531849a1 batch=1/1 -->",
+      "commit_id": "46a294702dbf309e3ec5a24c48d62a66b4901355",
+      "state": "commented",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1037#pullrequestreview-6463064848",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1037",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1037#pullrequestreview-6463064848"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1037"
+        }
+      },
+      "submitted_at": "2026-12-22T15:33:16Z",
+      "updated_at": "2026-12-22T15:33:16Z",
+      "author_association": "NONE",
+      "event": "reviewed"
     }
   ],
   "stats": {
-    "my_comments": 9,
+    "my_comments": 12,
     "my_reviews": 10,
     "my_inline_comments": 10,
-    "mentions_of_me": 9,
+    "mentions_of_me": 10,
     "i_am_author": true,
     "participants": [
       "coderabbitai[bot]",

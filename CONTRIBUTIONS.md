@@ -1,18 +1,18 @@
 # Contribution ledger: galaxy-io/filament
 
-Contributor: `sarang109` · generated 2026-12-21 · every row is verifiable against `code/` (mirror) and the JSON exports.
+Contributor: `sarang109` · generated 2026-12-22 · every row is verifiable against `code/` (mirror) and the JSON exports.
 
 | # | Type | Title | State | Created | Merged | Commits by me | Comments by others | Release credit | Link | Full transcript |
 |---|------|-------|-------|---------|--------|---------------|--------------------|----------------|------|-----------------|
 | 977 | PR | fix(mysql): decode non-UTF-8 text columns in CDC | merged | 2026-12-15 | 2026-12-15 | 2 | 5 | v0.66.0 | https://github.com/galaxy-io/filament/pull/977 | [pull-requests/00977.md](pull-requests/00977.md) |
-| 978 | PR | fix(tracker): keep the CDC stream position when the control plane restarts before run completion | open | 2026-12-15 | - | 7 | 10 | - | https://github.com/galaxy-io/filament/pull/978 | [pull-requests/00978.md](pull-requests/00978.md) |
+| 978 | PR | fix(tracker): keep the CDC stream position when the control plane restarts before run completion | open | 2026-12-15 | - | 7 | 12 | - | https://github.com/galaxy-io/filament/pull/978 | [pull-requests/00978.md](pull-requests/00978.md) |
 | 980 | Issue | [feature]: Quarantine bad rows instead of failing the run | open | 2026-12-15 | - | 0 | 2 | - | https://github.com/galaxy-io/filament/issues/980 | [issues/00980.md](issues/00980.md) |
 | 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 3 | 10 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
 | 1008 | PR | fix(mysql): refuse statement-logged writes and fix two CDC startup failures | open | 2026-12-17 | - | 4 | 6 | - | https://github.com/galaxy-io/filament/pull/1008 | [pull-requests/01008.md](pull-requests/01008.md) |
 | 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 14 | 20 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
-| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 11 | 35 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
-| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 7 | 10 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
-| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 5 | 11 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
+| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 12 | 37 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
+| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 10 | 15 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
+| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 6 | 15 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
 
 ## Commits authored by me
 
@@ -68,6 +68,11 @@ Contributor: `sarang109` · generated 2026-12-21 · every row is verifiable agai
 | 2026-12-20 | `bc8c3127` | test(postgres): prove a stopped key change lands neither row | #1043 | no | - |
 | 2026-12-20 | `61d5c0a6` | fix(postgres): enforce primary key inclusion in replica identity indexes and update related documentation | #1044 | no | - |
 | 2026-12-20 | `ffdfe51c` | fix(postgres): enhance checks for replica identity indexes and update related tests and documentation | #1044 | no | - |
+| 2026-12-21 | `c06d399a` | docs(postgres): say a NOTHING identity rejects writes instead of stopping the stream | #1044 | no | - |
+| 2026-12-21 | `7d12e6b3` | docs(postgres): tell upgrading users to resync tables that landed TOAST nulls | #1043 | no | - |
+| 2026-12-21 | `fe524dcd` | docs(postgres): qualify TOAST null recovery by destination and snapshot mode | #1043 | no | - |
+| 2026-12-21 | `747d1a12` | docs(postgres): say a failed TOAST risk check leaves the risk unknown | #1043 | no | - |
+| 2026-12-22 | `46a29470` | fix(datastore): renumber quarantine migrations after usage data | #1037 | no | - |
 
 ## Other threads I commented on, reviewed, or was @-mentioned in
 
