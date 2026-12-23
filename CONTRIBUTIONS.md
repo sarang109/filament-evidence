@@ -1,18 +1,18 @@
 # Contribution ledger: galaxy-io/filament
 
-Contributor: `sarang109` · generated 2026-12-22 · every row is verifiable against `code/` (mirror) and the JSON exports.
+Contributor: `sarang109` · generated 2026-12-23 · every row is verifiable against `code/` (mirror) and the JSON exports.
 
 | # | Type | Title | State | Created | Merged | Commits by me | Comments by others | Release credit | Link | Full transcript |
 |---|------|-------|-------|---------|--------|---------------|--------------------|----------------|------|-----------------|
 | 977 | PR | fix(mysql): decode non-UTF-8 text columns in CDC | merged | 2026-12-15 | 2026-12-15 | 2 | 5 | v0.66.0 | https://github.com/galaxy-io/filament/pull/977 | [pull-requests/00977.md](pull-requests/00977.md) |
 | 978 | PR | fix(tracker): keep the CDC stream position when the control plane restarts before run completion | open | 2026-12-15 | - | 7 | 12 | - | https://github.com/galaxy-io/filament/pull/978 | [pull-requests/00978.md](pull-requests/00978.md) |
 | 980 | Issue | [feature]: Quarantine bad rows instead of failing the run | open | 2026-12-15 | - | 0 | 2 | - | https://github.com/galaxy-io/filament/issues/980 | [issues/00980.md](issues/00980.md) |
-| 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 3 | 10 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
+| 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 3 | 11 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
 | 1008 | PR | fix(mysql): refuse statement-logged writes and fix two CDC startup failures | open | 2026-12-17 | - | 4 | 6 | - | https://github.com/galaxy-io/filament/pull/1008 | [pull-requests/01008.md](pull-requests/01008.md) |
 | 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 14 | 20 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
-| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 12 | 37 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
-| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 10 | 15 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
-| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 6 | 15 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
+| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 14 | 39 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
+| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 10 | 16 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
+| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 6 | 16 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
 
 ## Commits authored by me
 
@@ -73,14 +73,25 @@ Contributor: `sarang109` · generated 2026-12-22 · every row is verifiable agai
 | 2026-12-21 | `fe524dcd` | docs(postgres): qualify TOAST null recovery by destination and snapshot mode | #1043 | no | - |
 | 2026-12-21 | `747d1a12` | docs(postgres): say a failed TOAST risk check leaves the risk unknown | #1043 | no | - |
 | 2026-12-22 | `46a29470` | fix(datastore): renumber quarantine migrations after usage data | #1037 | no | - |
+| 2026-12-22 | `bcffc365` | test(sqlite): assert a legacy run loads without quarantined rows | #1037 | no | - |
+| 2026-12-22 | `606dbc8a` | test(sqlite): run the quarantine migration over the legacy run | #1037 | no | - |
 
 ## Other threads I commented on, reviewed, or was @-mentioned in
 
 | # | Type | Title | State | My comments | My reviews | Mentions of me | Link | Full transcript |
 |---|------|-------|-------|-------------|------------|----------------|------|-----------------|
+| 660 | Issue | [Connectors] Claims & Tracking | open | 0 | 0 | 1 | https://github.com/galaxy-io/filament/issues/660 | [involved/issues/00660.md](involved/issues/00660.md) |
 | 1004 | Issue | [connector]: MariaDB (Source and Sink) | open | 0 | 0 | 2 | https://github.com/galaxy-io/filament/issues/1004 | [involved/issues/01004.md](involved/issues/01004.md) |
 
 ## Release notes that credit my work
 
 - **v0.66.0** (2026-12-15) https://github.com/galaxy-io/filament/releases/tag/v0.66.0
+  - * **connector:** add calendly source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#702](https://github.com/galaxy-io/filament/issues/702)) ([3a862df](https://github.com/galaxy-io/filament/commit/3a862df89a510900c1abf11dfd548b2659c29f95))
+  - * **connector:** add sentry source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#787](https://github.com/galaxy-io/filament/issues/787)) ([7b7d8e1](https://github.com/galaxy-io/filament/commit/7b7d8e129aedc717d8891646df0334c293230fda))
   - * **mysql:** decode non-UTF-8 text columns in CDC ([#977](https://github.com/galaxy-io/filament/issues/977)) ([bdcf93b](https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e))
+- **v0.52.0** (2026-11-21) https://github.com/galaxy-io/filament/releases/tag/v0.52.0
+  - * **connector:** add gitlab source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#779](https://github.com/galaxy-io/filament/issues/779)) ([9c31df0](https://github.com/galaxy-io/filament/commit/9c31df01c653e19998d0d8583a5dcdc4b1fd6d79))
+  - * **connector:** add intercom source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#782](https://github.com/galaxy-io/filament/issues/782)) ([706cdfe](https://github.com/galaxy-io/filament/commit/706cdfe74ec7e2adf553421d41386a3343eabdbe))
+- **v0.46.0** (2026-11-17) https://github.com/galaxy-io/filament/releases/tag/v0.46.0
+  - * **connector:** add typeform source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#711](https://github.com/galaxy-io/filament/issues/711)) ([bf46770](https://github.com/galaxy-io/filament/commit/bf467707e65443bd21c7764c62cb37e6edd04403))
+  - * **connector:** add zendesk source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#700](https://github.com/galaxy-io/filament/issues/700)) ([1561f35](https://github.com/galaxy-io/filament/commit/1561f35af955340aea955ca2a5a6d7ada647072e))

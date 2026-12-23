@@ -1,8 +1,8 @@
 diff --git a/internal/modules/tracker/batches.go b/internal/modules/tracker/batches.go
-index b2adce5e7..f53927f02 100644
+index 890c7d4b5..6c1cc82c2 100644
 --- a/internal/modules/tracker/batches.go
 +++ b/internal/modules/tracker/batches.go
-@@ -127,6 +127,23 @@ func (m *Module) advance(ctx context.Context, tenant filament.TenantID, run fila
+@@ -148,6 +148,23 @@ func (m *Module) foldChanges(ctx context.Context, env events.Envelope, seq uint6
  // so a tracker restart can drop them; the run's terminal fact carries the
  // engine's totals and corrects the stored ones.
  func (m *Module) foldBatch(ctx context.Context, env events.Envelope, seq uint64, d events.BatchWrittenEvent) error {
@@ -24,9 +24,9 @@ index b2adce5e7..f53927f02 100644
 +		}
 +	}
  	f := m.fold(runKey{env.Tenant, env.Run})
- 	next := f.pending.plus(env, seq, d)
- 	var dedupErr error
-@@ -143,8 +160,10 @@ func (m *Module) foldBatch(ctx context.Context, env events.Envelope, seq uint64,
+ 	next, due := f.nextBatch(env, seq, m.clock())
+ 	next.records += d.Records
+@@ -170,8 +187,10 @@ func (m *Module) foldBatch(ctx context.Context, env events.Envelope, seq uint64,
  		f.hw = max(f.hw, seq)
  	}
  
@@ -1159,10 +1159,10 @@ index 000000000..6c4a0c76e
 +	}
 +}
 diff --git a/internal/modules/tracker/tracker.go b/internal/modules/tracker/tracker.go
-index a54c5165a..16bbd8d17 100644
+index d4943dd77..900a6533c 100644
 --- a/internal/modules/tracker/tracker.go
 +++ b/internal/modules/tracker/tracker.go
-@@ -39,7 +39,13 @@ type Module struct {
+@@ -40,7 +40,13 @@ type Module struct {
  	boundary map[ckKey]filament.CheckpointPolicy
  	// folds holds each bounded run's dedup mark and unsaved batch totals.
  	folds map[runKey]*runFold
@@ -1176,10 +1176,10 @@ index a54c5165a..16bbd8d17 100644
 +	now      func() time.Time // the clock, replaced in tests
  }
  
- // bmAccount counts written rows per bitmap shard against the shard's expected total. A
-@@ -321,24 +327,7 @@ func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) er
- 		return nil
- 
+ func (m *Module) schemaFact(ctx context.Context, f events.Fact, seq uint64) (bool, error) {
+@@ -405,24 +411,7 @@ func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) er
+ 	case events.ResourceAwaitingReviewEvent:
+ 		return m.mutate(ctx, env, func(r *filament.RunState) { resourceRef(r, env.Resource).Status = filament.ResourceAwaitingReview })
  	case events.ResourceFailedEvent:
 -		if err := m.mutate(ctx, env, func(r *filament.RunState) {
 -			rs := resourceRef(r, env.Resource)
@@ -1203,7 +1203,7 @@ index a54c5165a..16bbd8d17 100644
  
  	case events.BatchWrittenEvent:
  		return m.applyBatchWritten(ctx, env, d)
-@@ -365,8 +354,46 @@ func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) er
+@@ -452,8 +441,46 @@ func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) er
  	}
  }
  
@@ -1250,7 +1250,7 @@ index a54c5165a..16bbd8d17 100644
  	// Incremental progress: accumulate per-resource and run totals as chunks
  	// land, so observers see counts climb before the run finishes.
  	var pipeline string
-@@ -384,7 +411,10 @@ func (m *Module) applyBatchWritten(ctx context.Context, env events.Envelope, d e
+@@ -471,7 +498,10 @@ func (m *Module) applyBatchWritten(ctx context.Context, env events.Envelope, d e
  		return err
  	}
  	m.observeBatch(ctx, env, pipeline, d.Records, d.Bytes)
@@ -1262,7 +1262,7 @@ index a54c5165a..16bbd8d17 100644
  		if err := m.saveCheckpoint(ctx, env.Tenant, env.Run, cp); err != nil {
  			m.observeCheckpointFailure(ctx)
  			if m.log != nil {
-@@ -423,9 +453,19 @@ func (m *Module) terminalExcept(
+@@ -537,9 +567,19 @@ func (m *Module) terminalExcept(
  	for resource := range skip {
  		m.discardResource(env.Run, resource)
  	}
@@ -1280,9 +1280,9 @@ index a54c5165a..16bbd8d17 100644
 +		return err
 +	}
  	var labels runLabels
+ 	var recovered []events.ResourceTotal
  	if err := m.mutate(ctx, env, func(r *filament.RunState) {
- 		fn(r)
-@@ -475,6 +515,16 @@ func (m *Module) evictRun(run filament.RunID) {
+@@ -602,6 +642,16 @@ func (m *Module) evictRun(run filament.RunID) {
  			delete(m.folds, key)
  		}
  	}
@@ -1299,7 +1299,7 @@ index a54c5165a..16bbd8d17 100644
  }
  
  // discardResource drops a resource's tentative progress after its sink writes
-@@ -487,6 +537,7 @@ func (m *Module) discardResource(run filament.RunID, resource string) {
+@@ -614,6 +664,7 @@ func (m *Module) discardResource(run filament.RunID, resource string) {
  	delete(m.cp, key)
  	delete(m.since, key)
  	delete(m.bm, key)

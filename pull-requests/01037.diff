@@ -1180,10 +1180,10 @@ index 5253ccd35..59feb69f7 100644
  FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
 diff --git a/datastore/sqlite/run_outcome_test.go b/datastore/sqlite/run_outcome_test.go
 new file mode 100644
-index 000000000..258a393ba
+index 000000000..a91a05439
 --- /dev/null
 +++ b/datastore/sqlite/run_outcome_test.go
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,67 @@
 +package sqlite
 +
 +import (
@@ -1214,7 +1214,7 @@ index 000000000..258a393ba
 +		t.Fatal(err)
 +	}
 +	for _, file := range files {
-+		if file.Name() >= "00014_run_outcome_seq.sql" {
++		if file.Name() >= "00013_run_quarantine.sql" {
 +			continue
 +		}
 +		data, err := migrations.ReadFile("migrations/" + file.Name())
@@ -1246,6 +1246,9 @@ index 000000000..258a393ba
 +	}
 +	if run.Status != filament.RunPaused || run.OutcomeSeq != 0 {
 +		t.Fatalf("run = status %v, outcome sequence %d, want paused with none", run.Status, run.OutcomeSeq)
++	}
++	if len(run.Quarantined) != 0 {
++		t.Fatalf("run quarantine = %v, want none", run.Quarantined)
 +	}
 +}
 diff --git a/datastore/sqlite/runs.go b/datastore/sqlite/runs.go

@@ -15,7 +15,7 @@
     "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/978/comments",
     "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
     "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/978/comments",
-    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
     "number": 978,
     "state": "open",
     "locked": false,
@@ -46,10 +46,10 @@
     "milestone": null,
     "active_lock_reason": null,
     "created_at": "2026-12-15T20:17:50Z",
-    "updated_at": "2026-12-22T03:38:02Z",
+    "updated_at": "2026-12-23T14:51:00Z",
     "closed_at": null,
     "merged_at": null,
-    "merge_commit_sha": "d93b070be983157476ba133a4102f28daaf67edb",
+    "merge_commit_sha": "09999e79cc60d8288572c7a29f2658ab2b2b2750",
     "assignee": null,
     "assignees": [],
     "requested_reviewers": [],
@@ -100,7 +100,7 @@
         "watchers": 0,
         "open_issues_count": 0,
         "open_issues": 0,
-        "size": 31774,
+        "size": 30339,
         "default_branch": "main",
         "has_issues": false,
         "has_projects": true,
@@ -109,7 +109,7 @@
         "has_downloads": false,
         "has_discussions": false,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-22T15:28:24Z",
+        "pushed_at": "2026-12-23T14:50:33Z",
         "created_at": "2026-12-15T17:21:43Z",
         "updated_at": "2026-12-15T18:56:52Z",
         "allow_forking": true,
@@ -166,7 +166,7 @@
         "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
         "svn_url": "https://github.com/sarang109/filament"
       },
-      "sha": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+      "sha": "789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
       "user": {
         "login": "sarang109",
         "id": 51379541,
@@ -248,9 +248,9 @@
         "stargazers_count": 384,
         "watchers_count": 384,
         "watchers": 384,
-        "open_issues_count": 131,
-        "open_issues": 131,
-        "size": 33052,
+        "open_issues_count": 112,
+        "open_issues": 112,
+        "size": 33244,
         "default_branch": "main",
         "has_issues": true,
         "has_projects": true,
@@ -259,7 +259,7 @@
         "has_downloads": false,
         "has_discussions": true,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-22T15:45:50Z",
+        "pushed_at": "2026-12-23T15:08:11Z",
         "created_at": "2026-06-30T18:01:23Z",
         "updated_at": "2026-12-20T14:07:42Z",
         "allow_forking": true,
@@ -316,7 +316,7 @@
         "hooks_url": "https://api.github.com/repos/galaxy-io/filament/hooks",
         "svn_url": "https://github.com/galaxy-io/filament"
       },
-      "sha": "edb4f76071b111c736f669613f6798fd81bba20a",
+      "sha": "d29ecaa0d4da2d8371d6482f2248c2af68038de3",
       "user": {
         "login": "galaxy-io",
         "id": 185579460,
@@ -347,7 +347,7 @@
         "href": "https://api.github.com/repos/galaxy-io/filament/pulls/978/commits"
       },
       "statuses": {
-        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/6ff1aad72bb409b211f59d5cda1ece22bcdb2f37"
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/789b54ff7c96d1045ff7835f9f8b893293a2a8fa"
       },
       "html": {
         "href": "https://github.com/galaxy-io/filament/pull/978"
@@ -376,7 +376,7 @@
     "comments": 5,
     "review_comments": 6,
     "maintainer_can_modify": true,
-    "commits": 7,
+    "commits": 9,
     "additions": 1169,
     "deletions": 23,
     "changed_files": 6
@@ -955,6 +955,180 @@
           "html_url": "https://github.com/galaxy-io/filament/commit/63b31e3fd3db617eec40f3dc79e1064aedfe1929"
         }
       ]
+    },
+    {
+      "sha": "8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+      "node_id": "C_kwDOWUuD89oAKDhkOWI2ZWRmYjE5ZTRlNzIxZTM0NjhhNzEwMTgxNWIwZWU4MjViYTA",
+      "commit": {
+        "author": {
+          "name": "Saloni Gupta",
+          "email": "sgnl264@gmail.com",
+          "date": "2026-12-23T14:21:54Z"
+        },
+        "committer": {
+          "name": "GitHub",
+          "email": "noreply@github.com",
+          "date": "2026-12-23T14:21:54Z"
+        },
+        "message": "Merge branch 'main' into fix/cdc-checkpoint-restart-974",
+        "tree": {
+          "sha": "a0011f774250c96ee69705155a70d71ee24503fb",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/a0011f774250c96ee69705155a70d71ee24503fb"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+        "comment_count": 0,
+        "verification": {
+          "verified": true,
+          "reason": "valid",
+          "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrK9kCCRC1aQ7uu5UhlAAA7sMQAA6FLaO+ae4uKncIFGKwYE/8\n/83VR/gKEh5sIt25tp9gwLXuXCZxMrNER7a6KlyBbZTPOJoySRFbm8oztWPM5+gH\nkgqTuvs2yMipA/mgjAJvjqD3tf25lMjy8GYt6jin2MJ8eUPYUqevZGMQeOTceB30\nj511nE82ciYzYsEEg9gKwkf7OOEbuGePAuObZWWo1XaS4Bu0Li2svFKoTGqfZT91\nH603oLHqlXPkrz4mf/FKy4XpVH6Hj+YeSE0mcwjqEsKa1AddbLwNyLubXMLOwBjN\nROOY16UwCVJ0PnbKRD4bPEnPzNjROCRrLkP9jihIhIkUiiYmY8nIeCnt5/XMxh2U\nRPZChOT0wNpJfoU+D8Ysglpd/CIg7qML59xh09aj9ASxD+ELvjtIH2ZdsU3p9HQc\nZIsgo532/DK9OnTY2U9TGjJOd6Qw8SDTW9UI9nezKj+d4zMPz8R97U1vX0qb4R9Q\nxqCDC/hP0DFTrE0lkN9QRsFlGuocqkeqHmge5s38x51VBu7jUPpZt5dJGp8hEkcY\nxcpTupMaDxC7QHSHtO65mM5D2YlVQE52c48YWvXFk4kHl/Sa3CSMiE0Nhw0e3AcB\nO1a0VDLJXpMjjtJHDcmUPGna2ExWnVd5qQWA5F+kIX4ZSe1eQEzMBNVKCv6kIJqP\n0XyqS1f8RlYP95ORUk+b\n=phgy\n-----END PGP SIGNATURE-----\n",
+          "payload": "tree a0011f774250c96ee69705155a70d71ee24503fb\nparent 6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\nparent fc502f5111f2a477fade3713227962becb4ccb02\nauthor Saloni Gupta <sgnl264@gmail.com> 1798035714 +0100\ncommitter GitHub <noreply@github.com> 1798035714 +0100\n\nMerge branch 'main' into fix/cdc-checkpoint-restart-974",
+          "verified_at": "2026-12-23T14:21:55Z"
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+      "html_url": "https://github.com/galaxy-io/filament/commit/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/8d9b6edfb19e4e721e3468a7101815b0ee825ba0/comments",
+      "author": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "web-flow",
+        "id": 19864447,
+        "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+        "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/web-flow",
+        "html_url": "https://github.com/web-flow",
+        "followers_url": "https://api.github.com/users/web-flow/followers",
+        "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+        "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+        "organizations_url": "https://api.github.com/users/web-flow/orgs",
+        "repos_url": "https://api.github.com/users/web-flow/repos",
+        "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/web-flow/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+          "html_url": "https://github.com/galaxy-io/filament/commit/6ff1aad72bb409b211f59d5cda1ece22bcdb2f37"
+        },
+        {
+          "sha": "fc502f5111f2a477fade3713227962becb4ccb02",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/fc502f5111f2a477fade3713227962becb4ccb02",
+          "html_url": "https://github.com/galaxy-io/filament/commit/fc502f5111f2a477fade3713227962becb4ccb02"
+        }
+      ]
+    },
+    {
+      "sha": "789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+      "node_id": "C_kwDOWUuD89oAKDc4OWI1NGZmN2M5NmQxMDQ1ZmY3ODM1ZjlmOGI4OTMyOTNhMmE4ZmE",
+      "commit": {
+        "author": {
+          "name": "Saloni Gupta",
+          "email": "sgnl264@gmail.com",
+          "date": "2026-12-23T14:50:32Z"
+        },
+        "committer": {
+          "name": "GitHub",
+          "email": "noreply@github.com",
+          "date": "2026-12-23T14:50:32Z"
+        },
+        "message": "Merge branch 'main' into fix/cdc-checkpoint-restart-974",
+        "tree": {
+          "sha": "af30f5694a455774a562ee44a76135dd57278cd1",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/af30f5694a455774a562ee44a76135dd57278cd1"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+        "comment_count": 0,
+        "verification": {
+          "verified": true,
+          "reason": "valid",
+          "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrK9+5CRC1aQ7uu5UhlAAADhcQABWlCNQPmYckY+lFoFYkrTw3\nylZH1xdqW5ZqMBUn5oAizIeZYaDeZCrXXjv+AYD22pXAzjHsLRHPIlTdgbxHFwvb\nVSBIs0qP1XCiVggqtYBc67xj8cj/aso9zkQtlY4egcHI6QPN7ZEqRqbBRdf0jwFS\njMpU7DgD4WFcpvPOOo2EBV3QoJDD8ia2P4Nx73vbdov+YDKyvi02k8ico/eD5vux\nyzD4VQ6DmuI1xisenC8WCxfeD4QIK9IOFLZK2cNV4J9Y2Z4+uuOwBjHvmtTFO8wC\nVPYyCgPsC7pmlNUMIPAMXeXPK+W3V0jnmcVLeBYDAbZwj/tkhjrLWHSnC8euUG7l\nhOESgSUI6ENQitfckDBL7HBI6fBUq6/+n3fdPypQKPPf6souOqs4CGj5dWdqPCqY\nZGSXgHDwv6Pbh/P39DPPzrKeqC6cMlJ8UBAKxhbjYq2PKGWII2rjrtrvDPLrVAg1\nDoRpDN9hgx21lNQq4YKRbhTXqJuonCvpUmjXsyH7diPN3qZ/bgU5Pb93mTWD/uJw\nr+yVtHn+yJDwiZLmIlDUCaa/t8yAlpA52VIsn6GtXufR5eFddmEixp/8zioehPRJ\nTY+SFf/LyozowGhpIbamm+nLfULBqh/4LGCNayipOTaMyqDkQihXg+wctI8Z7mLC\nJgwh9Xbmx3Ho/ZdBGVKs\n=IDsv\n-----END PGP SIGNATURE-----\n",
+          "payload": "tree af30f5694a455774a562ee44a76135dd57278cd1\nparent 8d9b6edfb19e4e721e3468a7101815b0ee825ba0\nparent d29ecaa0d4da2d8371d6482f2248c2af68038de3\nauthor Saloni Gupta <sgnl264@gmail.com> 1798037432 +0100\ncommitter GitHub <noreply@github.com> 1798037432 +0100\n\nMerge branch 'main' into fix/cdc-checkpoint-restart-974",
+          "verified_at": "2026-12-23T14:50:33Z"
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+      "html_url": "https://github.com/galaxy-io/filament/commit/789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/789b54ff7c96d1045ff7835f9f8b893293a2a8fa/comments",
+      "author": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "web-flow",
+        "id": 19864447,
+        "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+        "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/web-flow",
+        "html_url": "https://github.com/web-flow",
+        "followers_url": "https://api.github.com/users/web-flow/followers",
+        "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+        "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+        "organizations_url": "https://api.github.com/users/web-flow/orgs",
+        "repos_url": "https://api.github.com/users/web-flow/repos",
+        "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/web-flow/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+          "html_url": "https://github.com/galaxy-io/filament/commit/8d9b6edfb19e4e721e3468a7101815b0ee825ba0"
+        },
+        {
+          "sha": "d29ecaa0d4da2d8371d6482f2248c2af68038de3",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/d29ecaa0d4da2d8371d6482f2248c2af68038de3",
+          "html_url": "https://github.com/galaxy-io/filament/commit/d29ecaa0d4da2d8371d6482f2248c2af68038de3"
+        }
+      ]
     }
   ],
   "files": [
@@ -1162,7 +1336,7 @@
         }
       },
       "submitted_at": "2026-12-19T16:49:43Z",
-      "commit_id": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37"
+      "commit_id": "789b54ff7c96d1045ff7835f9f8b893293a2a8fa"
     },
     {
       "id": 6452622184,
@@ -1329,7 +1503,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABJjwdQA",
       "diff_hunk": "@@ -0,0 +1,270 @@\n+package tracker\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"fmt\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/checkpoint\"\n+\t\"github.com/galaxy-io/filament/events\"\n+)\n+\n+// A change-stream position is promoted to the pipeline checkpoint only after\n+// the run commits (see persistCheckpoint), so until then it lives in the\n+// tracker's memory. The tracker acks each batch.written fact once it has\n+// folded it, and an acked fact is never redelivered, so a restart between the\n+// last batch and the terminal fact would otherwise drop the position and the\n+// completed run would leave the old one behind.\n+//\n+// To survive that, every folded position is also saved under the run before its\n+// fact is acked, in the run-scoped checkpoint row. No reader resumes from that\n+// row for a routed run: the runner resumes from the pipeline checkpoint, which\n+// moves only when a terminal fact promotes the position (adoptTentativeStreams).\n+//\n+// The saved position belongs to one attempt. Every terminal fact clears it once\n+// the run's progress is settled (clearTentativeStreams), so a later attempt of\n+// the same run starts from the pipeline checkpoint, not from rows an earlier\n+// attempt rolled back, and a redelivered terminal fact has nothing to promote.\n+\n+// routeOf returns the part of a run request that decides how a resource's\n+// checkpoint is keyed and read, so the tracker can keep it per run without\n+// holding the whole request.\n+func routeOf(r filament.RunRequest) filament.RunRequest {\n+\treturn filament.RunRequest{\n+\t\tPipelineID: r.PipelineID, PipelineVersionID: r.PipelineVersionID,\n+\t\tCheckpointRoute: r.CheckpointRoute, ReplicationStream: r.ReplicationStream,\n+\t\tIngestionTypes: r.IngestionTypes,\n+\t}\n+}\n+\n+// clearedMode marks a saved position that was discarded. It is not a stream\n+// cursor, so checkpoint.ParseStream rejects it.\n+const clearedMode = \"cleared\"\n+\n+// streamPosition identifies a saved stream position.\n+type streamPosition struct {\n+\tlsn string\n+\tseq uint64\n+}\n+\n+// holdsStreamPosition reports whether the resource reads a change stream whose\n+// position is promoted across runs only after the run commits. A run with no\n+// pipeline route has no cross-run checkpoint (the next run has its own run-scoped\n+// checkpoint), so nothing is held for it.\n+func holdsStreamPosition(r filament.RunRequest, resource string) bool {\n+\tif _, ok := r.ResourceCheckpointKey(resource); !ok {\n+\t\treturn false\n+\t}\n+\treturn filament.SourcePolicyForIngestion(filament.TypeFor(r.IngestionTypes, resource)).Mode == filament.ModeCDC\n+}\n+\n+// holdsStream is holdsStreamPosition for a run the tracker has stored. A run\n+// the store does not hold yet has no request to route by, and a worker only\n+// executes a run that is already persisted, so nothing is held for it.\n+func (m *Module) holdsStream(ctx context.Context, tenant filament.TenantID, run filament.RunID, resource string) (bool, error) {\n+\tinfo, known, err := m.runInfo(ctx, tenant, run)\n+\tif err != nil || !known {\n+\t\treturn false, err\n+\t}\n+\treturn holdsStreamPosition(info.route, resource), nil\n+}\n+\n+// foldCursorDurably folds a batch's checkpoint delta like foldCursor and, for a\n+// stream position held until the run commits, saves the folded position under\n+// the run before the caller acks the fact. An error naks the fact. Folding is\n+// idempotent for a redelivery, since a stream delta that ties the folded\n+// position replaces it with itself.\n+func (m *Module) foldCursorDurably(ctx context.Context, env events.Envelope, cp *filament.CheckpointData) (filament.Checkpoint, bool, error) {\n+\tif err := m.seedStream(ctx, env, cp); err != nil {\n+\t\treturn nil, false, err\n+\t}\n+\tmerged, persist := m.foldCursor(ctx, env, cp)\n+\tif err := m.saveTentativeStream(ctx, env, merged); err != nil {\n+\t\treturn nil, false, err\n+\t}\n+\treturn merged, persist, nil\n+}\n+\n+// seedStream starts the resource's accumulated position from the newest of the\n+// pipeline checkpoint and the position this run saved before a restart. Folding\n+// from the pipeline checkpoint alone would let a late, older batch overwrite a\n+// newer position that was acked before the restart.\n+func (m *Module) seedStream(ctx context.Context, env events.Envelope, delta *filament.CheckpointData) error {\n+\tif delta == nil || checkpoint.DecodeDelta(delta).Kind != checkpoint.DeltaStream {\n+\t\treturn nil\n+\t}\n+\tkey := ckKey{env.Run, env.Resource}\n+\tm.mu.Lock()\n+\tseeded := m.cp[key] != nil\n+\tm.mu.Unlock()\n+\tif seeded {\n+\t\treturn nil\n+\t}\n+\theld, err := m.holdsStream(ctx, env.Tenant, env.Run, env.Resource)\n+\tif err != nil || !held {\n+\t\treturn err\n+\t}\n+\tsaved, err := m.savedStream(ctx, env, env.Resource)\n+\tif err != nil || saved == nil {\n+\t\treturn err\n+\t}\n+\tbase := checkpoint.MergeStream(m.loadCheckpoint(ctx, env.Tenant, env.Run, env.Resource), saved)\n+\tm.mu.Lock()\n+\tif m.cp[key] == nil {\n+\t\tm.cp[key] = base\n+\t}\n+\tm.mu.Unlock()\n+\treturn nil\n+}\n+\n+// saveTentativeStream saves a folded stream position under the run. It does\n+// nothing for a position that is not held until the run commits.\n+func (m *Module) saveTentativeStream(ctx context.Context, env events.Envelope, cp filament.Checkpoint) error {\n+\tif cp == nil {\n+\t\treturn nil\n+\t}\n+\tlsn, seq, ok := checkpoint.ParseStream(cp)\n+\tif !ok {\n+\t\treturn nil\n+\t}\n+\tkey := ckKey{env.Run, cp.Resource()}\n+\tpos := streamPosition{lsn: lsn, seq: seq}\n+\tm.mu.Lock()\n+\tunchanged := m.saved[key] == pos\n+\tm.mu.Unlock()\n+\tif unchanged {\n+\t\treturn nil\n+\t}\n+\theld, err := m.holdsStream(ctx, env.Tenant, env.Run, cp.Resource())\n+\tif err != nil || !held {\n+\t\treturn err\n+\t}\n+\tif err := m.ds.SaveCheckpoint(ctx, env.Tenant, env.Run, cp); err != nil {\n+\t\tm.observeCheckpointFailure(ctx)\n+\t\tif m.log != nil {\n+\t\t\tm.log.Error(\"stream position save failed\", err,\n+\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"tracker.checkpoint.persist_failed\"},\n+\t\t\t\tfilament.Field{Key: \"run_id\", Value: string(env.Run)},\n+\t\t\t\tfilament.Field{Key: \"resource_name\", Value: cp.Resource()})\n+\t\t}\n+\t\treturn fmt.Errorf(\"save stream position for resource %q: %w\", cp.Resource(), err)\n+\t}\n+\tm.mu.Lock()\n+\tif m.saved == nil {\n+\t\tm.saved = make(map[ckKey]streamPosition)\n+\t}\n+\tm.saved[key] = pos\n+\tm.mu.Unlock()\n+\treturn nil\n+}\n+\n+// heldStreams lists the run's resources whose stream position is held until\n+// the run commits, each once. A resource failure recorded on the run is\n+// reported through failed.\n+func heldStreams(state filament.RunState) (resources []string, failed map[string]bool) {\n+\tfailed = make(map[string]bool)\n+\tseen := make(map[string]bool)\n+\tnames := make([]string, 0, len(state.Resources)+len(state.Request.Resources))\n+\tfor _, rs := range state.Resources {\n+\t\tif rs.Status == filament.RunFailed {\n+\t\t\tfailed[rs.Resource] = true\n+\t\t}\n+\t\tnames = append(names, rs.Resource)\n+\t}\n+\tnames = append(names, state.Request.Resources...)",
       "path": "internal/modules/tracker/stream.go",
-      "commit_id": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+      "commit_id": "789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
       "original_commit_id": "b810b326570c04b9dfd22c8bc6ba0e9f98e4131f",
       "user": {
         "login": "coderabbitai[bot]",
@@ -1714,8 +1888,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-15T20:18:12Z",
-      "updated_at": "2026-12-15T21:32:44Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe tracker now saves routed CDC stream positions before acknowledging batch facts. After a restart, it can restore positions and promote eligible positions when a run reaches a terminal state. It clears saved positions during terminal processing and attempt resets.\n\n**Changes: CDC stream checkpoint recovery**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Save and restore tentative positions** <br> `internal/modules/tracker/execution.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/batches.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|The tracker records run routes and saves changed CDC stream positions before acknowledging batch facts. It seeds folds from the newer saved or pipeline position. Tests cover restart recovery, save and read failures, unchanged positions, and checkpoint-save retries.|\n|**Promote and clear terminal positions** <br> `internal/modules/tracker/stream.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|Terminal processing adopts eligible saved positions, flushes checkpoints, and clears saved positions. Tests cover terminal outcomes, redelivery, and preventing checkpoint rollback.|\n|**Reset positions on discard and retry** <br> `internal/modules/tracker/commands.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/stream_restart_test.go`|Starting a new attempt and discarding resource progress clears saved stream positions. Tests cover retries, discarded resources, and which runs can hold stream positions.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 3 (Moderate) | ~25 minutes\n\n<!-- change_assessment_commit:\"6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  Batch fact->>Tracker: Fold stream position\n  Tracker->>Checkpoint store: Save run-scoped position\n  Checkpoint store-->>Tracker: Return save result\n  Tracker-->>Batch fact: Acknowledge after successful save\n  Terminal fact->>Tracker: Process run outcome\n  Tracker->>Checkpoint store: Load saved position\n  Tracker->>Pipeline checkpoint: Promote eligible position\n  Tracker->>Checkpoint store: Clear saved position\n```\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<details>\n<summary><strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-unassessed-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minimal</strong> · up to <code>6ff1a</code></summary>\n<dl>\n<dd>\n<br>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **⚪ Minimal** · up to `6ff1a`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\",\"coveredCommitId\":\"6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\",\"kind\":\"reviewed\"} -->\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n\n</dd>\n</dl>\n</details>\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n|         Check name         |                                             Status                                             | Explanation                                                                                                                                                                                               |\n| :------------------------ | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n|      Description Check     | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | Check skipped - CodeRabbit’s high-level summary is enabled.                                                                                                                                               |\n|         Title check        | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | The title names the main change: the tracker keeps the CDC stream position when the control plane restarts before run completion. The raw summary and PR objectives confirm this, since the change saves… |\n|     Linked Issues check    | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | [`#974`] requires that a routed CDC stream position acked before a control-plane restart reach the stored checkpoint when the run completes. The reviewed head meets this. In internal/modules/tracker/str… |\n| Out of Scope Changes check | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | All changed areas serve the `#974` objective. stream.go implements the save-before-ack, recovery, seeding, and clearing steps. batches.go orders stream checkpoint folding before totals, which the save-b… |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the tracker keeps the CDC stream position when the control plane restarts before run completion. The raw summary and PR objectives confirm this, since the change saves a tentative run-scoped stream position, recovers it on restart, and promotes it at terminal processing. The title uses the conventional fix(tracker) prefix and stays within one sentence. Its length (96 characters) is slightly long but still readable.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\n[`#974`] requires that a routed CDC stream position acked before a control-plane restart reach the stored checkpoint when the run completes. The reviewed head meets this. In internal/modules/tracker/stream.go, foldStreamDurably folds the position and calls saveTentativeStream before the caller acks the fact. A failed save returns an error, so the fact is nak'd. After a restart, seedStream and newestStream start from the newer of the pipeline checkpoint and the saved position. adoptTentativeStreams promotes the saved position at a terminal fact. It merges with the pipeline checkpoint through newestStream, skips resources in the skip set and resources recorded as failed, and returns read errors before any promotion. Clearing runs after promotion through clearTentativeStreams, so a redelivered terminal fact has nothing to promote. The unrouted case is excluded by holdsStreamPosition and mayHoldStreams, which matches the PR scope. The stated acceptance value of 0/200 follows from this path, but the tests in stream_restart_test.go were not read in this review. Residual uncertainty: resetStreams runs on run.started. If run.started were redelivered after a batch for the same resource was acked, it would clear the held and saved positions. Whether run.started always precedes batch folds, or can be redelivered late, was not verified. The commands.go diff against the previous reviewed head returned no output, so the applyStarted call was confirmed only through the PR summary.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nAll changed areas serve the `#974` objective. stream.go implements the save-before-ack, recovery, seeding, and clearing steps. batches.go orders stream checkpoint folding before totals, which the save-before-ack step needs. tracker.go wires promotion and clearing into terminal handling and eviction. execution.go stores the run route that the stream code routes by. commands.go calls resetStreams on run.started, which clears an earlier attempt's saved positions for the same run. This belongs to the same saved-position mechanism. stream_restart_test.go tests this behavior. No changed code touches incremental keyset cursors (the `#882` scope) or unrelated code. The whole-PR summary shows only tracker-module files and their tests.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `1d74418e-6454-4363-ab0e-8938fe7f5592`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 63b31e3fd3db617eec40f3dc79e1064aedfe1929 and 6ff1aad72bb409b211f59d5cda1ece22bcdb2f37.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `internal/modules/tracker/stream.go`\n* `internal/modules/tracker/stream_restart_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-23T14:51:00Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\n\n> [!IMPORTANT]\n> ## Review skipped\n> \n> Review was skipped as selected files did not have any reviewable changes.\n> \n> \n> \n> \n> \n> <details>\n> <summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n> <dl>\n> <dd>\n> <br>\n> \n> - **Source mode**: Auto\n> - **Repository**: Unavailable\n> - **Branch**: Unavailable\n> - **File**: No configuration file from this repository applied\n> - **Commit**: Unavailable\n> - **Layers**: Repository UI\n> - **Review profile**: CHILL\n> - **Plan**: Advanced\n> - **Run ID**: `c177b120-6466-4f0e-8e5a-c9aeacfdcee7`\n> \n> </dd>\n> </dl>\n> </details>\n> \n> <details>\n> <summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n> <dl>\n> <dd>\n> <br>\n> \n> Reviewing files that changed from the base of the PR and between 8d9b6edfb19e4e721e3468a7101815b0ee825ba0 and 789b54ff7c96d1045ff7835f9f8b893293a2a8fa.\n> \n> </dd>\n> </dl>\n> </details>\n> \n> You can disable this status message by setting the `reviews.review_status` to `false` in the CodeRabbit configuration file.\n> \n> Use the checkbox below for a quick retry:\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: skip review by coderabbit.ai -->\n\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-unassessed-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minimal</strong> · previous review <code>8d9b6</code>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **⚪ Minimal** · up to `8d9b6`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"8d9b6edfb19e4e721e3468a7101815b0ee825ba0\",\"coveredCommitId\":\"8d9b6edfb19e4e721e3468a7101815b0ee825ba0\",\"kind\":\"reviewed\"} -->\n\nThe change preserves routed CDC progress across restarts while retaining committed checkpoints as the resume boundary. Read and save failures reject processing rather than silently accepting unsafe progress, and targeted tests cover recovery and retries. No actionable merge-blocking risk remains.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe tracker now saves routed CDC stream positions before acknowledging batch facts. After a restart, it can restore saved positions and promote eligible positions when a run reaches a terminal state. It clears saved positions during terminal processing and attempt resets.\n\n**Changes: CDC stream checkpoint recovery**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Save and restore tentative positions** <br> `internal/modules/tracker/execution.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/batches.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|The tracker records run routes and saves changed CDC stream positions before acknowledging batch facts. It seeds folds from the newer saved or pipeline position. Tests cover restart recovery, save and read failures, unchanged positions, and checkpoint-save retries.|\n|**Promote and clear terminal positions** <br> `internal/modules/tracker/stream.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|Terminal processing adopts eligible saved positions, flushes checkpoints, and clears saved positions. Tests cover terminal outcomes, redelivery, and preventing checkpoint rollback.|\n|**Reset positions on discard and retry** <br> `internal/modules/tracker/commands.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/stream_restart_test.go`|Starting a new attempt and discarding resource progress clears saved stream positions. Tests cover retries, discarded resources, and which runs can hold stream positions.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 3 (Moderate) | ~25 minutes\n\n<!-- change_assessment_commit:\"8d9b6edfb19e4e721e3468a7101815b0ee825ba0\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title names the main change: the tracker keeps the CDC stream position when the control plane restarts before a routed run completes. The raw summary shows stream checkpoint persistence across res… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | [`#974`] The issue requires that a completed routed cdc_append run leave the stored stream position at 0/200 after a control-plane restart between the last batch.written and run.completed. The head impl… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | All changed areas connect to the `#974` stream-cursor restart fix. The changes are in tracker/stream.go (new), tracker/batches.go (stream fold ordered before totals), tracker/tracker.go (saved-position … |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the tracker keeps the CDC stream position when the control plane restarts before a routed run completes. The raw summary shows stream checkpoint persistence across restarts (stream.go, tracker.go, commands.go, and tests), which matches the title. The title is specific and does not cover unrelated changes. Minor detail: the title says 'before run completion', while the objectives say 'before a routed run completes', which matches.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\n[`#974`] The issue requires that a completed routed cdc_append run leave the stored stream position at 0/200 after a control-plane restart between the last batch.written and run.completed. The head implements this in internal/modules/tracker/stream.go. foldStreamDurably saves each advancing stream position under the run before its fact is acked, and a save failure naks the fact. seedStream and newestStream seed a restarted tracker from the newer of the pipeline checkpoint and the saved position. adoptTentativeStreams promotes that saved position on a terminal fact that promotes commit-gated progress, skipping failed or skipped resources and never moving the route checkpoint back. stream_restart_test.go has TestCommittedStreamPositionSurvivesTrackerRestart, which covers the issue's restart repro with a no-restart control. It asserts 0/100 before completion and 0/200 after. Further tests cover the outcome matrix, late older batches, save-failure redelivery, and redelivered terminal facts. The expected behavior of the issue is implemented and tested in the source. Tests were not executed in this review. The result rests on the source and the test file read at head, and on the author's reported passing runs.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nAll changed areas connect to the `#974` stream-cursor restart fix. The changes are in tracker/stream.go (new), tracker/batches.go (stream fold ordered before totals), tracker/tracker.go (saved-position state, terminal adoption and clearing, discard and eviction cleanup), tracker/execution.go (route stored in runInfo), tracker/commands.go (resetStreams on applyStarted), and stream_restart_test.go. The PR description states that incremental keyset cursors (`#882`) and unrouted runs are excluded. The code gates stream handling on holdsStreamPosition and mayHoldStreams, which require a routed CDC resource, so keyset and unrouted paths are not changed in behavior. No unrelated refactor or feature was found in the reviewed areas. The clearedMode marker is a deliberate workaround for the lack of a run-scoped delete. It is tied to the fix and is not out of scope.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `c2d2fdfc-df40-4194-841f-ed60ad725503`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 6ff1aad72bb409b211f59d5cda1ece22bcdb2f37 and 8d9b6edfb19e4e721e3468a7101815b0ee825ba0.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `internal/modules/tracker/batches.go`\n* `internal/modules/tracker/tracker.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7748527585/reactions",
@@ -2152,8 +2326,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-15T20:18:12Z",
-      "updated_at": "2026-12-15T21:32:44Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe tracker now saves routed CDC stream positions before acknowledging batch facts. After a restart, it can restore positions and promote eligible positions when a run reaches a terminal state. It clears saved positions during terminal processing and attempt resets.\n\n**Changes: CDC stream checkpoint recovery**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Save and restore tentative positions** <br> `internal/modules/tracker/execution.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/batches.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|The tracker records run routes and saves changed CDC stream positions before acknowledging batch facts. It seeds folds from the newer saved or pipeline position. Tests cover restart recovery, save and read failures, unchanged positions, and checkpoint-save retries.|\n|**Promote and clear terminal positions** <br> `internal/modules/tracker/stream.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|Terminal processing adopts eligible saved positions, flushes checkpoints, and clears saved positions. Tests cover terminal outcomes, redelivery, and preventing checkpoint rollback.|\n|**Reset positions on discard and retry** <br> `internal/modules/tracker/commands.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/stream_restart_test.go`|Starting a new attempt and discarding resource progress clears saved stream positions. Tests cover retries, discarded resources, and which runs can hold stream positions.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 3 (Moderate) | ~25 minutes\n\n<!-- change_assessment_commit:\"6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  Batch fact->>Tracker: Fold stream position\n  Tracker->>Checkpoint store: Save run-scoped position\n  Checkpoint store-->>Tracker: Return save result\n  Tracker-->>Batch fact: Acknowledge after successful save\n  Terminal fact->>Tracker: Process run outcome\n  Tracker->>Checkpoint store: Load saved position\n  Tracker->>Pipeline checkpoint: Promote eligible position\n  Tracker->>Checkpoint store: Clear saved position\n```\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<details>\n<summary><strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-unassessed-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minimal</strong> · up to <code>6ff1a</code></summary>\n<dl>\n<dd>\n<br>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **⚪ Minimal** · up to `6ff1a`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\",\"coveredCommitId\":\"6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\",\"kind\":\"reviewed\"} -->\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n\n</dd>\n</dl>\n</details>\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n|         Check name         |                                             Status                                             | Explanation                                                                                                                                                                                               |\n| :------------------------ | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n|      Description Check     | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | Check skipped - CodeRabbit’s high-level summary is enabled.                                                                                                                                               |\n|         Title check        | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | The title names the main change: the tracker keeps the CDC stream position when the control plane restarts before run completion. The raw summary and PR objectives confirm this, since the change saves… |\n|     Linked Issues check    | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | [`#974`] requires that a routed CDC stream position acked before a control-plane restart reach the stored checkpoint when the run completes. The reviewed head meets this. In internal/modules/tracker/str… |\n| Out of Scope Changes check | ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg) | All changed areas serve the `#974` objective. stream.go implements the save-before-ack, recovery, seeding, and clearing steps. batches.go orders stream checkpoint folding before totals, which the save-b… |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the tracker keeps the CDC stream position when the control plane restarts before run completion. The raw summary and PR objectives confirm this, since the change saves a tentative run-scoped stream position, recovers it on restart, and promotes it at terminal processing. The title uses the conventional fix(tracker) prefix and stays within one sentence. Its length (96 characters) is slightly long but still readable.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\n[`#974`] requires that a routed CDC stream position acked before a control-plane restart reach the stored checkpoint when the run completes. The reviewed head meets this. In internal/modules/tracker/stream.go, foldStreamDurably folds the position and calls saveTentativeStream before the caller acks the fact. A failed save returns an error, so the fact is nak'd. After a restart, seedStream and newestStream start from the newer of the pipeline checkpoint and the saved position. adoptTentativeStreams promotes the saved position at a terminal fact. It merges with the pipeline checkpoint through newestStream, skips resources in the skip set and resources recorded as failed, and returns read errors before any promotion. Clearing runs after promotion through clearTentativeStreams, so a redelivered terminal fact has nothing to promote. The unrouted case is excluded by holdsStreamPosition and mayHoldStreams, which matches the PR scope. The stated acceptance value of 0/200 follows from this path, but the tests in stream_restart_test.go were not read in this review. Residual uncertainty: resetStreams runs on run.started. If run.started were redelivered after a batch for the same resource was acked, it would clear the held and saved positions. Whether run.started always precedes batch folds, or can be redelivered late, was not verified. The commands.go diff against the previous reviewed head returned no output, so the applyStarted call was confirmed only through the PR summary.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nAll changed areas serve the `#974` objective. stream.go implements the save-before-ack, recovery, seeding, and clearing steps. batches.go orders stream checkpoint folding before totals, which the save-before-ack step needs. tracker.go wires promotion and clearing into terminal handling and eviction. execution.go stores the run route that the stream code routes by. commands.go calls resetStreams on run.started, which clears an earlier attempt's saved positions for the same run. This belongs to the same saved-position mechanism. stream_restart_test.go tests this behavior. No changed code touches incremental keyset cursors (the `#882` scope) or unrelated code. The whole-PR summary shows only tracker-module files and their tests.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `1d74418e-6454-4363-ab0e-8938fe7f5592`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 63b31e3fd3db617eec40f3dc79e1064aedfe1929 and 6ff1aad72bb409b211f59d5cda1ece22bcdb2f37.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `internal/modules/tracker/stream.go`\n* `internal/modules/tracker/stream_restart_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-23T14:51:00Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\n\n> [!IMPORTANT]\n> ## Review skipped\n> \n> Review was skipped as selected files did not have any reviewable changes.\n> \n> \n> \n> \n> \n> <details>\n> <summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n> <dl>\n> <dd>\n> <br>\n> \n> - **Source mode**: Auto\n> - **Repository**: Unavailable\n> - **Branch**: Unavailable\n> - **File**: No configuration file from this repository applied\n> - **Commit**: Unavailable\n> - **Layers**: Repository UI\n> - **Review profile**: CHILL\n> - **Plan**: Advanced\n> - **Run ID**: `c177b120-6466-4f0e-8e5a-c9aeacfdcee7`\n> \n> </dd>\n> </dl>\n> </details>\n> \n> <details>\n> <summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n> <dl>\n> <dd>\n> <br>\n> \n> Reviewing files that changed from the base of the PR and between 8d9b6edfb19e4e721e3468a7101815b0ee825ba0 and 789b54ff7c96d1045ff7835f9f8b893293a2a8fa.\n> \n> </dd>\n> </dl>\n> </details>\n> \n> You can disable this status message by setting the `reviews.review_status` to `false` in the CodeRabbit configuration file.\n> \n> Use the checkbox below for a quick retry:\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: skip review by coderabbit.ai -->\n\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-unassessed-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minimal</strong> · previous review <code>8d9b6</code>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **⚪ Minimal** · up to `8d9b6`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"8d9b6edfb19e4e721e3468a7101815b0ee825ba0\",\"coveredCommitId\":\"8d9b6edfb19e4e721e3468a7101815b0ee825ba0\",\"kind\":\"reviewed\"} -->\n\nThe change preserves routed CDC progress across restarts while retaining committed checkpoints as the resume boundary. Read and save failures reject processing rather than silently accepting unsafe progress, and targeted tests cover recovery and retries. No actionable merge-blocking risk remains.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/978/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe tracker now saves routed CDC stream positions before acknowledging batch facts. After a restart, it can restore saved positions and promote eligible positions when a run reaches a terminal state. It clears saved positions during terminal processing and attempt resets.\n\n**Changes: CDC stream checkpoint recovery**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Save and restore tentative positions** <br> `internal/modules/tracker/execution.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/batches.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|The tracker records run routes and saves changed CDC stream positions before acknowledging batch facts. It seeds folds from the newer saved or pipeline position. Tests cover restart recovery, save and read failures, unchanged positions, and checkpoint-save retries.|\n|**Promote and clear terminal positions** <br> `internal/modules/tracker/stream.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream_restart_test.go`|Terminal processing adopts eligible saved positions, flushes checkpoints, and clears saved positions. Tests cover terminal outcomes, redelivery, and preventing checkpoint rollback.|\n|**Reset positions on discard and retry** <br> `internal/modules/tracker/commands.go`, `internal/modules/tracker/tracker.go`, `internal/modules/tracker/stream.go`, `internal/modules/tracker/stream_restart_test.go`|Starting a new attempt and discarding resource progress clears saved stream positions. Tests cover retries, discarded resources, and which runs can hold stream positions.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 3 (Moderate) | ~25 minutes\n\n<!-- change_assessment_commit:\"8d9b6edfb19e4e721e3468a7101815b0ee825ba0\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title names the main change: the tracker keeps the CDC stream position when the control plane restarts before a routed run completes. The raw summary shows stream checkpoint persistence across res… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | [`#974`] The issue requires that a completed routed cdc_append run leave the stored stream position at 0/200 after a control-plane restart between the last batch.written and run.completed. The head impl… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | All changed areas connect to the `#974` stream-cursor restart fix. The changes are in tracker/stream.go (new), tracker/batches.go (stream fold ordered before totals), tracker/tracker.go (saved-position … |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the tracker keeps the CDC stream position when the control plane restarts before a routed run completes. The raw summary shows stream checkpoint persistence across restarts (stream.go, tracker.go, commands.go, and tests), which matches the title. The title is specific and does not cover unrelated changes. Minor detail: the title says 'before run completion', while the objectives say 'before a routed run completes', which matches.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\n[`#974`] The issue requires that a completed routed cdc_append run leave the stored stream position at 0/200 after a control-plane restart between the last batch.written and run.completed. The head implements this in internal/modules/tracker/stream.go. foldStreamDurably saves each advancing stream position under the run before its fact is acked, and a save failure naks the fact. seedStream and newestStream seed a restarted tracker from the newer of the pipeline checkpoint and the saved position. adoptTentativeStreams promotes that saved position on a terminal fact that promotes commit-gated progress, skipping failed or skipped resources and never moving the route checkpoint back. stream_restart_test.go has TestCommittedStreamPositionSurvivesTrackerRestart, which covers the issue's restart repro with a no-restart control. It asserts 0/100 before completion and 0/200 after. Further tests cover the outcome matrix, late older batches, save-failure redelivery, and redelivered terminal facts. The expected behavior of the issue is implemented and tested in the source. Tests were not executed in this review. The result rests on the source and the test file read at head, and on the author's reported passing runs.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nAll changed areas connect to the `#974` stream-cursor restart fix. The changes are in tracker/stream.go (new), tracker/batches.go (stream fold ordered before totals), tracker/tracker.go (saved-position state, terminal adoption and clearing, discard and eviction cleanup), tracker/execution.go (route stored in runInfo), tracker/commands.go (resetStreams on applyStarted), and stream_restart_test.go. The PR description states that incremental keyset cursors (`#882`) and unrouted runs are excluded. The code gates stream handling on holdsStreamPosition and mayHoldStreams, which require a routed CDC resource, so keyset and unrouted paths are not changed in behavior. No unrelated refactor or feature was found in the reviewed areas. The clearedMode marker is a deliberate workaround for the lack of a run-scoped delete. It is tied to the fix and is not out of scope.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `c2d2fdfc-df40-4194-841f-ed60ad725503`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 6ff1aad72bb409b211f59d5cda1ece22bcdb2f37 and 8d9b6edfb19e4e721e3468a7101815b0ee825ba0.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 2</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `internal/modules/tracker/batches.go`\n* `internal/modules/tracker/tracker.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7748527585/reactions",
@@ -2873,13 +3047,13 @@
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
             "updated_at": "2026-12-20T14:07:42Z",
-            "pushed_at": "2026-12-22T15:45:55Z",
+            "pushed_at": "2026-12-23T15:08:11Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
             "svn_url": "https://github.com/galaxy-io/filament",
             "homepage": "https://filament.getgalaxy.io",
-            "size": 33052,
+            "size": 33244,
             "stargazers_count": 384,
             "watchers_count": 384,
             "language": "Go",
@@ -2893,7 +3067,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 131,
+            "open_issues_count": 112,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -2924,7 +3098,7 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 131,
+            "open_issues": 112,
             "watchers": 384,
             "default_branch": "main",
             "permissions": {
@@ -3304,7 +3478,7 @@
         "site_admin": false
       },
       "body": "CI is green, thanks @sarang109, approving!",
-      "commit_id": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+      "commit_id": "789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
       "state": "approved",
       "html_url": "https://github.com/galaxy-io/filament/pull/978#pullrequestreview-6424968220",
       "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/978",
@@ -3317,9 +3491,91 @@
         }
       },
       "submitted_at": "2026-12-19T16:49:43Z",
-      "updated_at": "2026-12-19T16:49:43Z",
+      "updated_at": "2026-12-23T14:50:35Z",
       "author_association": "MEMBER",
       "event": "reviewed"
+    },
+    {
+      "sha": "8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+      "node_id": "C_kwDOTJza_NoAKDhkOWI2ZWRmYjE5ZTRlNzIxZTM0NjhhNzEwMTgxNWIwZWU4MjViYTA",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+      "html_url": "https://github.com/galaxy-io/filament/commit/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+      "author": {
+        "name": "Saloni Gupta",
+        "email": "sgnl264@gmail.com",
+        "date": "2026-12-23T14:21:54Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-23T14:21:54Z"
+      },
+      "tree": {
+        "sha": "a0011f774250c96ee69705155a70d71ee24503fb",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/a0011f774250c96ee69705155a70d71ee24503fb"
+      },
+      "message": "Merge branch 'main' into fix/cdc-checkpoint-restart-974",
+      "parents": [
+        {
+          "sha": "6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/6ff1aad72bb409b211f59d5cda1ece22bcdb2f37",
+          "html_url": "https://github.com/galaxy-io/filament/commit/6ff1aad72bb409b211f59d5cda1ece22bcdb2f37"
+        },
+        {
+          "sha": "fc502f5111f2a477fade3713227962becb4ccb02",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/fc502f5111f2a477fade3713227962becb4ccb02",
+          "html_url": "https://github.com/galaxy-io/filament/commit/fc502f5111f2a477fade3713227962becb4ccb02"
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrK9kCCRC1aQ7uu5UhlAAA7sMQAA6FLaO+ae4uKncIFGKwYE/8\n/83VR/gKEh5sIt25tp9gwLXuXCZxMrNER7a6KlyBbZTPOJoySRFbm8oztWPM5+gH\nkgqTuvs2yMipA/mgjAJvjqD3tf25lMjy8GYt6jin2MJ8eUPYUqevZGMQeOTceB30\nj511nE82ciYzYsEEg9gKwkf7OOEbuGePAuObZWWo1XaS4Bu0Li2svFKoTGqfZT91\nH603oLHqlXPkrz4mf/FKy4XpVH6Hj+YeSE0mcwjqEsKa1AddbLwNyLubXMLOwBjN\nROOY16UwCVJ0PnbKRD4bPEnPzNjROCRrLkP9jihIhIkUiiYmY8nIeCnt5/XMxh2U\nRPZChOT0wNpJfoU+D8Ysglpd/CIg7qML59xh09aj9ASxD+ELvjtIH2ZdsU3p9HQc\nZIsgo532/DK9OnTY2U9TGjJOd6Qw8SDTW9UI9nezKj+d4zMPz8R97U1vX0qb4R9Q\nxqCDC/hP0DFTrE0lkN9QRsFlGuocqkeqHmge5s38x51VBu7jUPpZt5dJGp8hEkcY\nxcpTupMaDxC7QHSHtO65mM5D2YlVQE52c48YWvXFk4kHl/Sa3CSMiE0Nhw0e3AcB\nO1a0VDLJXpMjjtJHDcmUPGna2ExWnVd5qQWA5F+kIX4ZSe1eQEzMBNVKCv6kIJqP\n0XyqS1f8RlYP95ORUk+b\n=phgy\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree a0011f774250c96ee69705155a70d71ee24503fb\nparent 6ff1aad72bb409b211f59d5cda1ece22bcdb2f37\nparent fc502f5111f2a477fade3713227962becb4ccb02\nauthor Saloni Gupta <sgnl264@gmail.com> 1798035714 +0100\ncommitter GitHub <noreply@github.com> 1798035714 +0100\n\nMerge branch 'main' into fix/cdc-checkpoint-restart-974",
+        "verified_at": "2026-12-23T14:21:55Z"
+      },
+      "event": "committed"
+    },
+    {
+      "sha": "789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+      "node_id": "C_kwDOTJza_NoAKDc4OWI1NGZmN2M5NmQxMDQ1ZmY3ODM1ZjlmOGI4OTMyOTNhMmE4ZmE",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+      "html_url": "https://github.com/galaxy-io/filament/commit/789b54ff7c96d1045ff7835f9f8b893293a2a8fa",
+      "author": {
+        "name": "Saloni Gupta",
+        "email": "sgnl264@gmail.com",
+        "date": "2026-12-23T14:50:32Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-23T14:50:32Z"
+      },
+      "tree": {
+        "sha": "af30f5694a455774a562ee44a76135dd57278cd1",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/af30f5694a455774a562ee44a76135dd57278cd1"
+      },
+      "message": "Merge branch 'main' into fix/cdc-checkpoint-restart-974",
+      "parents": [
+        {
+          "sha": "8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/8d9b6edfb19e4e721e3468a7101815b0ee825ba0",
+          "html_url": "https://github.com/galaxy-io/filament/commit/8d9b6edfb19e4e721e3468a7101815b0ee825ba0"
+        },
+        {
+          "sha": "d29ecaa0d4da2d8371d6482f2248c2af68038de3",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/d29ecaa0d4da2d8371d6482f2248c2af68038de3",
+          "html_url": "https://github.com/galaxy-io/filament/commit/d29ecaa0d4da2d8371d6482f2248c2af68038de3"
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrK9+5CRC1aQ7uu5UhlAAADhcQABWlCNQPmYckY+lFoFYkrTw3\nylZH1xdqW5ZqMBUn5oAizIeZYaDeZCrXXjv+AYD22pXAzjHsLRHPIlTdgbxHFwvb\nVSBIs0qP1XCiVggqtYBc67xj8cj/aso9zkQtlY4egcHI6QPN7ZEqRqbBRdf0jwFS\njMpU7DgD4WFcpvPOOo2EBV3QoJDD8ia2P4Nx73vbdov+YDKyvi02k8ico/eD5vux\nyzD4VQ6DmuI1xisenC8WCxfeD4QIK9IOFLZK2cNV4J9Y2Z4+uuOwBjHvmtTFO8wC\nVPYyCgPsC7pmlNUMIPAMXeXPK+W3V0jnmcVLeBYDAbZwj/tkhjrLWHSnC8euUG7l\nhOESgSUI6ENQitfckDBL7HBI6fBUq6/+n3fdPypQKPPf6souOqs4CGj5dWdqPCqY\nZGSXgHDwv6Pbh/P39DPPzrKeqC6cMlJ8UBAKxhbjYq2PKGWII2rjrtrvDPLrVAg1\nDoRpDN9hgx21lNQq4YKRbhTXqJuonCvpUmjXsyH7diPN3qZ/bgU5Pb93mTWD/uJw\nr+yVtHn+yJDwiZLmIlDUCaa/t8yAlpA52VIsn6GtXufR5eFddmEixp/8zioehPRJ\nTY+SFf/LyozowGhpIbamm+nLfULBqh/4LGCNayipOTaMyqDkQihXg+wctI8Z7mLC\nJgwh9Xbmx3Ho/ZdBGVKs\n=IDsv\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree af30f5694a455774a562ee44a76135dd57278cd1\nparent 8d9b6edfb19e4e721e3468a7101815b0ee825ba0\nparent d29ecaa0d4da2d8371d6482f2248c2af68038de3\nauthor Saloni Gupta <sgnl264@gmail.com> 1798037432 +0100\ncommitter GitHub <noreply@github.com> 1798037432 +0100\n\nMerge branch 'main' into fix/cdc-checkpoint-restart-974",
+        "verified_at": "2026-12-23T14:50:33Z"
+      },
+      "event": "committed"
     }
   ],
   "stats": {

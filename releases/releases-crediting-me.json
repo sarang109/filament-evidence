@@ -4,7 +4,27 @@
     "published": "2026-12-15",
     "url": "https://github.com/galaxy-io/filament/releases/tag/v0.66.0",
     "lines": [
+      "* **connector:** add calendly source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#702](https://github.com/galaxy-io/filament/issues/702)) ([3a862df](https://github.com/galaxy-io/filament/commit/3a862df89a510900c1abf11dfd548b2659c29f95))",
+      "* **connector:** add sentry source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#787](https://github.com/galaxy-io/filament/issues/787)) ([7b7d8e1](https://github.com/galaxy-io/filament/commit/7b7d8e129aedc717d8891646df0334c293230fda))",
       "* **mysql:** decode non-UTF-8 text columns in CDC ([#977](https://github.com/galaxy-io/filament/issues/977)) ([bdcf93b](https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e))"
+    ]
+  },
+  {
+    "tag": "v0.52.0",
+    "published": "2026-11-21",
+    "url": "https://github.com/galaxy-io/filament/releases/tag/v0.52.0",
+    "lines": [
+      "* **connector:** add gitlab source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#779](https://github.com/galaxy-io/filament/issues/779)) ([9c31df0](https://github.com/galaxy-io/filament/commit/9c31df01c653e19998d0d8583a5dcdc4b1fd6d79))",
+      "* **connector:** add intercom source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#782](https://github.com/galaxy-io/filament/issues/782)) ([706cdfe](https://github.com/galaxy-io/filament/commit/706cdfe74ec7e2adf553421d41386a3343eabdbe))"
+    ]
+  },
+  {
+    "tag": "v0.46.0",
+    "published": "2026-11-17",
+    "url": "https://github.com/galaxy-io/filament/releases/tag/v0.46.0",
+    "lines": [
+      "* **connector:** add typeform source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#711](https://github.com/galaxy-io/filament/issues/711)) ([bf46770](https://github.com/galaxy-io/filament/commit/bf467707e65443bd21c7764c62cb37e6edd04403))",
+      "* **connector:** add zendesk source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#700](https://github.com/galaxy-io/filament/issues/700)) ([1561f35](https://github.com/galaxy-io/filament/commit/1561f35af955340aea955ca2a5a6d7ada647072e))"
     ]
   }
 ]

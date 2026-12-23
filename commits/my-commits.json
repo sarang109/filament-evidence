@@ -771,5 +771,33 @@
     ],
     "on_default_branch": false,
     "first_release_tag": ""
+  },
+  {
+    "sha": "bcffc365601a54b06c4c616375dd82a5c1c32ceb",
+    "short": "bcffc365",
+    "date": "2026-12-22T09:49:35-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(sqlite): assert a legacy run loads without quarantined rows",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "606dbc8a439404049a8f1eb63ca2d111778aac18",
+    "short": "606dbc8a",
+    "date": "2026-12-22T09:55:47-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(sqlite): run the quarantine migration over the legacy run",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
   }
 ]
