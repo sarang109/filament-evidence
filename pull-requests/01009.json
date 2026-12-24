@@ -15,7 +15,7 @@
     "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1009/comments",
     "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
     "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/1009/comments",
-    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/9418edf1805fba784e3fd5854aeec1c0df6b87de",
     "number": 1009,
     "state": "open",
     "locked": false,
@@ -46,7 +46,7 @@
     "milestone": null,
     "active_lock_reason": null,
     "created_at": "2026-12-17T19:10:17Z",
-    "updated_at": "2026-12-21T09:56:15Z",
+    "updated_at": "2026-12-23T16:21:57Z",
     "closed_at": null,
     "merged_at": null,
     "merge_commit_sha": null,
@@ -100,7 +100,7 @@
         "watchers": 0,
         "open_issues_count": 0,
         "open_issues": 0,
-        "size": 30339,
+        "size": 31430,
         "default_branch": "main",
         "has_issues": false,
         "has_projects": true,
@@ -109,7 +109,7 @@
         "has_downloads": false,
         "has_discussions": false,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-23T14:50:33Z",
+        "pushed_at": "2026-12-24T04:21:34Z",
         "created_at": "2026-12-15T17:21:43Z",
         "updated_at": "2026-12-15T18:56:52Z",
         "allow_forking": true,
@@ -166,7 +166,7 @@
         "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
         "svn_url": "https://github.com/sarang109/filament"
       },
-      "sha": "6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+      "sha": "9418edf1805fba784e3fd5854aeec1c0df6b87de",
       "user": {
         "login": "sarang109",
         "id": 51379541,
@@ -245,12 +245,12 @@
         ],
         "forks_count": 69,
         "forks": 69,
-        "stargazers_count": 384,
-        "watchers_count": 384,
-        "watchers": 384,
-        "open_issues_count": 112,
-        "open_issues": 112,
-        "size": 33244,
+        "stargazers_count": 385,
+        "watchers_count": 385,
+        "watchers": 385,
+        "open_issues_count": 92,
+        "open_issues": 92,
+        "size": 31612,
         "default_branch": "main",
         "has_issues": true,
         "has_projects": true,
@@ -259,9 +259,9 @@
         "has_downloads": false,
         "has_discussions": true,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-23T15:08:11Z",
+        "pushed_at": "2026-12-23T22:32:03Z",
         "created_at": "2026-06-30T18:01:23Z",
-        "updated_at": "2026-12-20T14:07:42Z",
+        "updated_at": "2026-12-24T01:40:23Z",
         "allow_forking": true,
         "web_commit_signoff_required": false,
         "pull_request_creation_policy": "all",
@@ -316,7 +316,7 @@
         "hooks_url": "https://api.github.com/repos/galaxy-io/filament/hooks",
         "svn_url": "https://github.com/galaxy-io/filament"
       },
-      "sha": "35a0cf7e5dfeedcd93b6809ccadcb53ebd8c33b0",
+      "sha": "5f40ab50a012b494b91280ce70ab8e0105364218",
       "user": {
         "login": "galaxy-io",
         "id": 185579460,
@@ -347,7 +347,7 @@
         "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1009/commits"
       },
       "statuses": {
-        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570"
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/9418edf1805fba784e3fd5854aeec1c0df6b87de"
       },
       "html": {
         "href": "https://github.com/galaxy-io/filament/pull/1009"
@@ -376,10 +376,10 @@
     "comments": 9,
     "review_comments": 9,
     "maintainer_can_modify": true,
-    "commits": 15,
-    "additions": 5497,
-    "deletions": 467,
-    "changed_files": 65
+    "commits": 16,
+    "additions": 5539,
+    "deletions": 487,
+    "changed_files": 66
   },
   "commits": [
     {
@@ -1616,6 +1616,93 @@
           "html_url": "https://github.com/galaxy-io/filament/commit/3bd89faf250122d68670b2b4ebbe897e8b3c5164"
         }
       ]
+    },
+    {
+      "sha": "9418edf1805fba784e3fd5854aeec1c0df6b87de",
+      "node_id": "C_kwDOWUuD89oAKDk0MThlZGYxODA1ZmJhNzg0ZTNmZDU4NTRhZWVjMWMwZGY2Yjg3ZGU",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-23T16:10:47Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-23T16:10:47Z"
+        },
+        "message": "Merge remote-tracking branch 'upstream/main' into feat/mariadb-continuous\n\n# Conflicts:\n#\tconnectors/mysql/internal/connection/config.go\n#\tconnectors/mysql/sink/evolution.go\n#\tconnectors/mysql/sink/evolution_test.go\n#\tconnectors/mysql/sink/schema.go\n#\tconnectors/mysql/sink/sink.go\n#\tconnectors/mysql/sink/spec.go\n#\tconnectors/mysql/sink/types.go\n#\tconnectors/mysql/source/continuous.go\n#\tdocs/pages/connectors/sources/mysql.mdx",
+        "tree": {
+          "sha": "b8a815df13309e0d301d0de4c86ec2acc2a57f57",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/b8a815df13309e0d301d0de4c86ec2acc2a57f57"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/9418edf1805fba784e3fd5854aeec1c0df6b87de",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/9418edf1805fba784e3fd5854aeec1c0df6b87de",
+      "html_url": "https://github.com/galaxy-io/filament/commit/9418edf1805fba784e3fd5854aeec1c0df6b87de",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/9418edf1805fba784e3fd5854aeec1c0df6b87de/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+          "html_url": "https://github.com/galaxy-io/filament/commit/6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570"
+        },
+        {
+          "sha": "5f40ab50a012b494b91280ce70ab8e0105364218",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/5f40ab50a012b494b91280ce70ab8e0105364218",
+          "html_url": "https://github.com/galaxy-io/filament/commit/5f40ab50a012b494b91280ce70ab8e0105364218"
+        }
+      ]
     }
   ],
   "files": [
@@ -1664,8 +1751,8 @@
     {
       "filename": "connectors/mysql/sink/evolution.go",
       "status": "modified",
-      "additions": 31,
-      "deletions": 14
+      "additions": 34,
+      "deletions": 17
     },
     {
       "filename": "connectors/mysql/sink/evolution_test.go",
@@ -1692,15 +1779,21 @@
       "deletions": 5
     },
     {
+      "filename": "connectors/mysql/sink/profile_test.go",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 5
+    },
+    {
       "filename": "connectors/mysql/sink/schema.go",
       "status": "modified",
-      "additions": 17,
-      "deletions": 8
+      "additions": 21,
+      "deletions": 11
     },
     {
       "filename": "connectors/mysql/sink/sink.go",
       "status": "modified",
-      "additions": 42,
+      "additions": 57,
       "deletions": 16
     },
     {
@@ -1718,8 +1811,8 @@
     {
       "filename": "connectors/mysql/sink/types.go",
       "status": "modified",
-      "additions": 2,
-      "deletions": 5
+      "additions": 14,
+      "deletions": 11
     },
     {
       "filename": "connectors/mysql/sink/write.go",
@@ -1754,8 +1847,8 @@
     {
       "filename": "connectors/mysql/source/continuous.go",
       "status": "modified",
-      "additions": 177,
-      "deletions": 82
+      "additions": 180,
+      "deletions": 85
     },
     {
       "filename": "connectors/mysql/source/continuous_baseline.go",
@@ -2302,7 +2395,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKBwTxw",
       "diff_hunk": "@@ -192,7 +195,15 @@ func inspectSchema(ctx context.Context, q schemaQuerier, database, resource stri\n \tif err != nil {\n \t\treturn model, err\n \t}\n-\tif unsupported != 0 {\n+\t// MariaDB's JSON columns are longtext with a check, which is not a\n+\t// constraint the schema declared.\n+\tvar isJSON map[string]bool\n+\tif f == flavorMariaDB {\n+\t\tif isJSON, err = mariadb.JSONColumns(ctx, q, database, resource); err != nil {\n+\t\t\treturn model, err\n+\t\t}\n+\t}\n+\tif unsupported != len(isJSON) {",
       "path": "connectors/mysql/sink/evolution.go",
-      "commit_id": "6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+      "commit_id": "9418edf1805fba784e3fd5854aeec1c0df6b87de",
       "original_commit_id": "7bac44999ba9e8788f4f83a55f59bdb060adc62c",
       "user": {
         "login": "coderabbitai[bot]",
@@ -2356,12 +2449,12 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 206,
+      "line": 312,
       "original_line": 206,
       "side": "RIGHT",
       "author_association": "NONE",
       "original_position": 74,
-      "position": 74,
+      "position": 88,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -2374,7 +2467,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKBwT2Q",
       "diff_hunk": "@@ -0,0 +1,149 @@\n+package mysql\n+\n+// Change capture from a MariaDB binlog. It differs from MySQL's in how a\n+// transaction is framed and named: a group starts with a GTID event that says\n+// how it ends, and a GTID set is a position, the last sequence number of each\n+// replication domain.\n+\n+import (\n+\t\"context\"\n+\t\"fmt\"\n+\t\"strings\"\n+\n+\tgomysql \"github.com/go-mysql-org/go-mysql/mysql\"\n+\t\"github.com/go-mysql-org/go-mysql/replication\"\n+)\n+\n+// mariadbPreparedXA marks the GTID event of a prepared XA transaction's\n+// changes.\n+const mariadbPreparedXA = 0x40\n+\n+// mergeMariaDBGTIDSet moves dst to the later sequence of each domain. The\n+// library's own Update replaces a domain's sequence even with an earlier one.\n+func mergeMariaDBGTIDSet(dst, src gomysql.GTIDSet) error {\n+\tinto, ok := dst.(*gomysql.MariadbGTIDSet)\n+\tfrom, ok2 := src.(*gomysql.MariadbGTIDSet)\n+\tif !ok || !ok2 {\n+\t\treturn fmt.Errorf(\"not MariaDB GTID sets: %T and %T\", dst, src)\n+\t}\n+\tfor domain, gtid := range from.Sets {\n+\t\tif at, ok := into.Sets[domain]; !ok || gtid.SequenceNumber > at.SequenceNumber {\n+\t\t\tinto.Sets[domain] = gtid.Clone()\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// checkNotBehind fails when the server's binlog position no longer covers a\n+// checkpoint. A MariaDB position holds one sequence number per domain, so one\n+// that went back would read as nothing new, and its changes would be lost.\n+func checkNotBehind(checkpoint, server gomysql.GTIDSet) error {\n+\tdone, ok := checkpoint.(*gomysql.MariadbGTIDSet)\n+\tat, ok2 := server.(*gomysql.MariadbGTIDSet)\n+\tif !ok || !ok2 {\n+\t\treturn fmt.Errorf(\"not MariaDB GTID positions: %T and %T\", checkpoint, server)\n+\t}\n+\tfor domain, gtid := range done.Sets {\n+\t\tnow, ok := at.Sets[domain]\n+\t\tif !ok || now.SequenceNumber < gtid.SequenceNumber || now.SequenceNumber == gtid.SequenceNumber && now.ServerID != gtid.ServerID {\n+\t\t\treturn fmt.Errorf(\"mariadb cdc: the server's binlog position %q does not cover the checkpoint %q; it is another server or a lagging replica, or its GTID sequence went back; point the connection at the server that has the checkpoint, or resync from a new position\", server.String(), checkpoint.String())\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// beginMariaDB starts the event group e names.\n+func (g *gtidStream) beginMariaDB(run *cdcRun, e *replication.MariadbGTIDEvent) error {\n+\tid := e.GTID.String()\n+\t// The group being read comes again after a reconnect; anything else still\n+\t// in flight ended without a marker.\n+\tif id != g.inflight {\n+\t\tif err := g.fold(); err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t}\n+\tset, err := gomysql.ParseMariadbGTIDSet(id)\n+\tif err != nil {\n+\t\treturn fmt.Errorf(\"mariadb cdc: parse gtid %q: %w\", id, err)\n+\t}\n+\t// A reconnect resumes one group back, so the last group folded may come\n+\t// again. Any other group at or before the delivered position has a\n+\t// sequence that went back.\n+\tg.resent = g.committed.Contain(set)\n+\tif g.resent && id != g.last {\n+\t\treturn fmt.Errorf(\"mariadb cdc: GTID %s follows %q in the binlog, so its sequence went back and changes cannot be tracked; set gtid_strict_mode=ON and resync from a new position\", id, g.committed.String())\n+\t}\n+\tg.inflight, g.inflightSet, g.standalone = id, set, e.IsStandalone()\n+\trun.xa = e.Flags&mariadbPreparedXA != 0\n+\treturn nil\n+}\n+\n+// mariadbStatement reads a statement of the group. A standalone group is that\n+// statement, and any other ends at its XID or XA prepare event, or at a COMMIT\n+// or ROLLBACK statement.\n+func (g *gtidStream) mariadbStatement(ctx context.Context, s *Source, run *cdcRun, e *replication.QueryEvent) error {\n+\tif err := run.statement(ctx, s, e); err != nil {\n+\t\treturn err\n+\t}\n+\tif q := strings.ToUpper(strings.TrimSpace(string(e.Query))); g.standalone || q == \"COMMIT\" || q == \"ROLLBACK\" {\n+\t\treturn g.fold()\n+\t}\n+\treturn nil\n+}\n+\n+// checkBinlog refuses a server whose binlog cannot be read as row changes.\n+// MariaDB's default binlog_format is MIXED.\n+func (s *Source) checkBinlog(ctx context.Context) error {\n+\tvar enabled bool\n+\tvar format, image string\n+\tif err := s.db.QueryRowContext(ctx, \"SELECT @@global.log_bin, @@global.binlog_format, @@global.binlog_row_image\").Scan(&enabled, &format, &image); err != nil {\n+\t\treturn fmt.Errorf(\"mariadb cdc: read binlog settings: %w\", err)\n+\t}\n+\tswitch {\n+\tcase !enabled:\n+\t\treturn fmt.Errorf(\"mariadb cdc: the binary log is off; start the server with --log-bin\")\n+\tcase !strings.EqualFold(format, \"ROW\"):\n+\t\treturn fmt.Errorf(\"mariadb cdc: binlog_format is %s; set it to ROW in the server configuration and reconnect the writers\", format)\n+\tcase !strings.EqualFold(image, \"FULL\"):\n+\t\treturn fmt.Errorf(\"mariadb cdc: binlog_row_image is %s; set it to FULL in the server configuration and reconnect the writers\", image)\n+\t}\n+\treturn nil\n+}\n+\n+// checkCapturable refuses a table whose row events cannot be read whole.\n+func (s *Source) checkCapturable(ctx context.Context, table string, dec *rowDecoder) error {\n+\tvar kind string\n+\tif err := s.db.QueryRowContext(ctx, \"SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?\", s.database, table).Scan(&kind); err != nil {\n+\t\treturn fmt.Errorf(\"mariadb cdc: read the type of %q: %w\", table, err)\n+\t}\n+\tif kind != \"BASE TABLE\" {\n+\t\treturn fmt.Errorf(\"mariadb cdc: %q is a %s table; change capture reads ordinary tables only\", table, strings.ToLower(kind))\n+\t}\n+\tfor _, f := range dec.schema.Fields {\n+\t\tswitch {\n+\t\t// The attribute as MariaDB prints it. An enum or set may name a member\n+\t\t// COMPRESSED.\n+\t\tcase strings.Contains(f.Native, \"/*M!100301 COMPRESSED*/\"):\n+\t\t\treturn fmt.Errorf(\"mariadb cdc: %q has the compressed column %q, which the binlog carries in a form that cannot be read; remove COMPRESSED from the column, or leave the table off the CDC pipeline\", table, f.Name)\n+\t\tcase strings.Contains(f.Native, \"mariadb-5.3\"):",
       "path": "connectors/mysql/source/mariadb_cdc.go",
-      "commit_id": "6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+      "commit_id": "9418edf1805fba784e3fd5854aeec1c0df6b87de",
       "original_commit_id": "7bac44999ba9e8788f4f83a55f59bdb060adc62c",
       "user": {
         "login": "coderabbitai[bot]",
@@ -2901,8 +2994,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-17T19:10:22Z",
-      "updated_at": "2026-12-20T14:33:54Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `6e9b7b6`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1009/checks?check_run_id=156251787502)",
+      "updated_at": "2026-12-23T16:21:57Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `9418edf`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1009/checks?check_run_id=158748755273)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7817579200/reactions",
@@ -3000,8 +3093,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-17T19:10:47Z",
-      "updated_at": "2026-12-20T14:41:51Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `6e9b7`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"coveredCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"kind\":\"reviewed\"} -->\n\nThe MariaDB connectors add snapshot, incremental, CDC, and sink support. JSON-check classification and mixed-engine rollback handling still need resolution or explicit acceptance because they could misclassify columns or omit persistent changes from a destination.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThis change adds separately registered MariaDB source and sink connectors. It extends the shared MySQL implementation with MariaDB-specific type handling, GTID-based CDC and continuous streams, schema evolution, integration tests, and documentation.\n\n**Changes: MariaDB connector support**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Registration, connection, and connector identity** <br> `cmd/internal/connectors/connectors.go`, `connectors/mariadb/register.go`, `connectors/mysql/internal/connection/*`, `connectors/mysql/source/{flavor,source,spec}.go`, `connectors/mysql/sink/{flavor,sink,spec}.go`, `tests/testcontainers/mariadb.go`|Registers MariaDB source, sink, and position codecs. Adds flavor-specific connection checks, metadata, and error prefixes. The connection driver retries malformed-packet sign-ins. Adds shared MariaDB test containers for versions 10.11 and 12.3.|\n|**Source types and extraction** <br> `connectors/mysql/source/{schema,types,mariadb_values}.go`, `connectors/mysql/internal/mariadb/*`, `tests/integration/connectors/mariadb/lifecycle_test.go`|Adds MariaDB column classification, JSON-column detection, and value formatting. Integration tests cover snapshots, incremental reads, discovery, keyset extraction, and MariaDB/MySQL copying.|\n|**Bounded CDC and binlog event handling** <br> `connectors/mysql/source/{cdc,cdc_gtid,statements,mariadb_cdc}.go`, `tests/integration/connectors/mariadb/cdc_test.go`|Adds MariaDB GTID parsing and merging, capture preflight checks, binlog event handling, and statement/table validation. Tests cover transaction behavior, value fidelity, checkpoint errors, and refused changes.|\n|**Continuous CDC, checkpoints, and snapshots** <br> `connectors/mysql/source/{continuous,continuous_baseline,continuous_position,mariadb_continuous,mariadb_held}.go`, `streamkit/log_session.go`, `tests/integration/connectors/mariadb/cdc/continuous_test.go`|Adds MariaDB continuous-stream positions, snapshot coverage checks, transaction framing, and held-row replay. Tests cover resumption, replay, GTID domains, rollback, and position loss.|\n|**Sink types, writes, and schema evolution** <br> `connectors/mysql/sink/*`, `tests/integration/connectors/mariadb/evolution_test.go`, `tests/integration/connectors/sinkmerge/*`|Adds MariaDB sink type mappings, conversion handling, schema inspection, and flavor-specific writes. Integration tests cover schema reconciliation and merge behavior.|\n|**Connector documentation and navigation** <br> `docs/docs.json`, `docs/pages/connectors/overview/introduction.mdx`, `docs/pages/connectors/{sources,sinks}/mariadb.mdx`, `docs/pages/connectors/{sources,sinks}/mysql.mdx`, `docs/pages/help/faq.mdx`|Adds MariaDB source and sink documentation and updates connector listings, FAQ content, and MySQL guidance.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 5 (Critical) | ~120 minutes\n\n<!-- change_assessment_commit:\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p1\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  participant Source as MariaDB source\n  participant Server as MariaDB server\n  participant Binlog as MariaDB binlog\n  participant Stream as Stream consumer\n  Source->>Server: Read snapshot and binlog position\n  Server-->>Source: Return snapshot rows and position\n  Source->>Server: Check GTID coverage for the position\n  Server-->>Source: Return GTID position\n  Source->>Binlog: Resume from certified GTID position\n  Binlog-->>Source: Send transaction and row events\n  Source->>Source: Hold row events until transaction completion\n  Source->>Stream: Deliver committed rows and position\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1031](url): This change adds a retry for malformed-packet sign-in failures. Issue `#1031` concerns removing that retry after upgrading the MySQL driver to v1.11.0; this change does not include the upgrade.\n- [galaxy-io/filament#1022](url): The MariaDB sink reuses the MySQL sink’s `REPLACE` paths for upsert and merge. This change does not add a check for a unique index on the key, as described in the issue.\n- [galaxy-io/filament#975](url): This change adds fixed-width binary decoding and MySQL CDC integration coverage for values with trailing zero bytes, matching the behavior described in the issue.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#1008](https://github.com/galaxy-io/filament/pull/1008): This branch includes `#1008`'s commits, which carry the MySQL CDC fixes (statement-logged writes, empty GTID start, plaintext binlog fallback) that this PR relies on and which should merge first.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`, `saloni-eng`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQ… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Directly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:<br><br>- Distinct connec… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Most changes support MariaDB delivery in `#1004` or the PR's stated scope:<br><br>- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.… |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQL connector code through a flavor type. The title is short, specific, and follows a conventional commit format.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nDirectly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:\n\n- Distinct connector: `connectors/mariadb/register.go` registers `\"mariadb\"` source and sink factories. `connectors/mysql/source/source.go` and `sink/sink.go` add `NewMariaDB()` constructors. The `mysql` registrations are unchanged.\n- Source modes: full, incremental, and CDC (`source/cdc.go`, `cdc_gtid.go`, `mariadb_cdc.go`) and continuous streams (`continuous.go`, `mariadb_continuous.go`). Deletes flow through CDC. Integration suites are in `tests/integration/connectors/mariadb/` (`lifecycle_test.go`, `cdc_test.go`, `cdc/continuous_test.go`).\n- Sink modes: append, upsert/merge, and full replace, with table creation and evolution (`sink/evolution.go`, `write.go`, `schema.go`). Tests are in `tests/integration/connectors/mariadb/evolution_test.go` and `sinkmerge/merge_test.go`.\n- GTID and binlog handling: `source/flavor.go` selects MariaDB GTID parsing, `@@gtid_binlog_pos` or `@@gtid_current_pos`, and per-domain merging. `source/mariadb_test.go` includes `TestMariaDBGTIDPositions`. Binlog-format checks are in `mariadb_cdc.go`.\n- MariaDB types: `source/types.go` and `mariadb_values.go` map `uuid`, `inet4`, `inet6`, and vector types. `sink/flavor.go` maps them on write. `mariadb.JSONColumns` detects JSON.\n- Authentication: username and password, TLS (`TestMariaDBChangeCaptureWithPreferredTLS`), and `ed25519` (`TestMariaDBEd25519Login`) are covered. Shared login uses `connection/config.go` and `driver.go`.\n- Testing against 10.11 and 12.3: `tests/testcontainers/envfile/images.env` and `tests/testcontainers/mariadb.go` define both versions. The suites run against each version.\n- Documentation: `docs/pages/connectors/sources/mariadb.mdx`, `sinks/mariadb.mdx`, the overview, and the FAQ are updated.\n\nThe issue's open questions (ADBC timing, separate connector versus flavor option) are answered by the design. The PR builds on shared MySQL code through a flavor type and registers a separate connector.\n\nThe PR reports that the SQL Server integration suite fails on the arm64 test host. The author reports `main` fails the same way. This does not affect the MariaDB requirements.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nMost changes support MariaDB delivery in `#1004` or the PR's stated scope:\n\n- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.go`, `write.go`, `evolution.go`). It lets the MariaDB connectors reuse MySQL code, as the PR description states.\n- `signInRetrier` in `connection/driver.go`. The PR description and the PR objectives describe this change for `ed25519` sign-in with `go-sql-driver/mysql` 1.10.0.\n- `streamkit/log_session.go` and its tests add a decoder `Release` on close. This supports MariaDB held-row temporary-file cleanup (`source/mariadb_held.go`).\n- MySQL integration tests (`plaintext_test.go`, `statement_format_test.go`, `binary_test.go`, `suite_test.go` with `emptyBinlog`) cover CDC behavior on the shared code path.\n- Docs changes to `sources/mysql.mdx` and `sinks/mysql.mdx` cover shared CDC behavior and the MariaDB pointers.\n\nThe summary shows some MySQL-side CDC behavior changes that the PR description does not list. These include refusal of statement-format changes, rowless DDL handling (`DROP`, `CREATE OR REPLACE`, partition operations), and `LOAD DATA` rejection. They run in shared code (`cdc.go`, `statements.go`). They are tied to the shared CDC path that MariaDB uses, and MySQL tests and docs cover them. I did not inspect the diff to confirm the exact MySQL-visible effect, so this conclusion rests on the summary and the tests.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `fd03f92e-f492-4126-a45f-902c30643c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between dc6b6d5a16f0e3086ead83f74f3322f03fcc3a62 and 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `tests/integration/connectors/mariadb/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-23T16:21:58Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\n> - Latest commit, not reviewed: 9418edf1805fba784e3fd5854aeec1c0df6b87de\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · previous review <code>6e9b7</code>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `6e9b7`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"coveredCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"kind\":\"reviewed\"} -->\n\nThe MariaDB connectors add snapshot, incremental, CDC, and sink support. JSON-check classification and mixed-engine rollback handling still need resolution or explicit acceptance because they could misclassify columns or omit persistent changes from a destination.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThis change adds separately registered MariaDB source and sink connectors. It extends the shared MySQL implementation with MariaDB-specific type handling, GTID-based CDC and continuous streams, schema evolution, integration tests, and documentation.\n\n**Changes: MariaDB connector support**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Registration, connection, and connector identity** <br> `cmd/internal/connectors/connectors.go`, `connectors/mariadb/register.go`, `connectors/mysql/internal/connection/*`, `connectors/mysql/source/{flavor,source,spec}.go`, `connectors/mysql/sink/{flavor,sink,spec}.go`, `tests/testcontainers/mariadb.go`|Registers MariaDB source, sink, and position codecs. Adds flavor-specific connection checks, metadata, and error prefixes. The connection driver retries malformed-packet sign-ins. Adds shared MariaDB test containers for versions 10.11 and 12.3.|\n|**Source types and extraction** <br> `connectors/mysql/source/{schema,types,mariadb_values}.go`, `connectors/mysql/internal/mariadb/*`, `tests/integration/connectors/mariadb/lifecycle_test.go`|Adds MariaDB column classification, JSON-column detection, and value formatting. Integration tests cover snapshots, incremental reads, discovery, keyset extraction, and MariaDB/MySQL copying.|\n|**Bounded CDC and binlog event handling** <br> `connectors/mysql/source/{cdc,cdc_gtid,statements,mariadb_cdc}.go`, `tests/integration/connectors/mariadb/cdc_test.go`|Adds MariaDB GTID parsing and merging, capture preflight checks, binlog event handling, and statement/table validation. Tests cover transaction behavior, value fidelity, checkpoint errors, and refused changes.|\n|**Continuous CDC, checkpoints, and snapshots** <br> `connectors/mysql/source/{continuous,continuous_baseline,continuous_position,mariadb_continuous,mariadb_held}.go`, `streamkit/log_session.go`, `tests/integration/connectors/mariadb/cdc/continuous_test.go`|Adds MariaDB continuous-stream positions, snapshot coverage checks, transaction framing, and held-row replay. Tests cover resumption, replay, GTID domains, rollback, and position loss.|\n|**Sink types, writes, and schema evolution** <br> `connectors/mysql/sink/*`, `tests/integration/connectors/mariadb/evolution_test.go`, `tests/integration/connectors/sinkmerge/*`|Adds MariaDB sink type mappings, conversion handling, schema inspection, and flavor-specific writes. Integration tests cover schema reconciliation and merge behavior.|\n|**Connector documentation and navigation** <br> `docs/docs.json`, `docs/pages/connectors/overview/introduction.mdx`, `docs/pages/connectors/{sources,sinks}/mariadb.mdx`, `docs/pages/connectors/{sources,sinks}/mysql.mdx`, `docs/pages/help/faq.mdx`|Adds MariaDB source and sink documentation and updates connector listings, FAQ content, and MySQL guidance.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 5 (Critical) | ~120 minutes\n\n<!-- change_assessment_commit:\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p1\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  participant Source as MariaDB source\n  participant Server as MariaDB server\n  participant Binlog as MariaDB binlog\n  participant Stream as Stream consumer\n  Source->>Server: Read snapshot and binlog position\n  Server-->>Source: Return snapshot rows and position\n  Source->>Server: Check GTID coverage for the position\n  Server-->>Source: Return GTID position\n  Source->>Binlog: Resume from certified GTID position\n  Binlog-->>Source: Send transaction and row events\n  Source->>Source: Hold row events until transaction completion\n  Source->>Stream: Deliver committed rows and position\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1031](url): This change adds a retry for malformed-packet sign-in failures. Issue `#1031` concerns removing that retry after upgrading the MySQL driver to v1.11.0; this change does not include the upgrade.\n- [galaxy-io/filament#1022](url): The MariaDB sink reuses the MySQL sink’s `REPLACE` paths for upsert and merge. This change does not add a check for a unique index on the key, as described in the issue.\n- [galaxy-io/filament#975](url): This change adds fixed-width binary decoding and MySQL CDC integration coverage for values with trailing zero bytes, matching the behavior described in the issue.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#1008](https://github.com/galaxy-io/filament/pull/1008): This branch includes `#1008`'s commits, which carry the MySQL CDC fixes (statement-logged writes, empty GTID start, plaintext binlog fallback) that this PR relies on and which should merge first.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`, `saloni-eng`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQ… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Directly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:<br><br>- Distinct connec… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Most changes support MariaDB delivery in `#1004` or the PR's stated scope:<br><br>- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.… |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQL connector code through a flavor type. The title is short, specific, and follows a conventional commit format.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nDirectly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:\n\n- Distinct connector: `connectors/mariadb/register.go` registers `\"mariadb\"` source and sink factories. `connectors/mysql/source/source.go` and `sink/sink.go` add `NewMariaDB()` constructors. The `mysql` registrations are unchanged.\n- Source modes: full, incremental, and CDC (`source/cdc.go`, `cdc_gtid.go`, `mariadb_cdc.go`) and continuous streams (`continuous.go`, `mariadb_continuous.go`). Deletes flow through CDC. Integration suites are in `tests/integration/connectors/mariadb/` (`lifecycle_test.go`, `cdc_test.go`, `cdc/continuous_test.go`).\n- Sink modes: append, upsert/merge, and full replace, with table creation and evolution (`sink/evolution.go`, `write.go`, `schema.go`). Tests are in `tests/integration/connectors/mariadb/evolution_test.go` and `sinkmerge/merge_test.go`.\n- GTID and binlog handling: `source/flavor.go` selects MariaDB GTID parsing, `@@gtid_binlog_pos` or `@@gtid_current_pos`, and per-domain merging. `source/mariadb_test.go` includes `TestMariaDBGTIDPositions`. Binlog-format checks are in `mariadb_cdc.go`.\n- MariaDB types: `source/types.go` and `mariadb_values.go` map `uuid`, `inet4`, `inet6`, and vector types. `sink/flavor.go` maps them on write. `mariadb.JSONColumns` detects JSON.\n- Authentication: username and password, TLS (`TestMariaDBChangeCaptureWithPreferredTLS`), and `ed25519` (`TestMariaDBEd25519Login`) are covered. Shared login uses `connection/config.go` and `driver.go`.\n- Testing against 10.11 and 12.3: `tests/testcontainers/envfile/images.env` and `tests/testcontainers/mariadb.go` define both versions. The suites run against each version.\n- Documentation: `docs/pages/connectors/sources/mariadb.mdx`, `sinks/mariadb.mdx`, the overview, and the FAQ are updated.\n\nThe issue's open questions (ADBC timing, separate connector versus flavor option) are answered by the design. The PR builds on shared MySQL code through a flavor type and registers a separate connector.\n\nThe PR reports that the SQL Server integration suite fails on the arm64 test host. The author reports `main` fails the same way. This does not affect the MariaDB requirements.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nMost changes support MariaDB delivery in `#1004` or the PR's stated scope:\n\n- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.go`, `write.go`, `evolution.go`). It lets the MariaDB connectors reuse MySQL code, as the PR description states.\n- `signInRetrier` in `connection/driver.go`. The PR description and the PR objectives describe this change for `ed25519` sign-in with `go-sql-driver/mysql` 1.10.0.\n- `streamkit/log_session.go` and its tests add a decoder `Release` on close. This supports MariaDB held-row temporary-file cleanup (`source/mariadb_held.go`).\n- MySQL integration tests (`plaintext_test.go`, `statement_format_test.go`, `binary_test.go`, `suite_test.go` with `emptyBinlog`) cover CDC behavior on the shared code path.\n- Docs changes to `sources/mysql.mdx` and `sinks/mysql.mdx` cover shared CDC behavior and the MariaDB pointers.\n\nThe summary shows some MySQL-side CDC behavior changes that the PR description does not list. These include refusal of statement-format changes, rowless DDL handling (`DROP`, `CREATE OR REPLACE`, partition operations), and `LOAD DATA` rejection. They run in shared code (`cdc.go`, `statements.go`). They are tied to the shared CDC path that MariaDB uses, and MySQL tests and docs cover them. I did not inspect the diff to confirm the exact MySQL-visible effect, so this conclusion rests on the summary and the tests.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `fd03f92e-f492-4126-a45f-902c30643c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between dc6b6d5a16f0e3086ead83f74f3322f03fcc3a62 and 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `tests/integration/connectors/mariadb/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7817590368/reactions",
@@ -3792,8 +3885,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-17T19:10:22Z",
-      "updated_at": "2026-12-20T14:33:54Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `6e9b7b6`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1009/checks?check_run_id=156251787502)",
+      "updated_at": "2026-12-23T16:21:57Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `9418edf`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1009/checks?check_run_id=158748755273)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7817579200/reactions",
@@ -3913,8 +4006,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-17T19:10:47Z",
-      "updated_at": "2026-12-20T14:41:51Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `6e9b7`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"coveredCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"kind\":\"reviewed\"} -->\n\nThe MariaDB connectors add snapshot, incremental, CDC, and sink support. JSON-check classification and mixed-engine rollback handling still need resolution or explicit acceptance because they could misclassify columns or omit persistent changes from a destination.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThis change adds separately registered MariaDB source and sink connectors. It extends the shared MySQL implementation with MariaDB-specific type handling, GTID-based CDC and continuous streams, schema evolution, integration tests, and documentation.\n\n**Changes: MariaDB connector support**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Registration, connection, and connector identity** <br> `cmd/internal/connectors/connectors.go`, `connectors/mariadb/register.go`, `connectors/mysql/internal/connection/*`, `connectors/mysql/source/{flavor,source,spec}.go`, `connectors/mysql/sink/{flavor,sink,spec}.go`, `tests/testcontainers/mariadb.go`|Registers MariaDB source, sink, and position codecs. Adds flavor-specific connection checks, metadata, and error prefixes. The connection driver retries malformed-packet sign-ins. Adds shared MariaDB test containers for versions 10.11 and 12.3.|\n|**Source types and extraction** <br> `connectors/mysql/source/{schema,types,mariadb_values}.go`, `connectors/mysql/internal/mariadb/*`, `tests/integration/connectors/mariadb/lifecycle_test.go`|Adds MariaDB column classification, JSON-column detection, and value formatting. Integration tests cover snapshots, incremental reads, discovery, keyset extraction, and MariaDB/MySQL copying.|\n|**Bounded CDC and binlog event handling** <br> `connectors/mysql/source/{cdc,cdc_gtid,statements,mariadb_cdc}.go`, `tests/integration/connectors/mariadb/cdc_test.go`|Adds MariaDB GTID parsing and merging, capture preflight checks, binlog event handling, and statement/table validation. Tests cover transaction behavior, value fidelity, checkpoint errors, and refused changes.|\n|**Continuous CDC, checkpoints, and snapshots** <br> `connectors/mysql/source/{continuous,continuous_baseline,continuous_position,mariadb_continuous,mariadb_held}.go`, `streamkit/log_session.go`, `tests/integration/connectors/mariadb/cdc/continuous_test.go`|Adds MariaDB continuous-stream positions, snapshot coverage checks, transaction framing, and held-row replay. Tests cover resumption, replay, GTID domains, rollback, and position loss.|\n|**Sink types, writes, and schema evolution** <br> `connectors/mysql/sink/*`, `tests/integration/connectors/mariadb/evolution_test.go`, `tests/integration/connectors/sinkmerge/*`|Adds MariaDB sink type mappings, conversion handling, schema inspection, and flavor-specific writes. Integration tests cover schema reconciliation and merge behavior.|\n|**Connector documentation and navigation** <br> `docs/docs.json`, `docs/pages/connectors/overview/introduction.mdx`, `docs/pages/connectors/{sources,sinks}/mariadb.mdx`, `docs/pages/connectors/{sources,sinks}/mysql.mdx`, `docs/pages/help/faq.mdx`|Adds MariaDB source and sink documentation and updates connector listings, FAQ content, and MySQL guidance.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 5 (Critical) | ~120 minutes\n\n<!-- change_assessment_commit:\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p1\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  participant Source as MariaDB source\n  participant Server as MariaDB server\n  participant Binlog as MariaDB binlog\n  participant Stream as Stream consumer\n  Source->>Server: Read snapshot and binlog position\n  Server-->>Source: Return snapshot rows and position\n  Source->>Server: Check GTID coverage for the position\n  Server-->>Source: Return GTID position\n  Source->>Binlog: Resume from certified GTID position\n  Binlog-->>Source: Send transaction and row events\n  Source->>Source: Hold row events until transaction completion\n  Source->>Stream: Deliver committed rows and position\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1031](url): This change adds a retry for malformed-packet sign-in failures. Issue `#1031` concerns removing that retry after upgrading the MySQL driver to v1.11.0; this change does not include the upgrade.\n- [galaxy-io/filament#1022](url): The MariaDB sink reuses the MySQL sink’s `REPLACE` paths for upsert and merge. This change does not add a check for a unique index on the key, as described in the issue.\n- [galaxy-io/filament#975](url): This change adds fixed-width binary decoding and MySQL CDC integration coverage for values with trailing zero bytes, matching the behavior described in the issue.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#1008](https://github.com/galaxy-io/filament/pull/1008): This branch includes `#1008`'s commits, which carry the MySQL CDC fixes (statement-logged writes, empty GTID start, plaintext binlog fallback) that this PR relies on and which should merge first.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`, `saloni-eng`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQ… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Directly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:<br><br>- Distinct connec… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Most changes support MariaDB delivery in `#1004` or the PR's stated scope:<br><br>- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.… |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQL connector code through a flavor type. The title is short, specific, and follows a conventional commit format.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nDirectly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:\n\n- Distinct connector: `connectors/mariadb/register.go` registers `\"mariadb\"` source and sink factories. `connectors/mysql/source/source.go` and `sink/sink.go` add `NewMariaDB()` constructors. The `mysql` registrations are unchanged.\n- Source modes: full, incremental, and CDC (`source/cdc.go`, `cdc_gtid.go`, `mariadb_cdc.go`) and continuous streams (`continuous.go`, `mariadb_continuous.go`). Deletes flow through CDC. Integration suites are in `tests/integration/connectors/mariadb/` (`lifecycle_test.go`, `cdc_test.go`, `cdc/continuous_test.go`).\n- Sink modes: append, upsert/merge, and full replace, with table creation and evolution (`sink/evolution.go`, `write.go`, `schema.go`). Tests are in `tests/integration/connectors/mariadb/evolution_test.go` and `sinkmerge/merge_test.go`.\n- GTID and binlog handling: `source/flavor.go` selects MariaDB GTID parsing, `@@gtid_binlog_pos` or `@@gtid_current_pos`, and per-domain merging. `source/mariadb_test.go` includes `TestMariaDBGTIDPositions`. Binlog-format checks are in `mariadb_cdc.go`.\n- MariaDB types: `source/types.go` and `mariadb_values.go` map `uuid`, `inet4`, `inet6`, and vector types. `sink/flavor.go` maps them on write. `mariadb.JSONColumns` detects JSON.\n- Authentication: username and password, TLS (`TestMariaDBChangeCaptureWithPreferredTLS`), and `ed25519` (`TestMariaDBEd25519Login`) are covered. Shared login uses `connection/config.go` and `driver.go`.\n- Testing against 10.11 and 12.3: `tests/testcontainers/envfile/images.env` and `tests/testcontainers/mariadb.go` define both versions. The suites run against each version.\n- Documentation: `docs/pages/connectors/sources/mariadb.mdx`, `sinks/mariadb.mdx`, the overview, and the FAQ are updated.\n\nThe issue's open questions (ADBC timing, separate connector versus flavor option) are answered by the design. The PR builds on shared MySQL code through a flavor type and registers a separate connector.\n\nThe PR reports that the SQL Server integration suite fails on the arm64 test host. The author reports `main` fails the same way. This does not affect the MariaDB requirements.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nMost changes support MariaDB delivery in `#1004` or the PR's stated scope:\n\n- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.go`, `write.go`, `evolution.go`). It lets the MariaDB connectors reuse MySQL code, as the PR description states.\n- `signInRetrier` in `connection/driver.go`. The PR description and the PR objectives describe this change for `ed25519` sign-in with `go-sql-driver/mysql` 1.10.0.\n- `streamkit/log_session.go` and its tests add a decoder `Release` on close. This supports MariaDB held-row temporary-file cleanup (`source/mariadb_held.go`).\n- MySQL integration tests (`plaintext_test.go`, `statement_format_test.go`, `binary_test.go`, `suite_test.go` with `emptyBinlog`) cover CDC behavior on the shared code path.\n- Docs changes to `sources/mysql.mdx` and `sinks/mysql.mdx` cover shared CDC behavior and the MariaDB pointers.\n\nThe summary shows some MySQL-side CDC behavior changes that the PR description does not list. These include refusal of statement-format changes, rowless DDL handling (`DROP`, `CREATE OR REPLACE`, partition operations), and `LOAD DATA` rejection. They run in shared code (`cdc.go`, `statements.go`). They are tied to the shared CDC path that MariaDB uses, and MySQL tests and docs cover them. I did not inspect the diff to confirm the exact MySQL-visible effect, so this conclusion rests on the summary and the tests.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n### CodeRabbit Verify\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n<!-- verify_invitation_end -->\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `fd03f92e-f492-4126-a45f-902c30643c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between dc6b6d5a16f0e3086ead83f74f3322f03fcc3a62 and 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `tests/integration/connectors/mariadb/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-23T16:21:58Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\n> - Latest commit, not reviewed: 9418edf1805fba784e3fd5854aeec1c0df6b87de\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · previous review <code>6e9b7</code>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `6e9b7`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"coveredCommitId\":\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\",\"kind\":\"reviewed\"} -->\n\nThe MariaDB connectors add snapshot, incremental, CDC, and sink support. JSON-check classification and mixed-engine rollback handling still need resolution or explicit acceptance because they could misclassify columns or omit persistent changes from a destination.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1009/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThis change adds separately registered MariaDB source and sink connectors. It extends the shared MySQL implementation with MariaDB-specific type handling, GTID-based CDC and continuous streams, schema evolution, integration tests, and documentation.\n\n**Changes: MariaDB connector support**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Registration, connection, and connector identity** <br> `cmd/internal/connectors/connectors.go`, `connectors/mariadb/register.go`, `connectors/mysql/internal/connection/*`, `connectors/mysql/source/{flavor,source,spec}.go`, `connectors/mysql/sink/{flavor,sink,spec}.go`, `tests/testcontainers/mariadb.go`|Registers MariaDB source, sink, and position codecs. Adds flavor-specific connection checks, metadata, and error prefixes. The connection driver retries malformed-packet sign-ins. Adds shared MariaDB test containers for versions 10.11 and 12.3.|\n|**Source types and extraction** <br> `connectors/mysql/source/{schema,types,mariadb_values}.go`, `connectors/mysql/internal/mariadb/*`, `tests/integration/connectors/mariadb/lifecycle_test.go`|Adds MariaDB column classification, JSON-column detection, and value formatting. Integration tests cover snapshots, incremental reads, discovery, keyset extraction, and MariaDB/MySQL copying.|\n|**Bounded CDC and binlog event handling** <br> `connectors/mysql/source/{cdc,cdc_gtid,statements,mariadb_cdc}.go`, `tests/integration/connectors/mariadb/cdc_test.go`|Adds MariaDB GTID parsing and merging, capture preflight checks, binlog event handling, and statement/table validation. Tests cover transaction behavior, value fidelity, checkpoint errors, and refused changes.|\n|**Continuous CDC, checkpoints, and snapshots** <br> `connectors/mysql/source/{continuous,continuous_baseline,continuous_position,mariadb_continuous,mariadb_held}.go`, `streamkit/log_session.go`, `tests/integration/connectors/mariadb/cdc/continuous_test.go`|Adds MariaDB continuous-stream positions, snapshot coverage checks, transaction framing, and held-row replay. Tests cover resumption, replay, GTID domains, rollback, and position loss.|\n|**Sink types, writes, and schema evolution** <br> `connectors/mysql/sink/*`, `tests/integration/connectors/mariadb/evolution_test.go`, `tests/integration/connectors/sinkmerge/*`|Adds MariaDB sink type mappings, conversion handling, schema inspection, and flavor-specific writes. Integration tests cover schema reconciliation and merge behavior.|\n|**Connector documentation and navigation** <br> `docs/docs.json`, `docs/pages/connectors/overview/introduction.mdx`, `docs/pages/connectors/{sources,sinks}/mariadb.mdx`, `docs/pages/connectors/{sources,sinks}/mysql.mdx`, `docs/pages/help/faq.mdx`|Adds MariaDB source and sink documentation and updates connector listings, FAQ content, and MySQL guidance.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 5 (Critical) | ~120 minutes\n\n<!-- change_assessment_commit:\"6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p1\",\"manual\":false} -->\n**Change:** Feature\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  participant Source as MariaDB source\n  participant Server as MariaDB server\n  participant Binlog as MariaDB binlog\n  participant Stream as Stream consumer\n  Source->>Server: Read snapshot and binlog position\n  Server-->>Source: Return snapshot rows and position\n  Source->>Server: Check GTID coverage for the position\n  Server-->>Source: Return GTID position\n  Source->>Binlog: Resume from certified GTID position\n  Binlog-->>Source: Send transaction and row events\n  Source->>Source: Hold row events until transaction completion\n  Source->>Stream: Deliver committed rows and position\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1031](url): This change adds a retry for malformed-packet sign-in failures. Issue `#1031` concerns removing that retry after upgrading the MySQL driver to v1.11.0; this change does not include the upgrade.\n- [galaxy-io/filament#1022](url): The MariaDB sink reuses the MySQL sink’s `REPLACE` paths for upsert and merge. This change does not add a check for a unique index on the key, as described in the issue.\n- [galaxy-io/filament#975](url): This change adds fixed-width binary decoding and MySQL CDC integration coverage for values with trailing zero bytes, matching the behavior described in the issue.\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#1008](https://github.com/galaxy-io/filament/pull/1008): This branch includes `#1008`'s commits, which carry the MySQL CDC fixes (statement-logged writes, empty GTID start, plaintext binlog fallback) that this PR relies on and which should merge first.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested labels:** `connectors`, `docs`\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`, `saloni-eng`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQ… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Directly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:<br><br>- Distinct connec… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Most changes support MariaDB delivery in `#1004` or the PR's stated scope:<br><br>- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.… |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"feat(mariadb): add MariaDB source and sink\" matches the main change. The changeset adds a MariaDB source and sink connector, registered as a distinct \"mariadb\" connector. It reuses the MySQL connector code through a flavor type. The title is short, specific, and follows a conventional commit format.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Linked Issues check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nDirectly linked issue `#1004` asks for a native MariaDB source and sink with the MySQL connector's modes, registered as a distinct connector. The change set covers these requirements:\n\n- Distinct connector: `connectors/mariadb/register.go` registers `\"mariadb\"` source and sink factories. `connectors/mysql/source/source.go` and `sink/sink.go` add `NewMariaDB()` constructors. The `mysql` registrations are unchanged.\n- Source modes: full, incremental, and CDC (`source/cdc.go`, `cdc_gtid.go`, `mariadb_cdc.go`) and continuous streams (`continuous.go`, `mariadb_continuous.go`). Deletes flow through CDC. Integration suites are in `tests/integration/connectors/mariadb/` (`lifecycle_test.go`, `cdc_test.go`, `cdc/continuous_test.go`).\n- Sink modes: append, upsert/merge, and full replace, with table creation and evolution (`sink/evolution.go`, `write.go`, `schema.go`). Tests are in `tests/integration/connectors/mariadb/evolution_test.go` and `sinkmerge/merge_test.go`.\n- GTID and binlog handling: `source/flavor.go` selects MariaDB GTID parsing, `@@gtid_binlog_pos` or `@@gtid_current_pos`, and per-domain merging. `source/mariadb_test.go` includes `TestMariaDBGTIDPositions`. Binlog-format checks are in `mariadb_cdc.go`.\n- MariaDB types: `source/types.go` and `mariadb_values.go` map `uuid`, `inet4`, `inet6`, and vector types. `sink/flavor.go` maps them on write. `mariadb.JSONColumns` detects JSON.\n- Authentication: username and password, TLS (`TestMariaDBChangeCaptureWithPreferredTLS`), and `ed25519` (`TestMariaDBEd25519Login`) are covered. Shared login uses `connection/config.go` and `driver.go`.\n- Testing against 10.11 and 12.3: `tests/testcontainers/envfile/images.env` and `tests/testcontainers/mariadb.go` define both versions. The suites run against each version.\n- Documentation: `docs/pages/connectors/sources/mariadb.mdx`, `sinks/mariadb.mdx`, the overview, and the FAQ are updated.\n\nThe issue's open questions (ADBC timing, separate connector versus flavor option) are answered by the design. The PR builds on shared MySQL code through a flavor type and registers a separate connector.\n\nThe PR reports that the SQL Server integration suite fails on the arm64 test host. The author reports `main` fails the same way. This does not affect the MariaDB requirements.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong>Full details: Out of Scope Changes check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nMost changes support MariaDB delivery in `#1004` or the PR's stated scope:\n\n- Flavor refactoring in shared MySQL code (`connection/config.go`, `source/flavor.go`, `continuous_position.go`, `sink/flavor.go`, `write.go`, `evolution.go`). It lets the MariaDB connectors reuse MySQL code, as the PR description states.\n- `signInRetrier` in `connection/driver.go`. The PR description and the PR objectives describe this change for `ed25519` sign-in with `go-sql-driver/mysql` 1.10.0.\n- `streamkit/log_session.go` and its tests add a decoder `Release` on close. This supports MariaDB held-row temporary-file cleanup (`source/mariadb_held.go`).\n- MySQL integration tests (`plaintext_test.go`, `statement_format_test.go`, `binary_test.go`, `suite_test.go` with `emptyBinlog`) cover CDC behavior on the shared code path.\n- Docs changes to `sources/mysql.mdx` and `sinks/mysql.mdx` cover shared CDC behavior and the MariaDB pointers.\n\nThe summary shows some MySQL-side CDC behavior changes that the PR description does not list. These include refusal of statement-format changes, rowless DDL handling (`DROP`, `CREATE OR REPLACE`, partition operations), and `LOAD DATA` rejection. They run in shared code (`cdc.go`, `statements.go`). They are tied to the shared CDC path that MariaDB uses, and MySQL tests and docs cover them. I did not inspect the diff to confirm the exact MySQL-visible effect, so this conclusion rests on the summary and the tests.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `fd03f92e-f492-4126-a45f-902c30643c55`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between dc6b6d5a16f0e3086ead83f74f3322f03fcc3a62 and 6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `tests/integration/connectors/mariadb/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7817590368/reactions",
@@ -4326,16 +4419,16 @@
             "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
-            "updated_at": "2026-12-20T14:07:42Z",
-            "pushed_at": "2026-12-23T15:08:11Z",
+            "updated_at": "2026-12-24T01:40:23Z",
+            "pushed_at": "2026-12-23T22:32:03Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
             "svn_url": "https://github.com/galaxy-io/filament",
             "homepage": "https://filament.getgalaxy.io",
-            "size": 33244,
-            "stargazers_count": 384,
-            "watchers_count": 384,
+            "size": 31612,
+            "stargazers_count": 385,
+            "watchers_count": 385,
             "language": "Go",
             "has_issues": true,
             "has_projects": true,
@@ -4347,7 +4440,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 112,
+            "open_issues_count": 92,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -4378,8 +4471,8 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 112,
-            "watchers": 384,
+            "open_issues": 92,
+            "watchers": 385,
             "default_branch": "main",
             "permissions": {
               "admin": false,
@@ -4551,16 +4644,16 @@
             "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
-            "updated_at": "2026-12-20T14:07:42Z",
-            "pushed_at": "2026-12-23T15:08:11Z",
+            "updated_at": "2026-12-24T01:40:23Z",
+            "pushed_at": "2026-12-23T22:32:03Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
             "svn_url": "https://github.com/galaxy-io/filament",
             "homepage": "https://filament.getgalaxy.io",
-            "size": 33244,
-            "stargazers_count": 384,
-            "watchers_count": 384,
+            "size": 31612,
+            "stargazers_count": 385,
+            "watchers_count": 385,
             "language": "Go",
             "has_issues": true,
             "has_projects": true,
@@ -4572,7 +4665,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 112,
+            "open_issues_count": 92,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -4603,8 +4696,8 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 112,
-            "watchers": 384,
+            "open_issues": 92,
+            "watchers": 385,
             "default_branch": "main",
             "permissions": {
               "admin": false,
@@ -5200,16 +5293,16 @@
             "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
-            "updated_at": "2026-12-20T14:07:42Z",
-            "pushed_at": "2026-12-23T15:08:11Z",
+            "updated_at": "2026-12-24T01:40:23Z",
+            "pushed_at": "2026-12-23T22:32:03Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
             "svn_url": "https://github.com/galaxy-io/filament",
             "homepage": "https://filament.getgalaxy.io",
-            "size": 33244,
-            "stargazers_count": 384,
-            "watchers_count": 384,
+            "size": 31612,
+            "stargazers_count": 385,
+            "watchers_count": 385,
             "language": "Go",
             "has_issues": true,
             "has_projects": true,
@@ -5221,7 +5314,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 112,
+            "open_issues_count": 92,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -5252,8 +5345,8 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 112,
-            "watchers": 384,
+            "open_issues": 92,
+            "watchers": 385,
             "default_branch": "main",
             "permissions": {
               "admin": false,
@@ -5691,7 +5784,7 @@
             "site_admin": false
           },
           "labels": [],
-          "state": "open",
+          "state": "closed",
           "locked": false,
           "assignees": [
             {
@@ -5719,8 +5812,8 @@
           "milestone": null,
           "comments": 1,
           "created_at": "2026-12-19T20:14:04Z",
-          "updated_at": "2026-12-23T14:30:41Z",
-          "closed_at": null,
+          "updated_at": "2026-12-23T17:25:08Z",
+          "closed_at": "2026-12-23T17:25:02Z",
           "assignee": {
             "login": "saloni-eng",
             "id": 192965994,
@@ -5815,16 +5908,16 @@
             "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
-            "updated_at": "2026-12-20T14:07:42Z",
-            "pushed_at": "2026-12-23T15:08:11Z",
+            "updated_at": "2026-12-24T01:40:23Z",
+            "pushed_at": "2026-12-23T22:32:03Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
             "svn_url": "https://github.com/galaxy-io/filament",
             "homepage": "https://filament.getgalaxy.io",
-            "size": 33244,
-            "stargazers_count": 384,
-            "watchers_count": 384,
+            "size": 31612,
+            "stargazers_count": 385,
+            "watchers_count": 385,
             "language": "Go",
             "has_issues": true,
             "has_projects": true,
@@ -5836,7 +5929,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 112,
+            "open_issues_count": 92,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -5867,8 +5960,8 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 112,
-            "watchers": 384,
+            "open_issues": 92,
+            "watchers": 385,
             "default_branch": "main",
             "permissions": {
               "admin": false,
@@ -5883,7 +5976,7 @@
             "html_url": "https://github.com/galaxy-io/filament/pull/1034",
             "diff_url": "https://github.com/galaxy-io/filament/pull/1034.diff",
             "patch_url": "https://github.com/galaxy-io/filament/pull/1034.patch",
-            "merged_at": null
+            "merged_at": "2026-12-23T17:25:02Z"
           },
           "body": "Part of #1031\nBumps github.com/go-sql-driver/mysql from v1.10.0 to v1.11.0 in the root, tests, cmd and connectors/iceberg modules. v1.11.0 passes auth switch data to plugins unmodified, which should make the signInRetrier workaround in #1009 unnecessary.\nRequires Go 1.25+, MySQL 8.0+ and MariaDB 10.11+; all are met.\nOnly go.mod and go.sum files change. Removing signInRetrier is left for after #1009 merges.\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Chores**\n  * Updated the MySQL database driver from version 1.10.0 to 1.11.0. The update is applied consistently across the application, command-line tools, the Iceberg connector, and test environments. No changes to user-facing features or behavior are included in this release. This is a maintenance update to the database connectivity dependency.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->",
           "reactions": {
@@ -6834,16 +6927,16 @@
             "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
-            "updated_at": "2026-12-20T14:07:42Z",
-            "pushed_at": "2026-12-23T15:08:11Z",
+            "updated_at": "2026-12-24T01:40:23Z",
+            "pushed_at": "2026-12-23T22:32:03Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
             "svn_url": "https://github.com/galaxy-io/filament",
             "homepage": "https://filament.getgalaxy.io",
-            "size": 33244,
-            "stargazers_count": 384,
-            "watchers_count": 384,
+            "size": 31612,
+            "stargazers_count": 385,
+            "watchers_count": 385,
             "language": "Go",
             "has_issues": true,
             "has_projects": true,
@@ -6855,7 +6948,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 112,
+            "open_issues_count": 92,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -6886,8 +6979,8 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 112,
-            "watchers": 384,
+            "open_issues": 92,
+            "watchers": 385,
             "default_branch": "main",
             "permissions": {
               "admin": false,
@@ -6917,6 +7010,47 @@
         }
       },
       "event": "cross-referenced"
+    },
+    {
+      "sha": "9418edf1805fba784e3fd5854aeec1c0df6b87de",
+      "node_id": "C_kwDOTJza_NoAKDk0MThlZGYxODA1ZmJhNzg0ZTNmZDU4NTRhZWVjMWMwZGY2Yjg3ZGU",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/9418edf1805fba784e3fd5854aeec1c0df6b87de",
+      "html_url": "https://github.com/galaxy-io/filament/commit/9418edf1805fba784e3fd5854aeec1c0df6b87de",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-23T16:10:47Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-23T16:10:47Z"
+      },
+      "tree": {
+        "sha": "b8a815df13309e0d301d0de4c86ec2acc2a57f57",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/b8a815df13309e0d301d0de4c86ec2acc2a57f57"
+      },
+      "message": "Merge remote-tracking branch 'upstream/main' into feat/mariadb-continuous\n\n# Conflicts:\n#\tconnectors/mysql/internal/connection/config.go\n#\tconnectors/mysql/sink/evolution.go\n#\tconnectors/mysql/sink/evolution_test.go\n#\tconnectors/mysql/sink/schema.go\n#\tconnectors/mysql/sink/sink.go\n#\tconnectors/mysql/sink/spec.go\n#\tconnectors/mysql/sink/types.go\n#\tconnectors/mysql/source/continuous.go\n#\tdocs/pages/connectors/sources/mysql.mdx",
+      "parents": [
+        {
+          "sha": "6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570",
+          "html_url": "https://github.com/galaxy-io/filament/commit/6e9b7b6c11c8f1be6ad4b25c6d60c8e50ad5c570"
+        },
+        {
+          "sha": "5f40ab50a012b494b91280ce70ab8e0105364218",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/5f40ab50a012b494b91280ce70ab8e0105364218",
+          "html_url": "https://github.com/galaxy-io/filament/commit/5f40ab50a012b494b91280ce70ab8e0105364218"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
     }
   ],
   "stats": {

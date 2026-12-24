@@ -1,5 +1,14 @@
 [
   {
+    "tag": "v0.71.0",
+    "published": "2026-12-23",
+    "url": "https://github.com/galaxy-io/filament/releases/tag/v0.71.0",
+    "lines": [
+      "* **connector:** add google search console source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#800](https://github.com/galaxy-io/filament/issues/800)) ([0013733](https://github.com/galaxy-io/filament/commit/001373353b33c0d9548331267a3886f32474f22f))",
+      "* **connector:** add sendgrid source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#785](https://github.com/galaxy-io/filament/issues/785)) ([7f67780](https://github.com/galaxy-io/filament/commit/7f677802eea352e563281c278be4bb30b18342f6))"
+    ]
+  },
+  {
     "tag": "v0.66.0",
     "published": "2026-12-15",
     "url": "https://github.com/galaxy-io/filament/releases/tag/v0.66.0",

@@ -799,5 +799,411 @@
     ],
     "on_default_branch": false,
     "first_release_tag": ""
+  },
+  {
+    "sha": "65c51b1106da6141c6cff70204e431d589bf3ef1",
+    "short": "65c51b11",
+    "date": "2026-12-23T10:04:05-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge remote-tracking branch 'upstream/main' into fix/postgres-cdc-replica-identity-index",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "b20888de177331a086fc933aca3c456b563fbb99",
+    "short": "b20888de",
+    "date": "2026-12-23T10:06:49-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge remote-tracking branch 'upstream/main' into fix/postgres-cdc-toast-recovery-894",
+    "prs": [
+      1043
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "9418edf1805fba784e3fd5854aeec1c0df6b87de",
+    "short": "9418edf1",
+    "date": "2026-12-23T10:10:47-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge remote-tracking branch 'upstream/main' into feat/mariadb-continuous",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "175a6c9860a3e79a5f430fcaf26560a29051102c",
+    "short": "175a6c98",
+    "date": "2026-12-23T10:14:11-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge remote-tracking branch 'upstream/main' into fix/release-replication-slots-893",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "e6eb2d1c4aeeb5d2e713dcbd2b2a8aa27bab7c59",
+    "short": "e6eb2d1c",
+    "date": "2026-12-23T10:14:56-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(release): take WithTenant from the identity module",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "09fba8a55279a37732c24f22862e7c296ff37eb0",
+    "short": "09fba8a5",
+    "date": "2026-12-23T10:20:19-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge remote-tracking branch 'upstream/main' into feat/row-quarantine-980",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "18f68e6257c7f73eb5186430c5dcec7f548215c2",
+    "short": "18f68e62",
+    "date": "2026-12-23T10:48:01-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(datastore): lock the stream before retiring it automatically",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "912fc6b109c442e36c2a1873d7a9dbb54505eab3",
+    "short": "912fc6b1",
+    "date": "2026-12-23T11:00:47-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): refuse a leaf identity without the key during a stream",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "2d5853740cda8202a6493c51aea80d03c11779d8",
+    "short": "2d585374",
+    "date": "2026-12-23T12:20:10-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): keep a leaf check off inserts and off a held repair",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "e5ba3ca855eab2c6712a02a882fdf8b6a7200515",
+    "short": "e5ba3ca8",
+    "date": "2026-12-23T13:21:54-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): check leaf identities beside a TOAST repair, not after it",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "107a832beab945be214ef39154887dc99cc3fffc",
+    "short": "107a832b",
+    "date": "2026-12-23T14:11:50-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): keep the identity check off newer catalog features",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "295879181da11207e05bb9bdbcfa702078db81ca",
+    "short": "29587918",
+    "date": "2026-12-23T19:59:35-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): leave refused changes to the decoder during a TOAST repair",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "5e373031ed5f330e9f7374823bba5062e45101c7",
+    "short": "5e373031",
+    "date": "2026-12-23T20:13:16-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(postgres): say what the repair test's apply helper leaves out",
+    "prs": [
+      1044
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "72efe249c2a74fd50b694dbba1f29e5829156a31",
+    "short": "72efe249",
+    "date": "2026-12-23T20:29:26-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge remote-tracking branch 'upstream/main' into fix/release-replication-slots-893",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "0ded6ade0e32b828e6abedb50df222d049e0f8e7",
+    "short": "0ded6ade",
+    "date": "2026-12-23T20:46:06-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): fail a late outcome on a retired replication stream",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "c6aea65d70418adf550cf16c60d8ae0be5a05034",
+    "short": "c6aea65d",
+    "date": "2026-12-23T20:46:06-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(runner): stop waiting for a position a retired stream refuses",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "5926278729c329c70031cd8f7c523c31d607d8b2",
+    "short": "59262787",
+    "date": "2026-12-23T20:46:06-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "refactor(app): start the stream janitor with the other timers",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "be9f78931cb56ea3277abcb67712291f10cafa89",
+    "short": "be9f7893",
+    "date": "2026-12-23T21:30:21-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(server): tail the outcome a run is stored with",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "ca7fd6f9edca9d5fe18178d199167985183d048b",
+    "short": "ca7fd6f9",
+    "date": "2026-12-23T21:30:21-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(control-plane): keep the stream of a run reaped without proof",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "c0d1a7962e3131baaf1cbb71eb20f5dc8f42643b",
+    "short": "c0d1a796",
+    "date": "2026-12-23T21:30:21-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(runner): keep waiting through a failed stream read",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "1d8abaa2018ed3fe26bebc40286fed6cae625f1e",
+    "short": "1d8abaa2",
+    "date": "2026-12-23T21:30:21-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(runner): leave the run's own stream to the control plane",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "15fbc5869daa52bf550bbb4171129f52c31c1a9c",
+    "short": "15fbc586",
+    "date": "2026-12-23T21:57:59-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(server): tail the tracker's decision on a late outcome",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "5271d781a582654be5fd9cb28b5928eab70ba364",
+    "short": "5271d781",
+    "date": "2026-12-23T21:57:59-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): clear the reap hold only after the outcome folds",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "0c231ae7d1e6c1f4ad6b13798482758d654b5dd4",
+    "short": "0c231ae7",
+    "date": "2026-12-23T21:57:59-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(postgres): keep an unproven reap's stream out of every release path",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "1750b63c12ce987bf4d4dacde95cbe4c10677de5",
+    "short": "1750b63c",
+    "date": "2026-12-23T21:58:00-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "docs(run-lifecycle): describe the reap hold and refused outcomes",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "be16e2390c502e56e279b4071590315ae73b7425",
+    "short": "be16e239",
+    "date": "2026-12-23T22:21:32-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "test(release): admit a run while an unproven reap holds its stream",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "b6fce1ab25717c486fb1725ad35215442c486ead",
+    "short": "b6fce1ab",
+    "date": "2026-12-23T22:21:32-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "docs(run-lifecycle): state the workload evidence a Kubernetes reap needs",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "2d355da3557879e4259d7860bd2a6640729a0609",
+    "short": "2d355da3",
+    "date": "2026-12-23T22:21:32-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(server): end a tail on the tracker's decision in any order",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "5594ca6bec8d11a03fe4fa179756bedfc9ed7c27",
+    "short": "5594ca6b",
+    "date": "2026-12-23T22:21:32-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(tracker): keep an unproven reap's cursors for the worker's outcome",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
   }
 ]

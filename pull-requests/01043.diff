@@ -1,8 +1,8 @@
 diff --git a/connectors/postgres/source/cdc.go b/connectors/postgres/source/cdc.go
-index 942bc632e..8e24376cf 100644
+index f2f15976b..5e9d662fb 100644
 --- a/connectors/postgres/source/cdc.go
 +++ b/connectors/postgres/source/cdc.go
-@@ -175,6 +175,7 @@ func (s *Source) ExtractChanges(ctx context.Context, sink arrowbatch.Inlet, opts
+@@ -180,6 +180,7 @@ func (s *Source) ExtractChanges(ctx context.Context, sink arrowbatch.Inlet, opts
  	if err := s.ensurePublication(ctx, opts.Resources); err != nil {
  		return err
  	}
@@ -10,8 +10,16 @@ index 942bc632e..8e24376cf 100644
  	run := &pgCDCRun{
  		sink: sink, schema: s.schema, resources: opts.Resources, tracked: tracked,
  		relations: map[uint32]*cdcRelation{}, limit: opts.Limit,
-@@ -1007,15 +1008,22 @@ func (r *pgCDCRun) process(data []byte, walStart pglogrepl.LSN) (pglogrepl.LSN,
+@@ -1014,30 +1015,22 @@ func (r *pgCDCRun) processMessage(msg pglogrepl.Message, walStart pglogrepl.LSN)
+ 			return 0, nil
+ 		}
  		op := rowmodel.OpUpdate
+-		// K carries identity columns only. Nulls outside the key are
+-		// placeholders and must never stand in for unchanged values.
+-		var fallback *pglogrepl.TupleData
+-		if msg.OldTupleType == pglogrepl.UpdateMessageTupleTypeOld {
+-			fallback = msg.OldTuple
+-		}
  		if msg.OldTuple != nil {
  			// A key change is a delete of the old row and an insert of the new one.
 -			oldKey, err := rel.keyOf(msg.OldTuple)
@@ -25,26 +33,30 @@ index 942bc632e..8e24376cf 100644
  				return 0, err
  			}
  			if !slices.Equal(oldKey, newKey) {
+-				// The insert cannot inherit from the new key. Fail before
+-				// emitting the delete, unless this change is baseline-covered.
 +				// The new row is checked before the old one is deleted, so an
 +				// update the run stops on takes neither row out of the destination.
-+				if rel.drift == nil && r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
+ 				if rel.drift == nil && r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
+-					for _, i := range rel.cols {
+-						if i >= 0 && msg.NewTuple.Columns[i].DataType == pglogrepl.TupleDataTypeToast && !materialized(fallback, i) {
+-							return 0, rel.missingToast(i, walStart)
+-						}
 +					if err := rel.readable(msg.NewTuple, msg.OldTuple, walStart); err != nil {
 +						return 0, err
-+					}
-+				}
- 				if err := r.push(rel, msg.OldTuple, nil, rowmodel.OpDelete, walStart); err != nil {
- 					return 0, err
+ 					}
  				}
-@@ -1118,7 +1126,7 @@ func (r *pgCDCRun) append(rel *cdcRelation, tuple, fallback *pglogrepl.TupleData
- 	if err != nil {
- 		return err
- 	}
--	if err := rel.appendTuple(w, tuple, fallback, op); err != nil {
-+	if err := rel.appendTuple(w, tuple, fallback, op, pos.change); err != nil {
- 		return err
- 	}
- 	r.seq++
-@@ -1185,14 +1193,50 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {
+ 				if err := r.push(rel, msg.OldTuple, nil, rowmodel.OpDelete, walStart); err != nil {
+@@ -1046,7 +1039,7 @@ func (r *pgCDCRun) processMessage(msg pglogrepl.Message, walStart pglogrepl.LSN)
+ 				op = rowmodel.OpInsert
+ 			}
+ 		}
+-		if err := r.push(rel, msg.NewTuple, fallback, op, walStart); err != nil {
++		if err := r.push(rel, msg.NewTuple, msg.OldTuple, op, walStart); err != nil {
+ 			return 0, err
+ 		}
+ 	case *pglogrepl.DeleteMessage:
+@@ -1216,14 +1209,49 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {
  	return nil
  }
  
@@ -52,17 +64,16 @@ index 942bc632e..8e24376cf 100644
 -func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
 +// value returns the tuple's column i. PostgreSQL does not log a TOAST value an
 +// update leaves as it was, so that one comes from old, the row before the
-+// update. Only a text value there is the column's: a null stands for a column
-+// that a key-only old tuple leaves out, since a null is never stored in TOAST.
++// update, when old logs it.
 +func (rel *cdcRelation) value(tuple, old *pglogrepl.TupleData, i int, at pglogrepl.LSN) (*pglogrepl.TupleDataColumn, error) {
 +	col := tuple.Columns[i]
 +	if col.DataType != pglogrepl.TupleDataTypeToast {
 +		return col, nil
 +	}
-+	if old != nil && len(old.Columns) == len(tuple.Columns) && old.Columns[i].DataType == pglogrepl.TupleDataTypeText {
++	if materialized(old, i) && len(old.Columns) == len(tuple.Columns) {
 +		return old.Columns[i], nil
 +	}
-+	return nil, fmt.Errorf("postgres cdc: unchanged TOAST column %q on %s.%s has no old value in the update at %s; set REPLICA IDENTITY FULL on the table, or on each partition of a partitioned table, and then resync it, or remove the column or the table from the pipeline", rel.message.Columns[i].Name, rel.message.Namespace, rel.message.RelationName, at)
++	return nil, rel.missingToast(i, at)
 +}
 +
 +// readable reports whether every column the stream reads has a value in tuple,
@@ -98,33 +109,51 @@ index 942bc632e..8e24376cf 100644
  		if col.DataType != pglogrepl.TupleDataTypeText {
  			return nil, fmt.Errorf("postgres cdc: primary-key column %q is not present in tuple", rel.message.Columns[i].Name)
  		}
-@@ -1204,7 +1248,7 @@ func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
+@@ -1232,12 +1260,15 @@ func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
+ 	return key, nil
+ }
+ 
++// materialized reports whether old, the row before an update, logs column i.
++// Only a text value there is the column's: a null stands for a column that a
++// key-only old tuple leaves out, since a null is never stored in TOAST.
+ func materialized(old *pglogrepl.TupleData, i int) bool {
+-	return old != nil && i < len(old.Columns) && old.Columns[i].DataType != pglogrepl.TupleDataTypeToast
++	return old != nil && i < len(old.Columns) && old.Columns[i].DataType == pglogrepl.TupleDataTypeText
+ }
+ 
+ func (rel *cdcRelation) missingToast(i int, lsn pglogrepl.LSN) error {
+-	return fmt.Errorf("postgres cdc: unchanged TOAST column %q on %s.%s has no old value at %s; resync the table for retained changes or set REPLICA IDENTITY FULL for future updates", rel.message.Columns[i].Name, rel.message.Namespace, rel.message.RelationName, lsn)
++	return fmt.Errorf("postgres cdc: unchanged TOAST column %q on %s.%s has no old value in the update at %s; set REPLICA IDENTITY FULL on the table, or on each partition of a partitioned table, and then resync it, or remove the column or the table from the pipeline", rel.message.Columns[i].Name, rel.message.Namespace, rel.message.RelationName, lsn)
+ }
+ 
  // appendTuple appends the tuple's values in schema order. An unchanged TOAST
- // column takes its value from fallback (the old tuple); a delete appends only the
- // key columns and nulls the rest.
--func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pglogrepl.TupleData, op rowmodel.Operation) error {
-+func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pglogrepl.TupleData, op rowmodel.Operation, at pglogrepl.LSN) error {
- 	if err := rel.complete(tuple); err != nil {
- 		return err
- 	}
-@@ -1213,12 +1257,9 @@ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pgl
- 			w.Null()
+@@ -1253,16 +1284,14 @@ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pgl
  			continue
  		}
--		col := tuple.Columns[i]
+ 		col := tuple.Columns[i]
 -		if col.DataType == pglogrepl.TupleDataTypeToast {
--			if fallback == nil || len(fallback.Columns) != len(tuple.Columns) || fallback.Columns[i].DataType == pglogrepl.TupleDataTypeToast {
--				return fmt.Errorf("postgres cdc: unchanged TOAST column %q on %s.%s has no old value; set REPLICA IDENTITY FULL", rel.message.Columns[i].Name, rel.message.Namespace, rel.message.RelationName)
+-			if !materialized(fallback, i) {
+-				if !partial || meta.Op != rowmodel.OpUpdate || slices.Contains(rel.keys, i) {
+-					return rel.missingToast(i, lsn)
+-				}
+-				meta.Unchanged = append(meta.Unchanged, f)
+-				w.Null()
+-				continue
 -			}
 -			col = fallback.Columns[i]
-+		col, err := rel.value(tuple, fallback, i, at)
++		if col.DataType == pglogrepl.TupleDataTypeToast && !materialized(fallback, i) && partial && meta.Op == rowmodel.OpUpdate && !slices.Contains(rel.keys, i) {
++			meta.Unchanged = append(meta.Unchanged, f)
++			w.Null()
++			continue
++		}
++		col, err := rel.value(tuple, fallback, i, lsn)
 +		if err != nil {
 +			return err
  		}
  		switch col.DataType {
  		case pglogrepl.TupleDataTypeNull:
 diff --git a/connectors/postgres/source/cdc_test.go b/connectors/postgres/source/cdc_test.go
-index 242e2d1e5..b97e22916 100644
+index e41e4825d..a43d166a2 100644
 --- a/connectors/postgres/source/cdc_test.go
 +++ b/connectors/postgres/source/cdc_test.go
 @@ -2,11 +2,13 @@ package postgres
@@ -258,7 +287,7 @@ index 242e2d1e5..b97e22916 100644
  	const resource = "customers"
  	cursor := cdcPosition{commit: 200, change: 150}
 diff --git a/connectors/postgres/source/continuous.go b/connectors/postgres/source/continuous.go
-index 86b391812..be2b68749 100644
+index 0f119f846..9a564833d 100644
 --- a/connectors/postgres/source/continuous.go
 +++ b/connectors/postgres/source/continuous.go
 @@ -54,6 +54,7 @@ func (s *Source) OpenStream(ctx context.Context, opts filament.StreamOpenOpts) (
@@ -302,21 +331,36 @@ index 1c94e13f1..056fbb9dd 100644
  // itself, or its selected leaf partitions when it is partitioned. A foreign
  // leaf has no heap to read by ctid, so reading one fails.
 diff --git a/connectors/postgres/source/toast.go b/connectors/postgres/source/toast.go
-new file mode 100644
-index 000000000..efe64d869
---- /dev/null
+index 7b0ae7c33..b8537c8e5 100644
+--- a/connectors/postgres/source/toast.go
 +++ b/connectors/postgres/source/toast.go
-@@ -0,0 +1,101 @@
-+package postgres
-+
-+import (
-+	"context"
-+	"fmt"
+@@ -4,6 +4,7 @@ import (
+ 	"bytes"
+ 	"context"
+ 	"fmt"
 +	"log/slog"
-+	"slices"
-+
-+	"github.com/jackc/pgx/v5"
-+)
+ 	"slices"
+ 	"strconv"
+ 	"strings"
+@@ -158,12 +159,12 @@ func (rel *cdcRelation) omittedToast(tuple, old *pglogrepl.TupleData, fullOld bo
+ func (s *walSession) repairToastRow(ctx context.Context, rel *cdcRelation, tuple, old *pglogrepl.TupleData, fields []int, start pglogrepl.LSN, update, deleted bool) (bool, error) {
+ 	r := s.decoder
+ 	name := rel.message.RelationName
+-	keys, err := rel.keyOf(tuple)
++	keys, err := rel.keyOf(tuple, old, start)
+ 	if err != nil {
+ 		return false, err
+ 	}
+ 	if old != nil {
+-		prior, err := rel.keyOf(old)
++		prior, err := rel.keyOf(old, nil, start)
+ 		if err != nil {
+ 			return false, err
+ 		}
+@@ -262,3 +263,94 @@ func (w *toastWindow) seed(ctx context.Context, rel *cdcRelation, tuple *pglogre
+ 	}
+ 	return true, rows.Err()
+ }
 +
 +// toastRisk is a table whose updates can arrive without the value of one of
 +// the columns the stream reads. partitions names the leaves at risk when the
@@ -409,17 +453,21 @@ index 000000000..efe64d869
 +	return risks, nil
 +}
 diff --git a/docs/pages/connectors/sources/postgres.mdx b/docs/pages/connectors/sources/postgres.mdx
-index 68bbfe115..d5efb7ae5 100644
+index c69e3ddc8..cae6a18ed 100644
 --- a/docs/pages/connectors/sources/postgres.mdx
 +++ b/docs/pages/connectors/sources/postgres.mdx
-@@ -329,7 +329,22 @@ Set these on a pipeline, so two pipelines can read the same connection different
+@@ -329,12 +329,28 @@ Set these on a pipeline, so two pipelines can read the same connection different
  
      **TOAST columns**
  
--    - An update that carries an unchanged TOAST column with no old value is an error. Set `REPLICA IDENTITY FULL` on that table.
 +    PostgreSQL stores a large `text`, `bytea`, `jsonb` or similar value out of line, in the table's TOAST storage. An update that leaves such a value unchanged doesn't write it to WAL. Filament reads it from the row's old version, which WAL carries only under `REPLICA IDENTITY FULL`. Other identities carry the identity's key columns alone, without the `INCLUDE` columns of an identity index.
 +
-+    - Without the value, the update stops the run. A continuous stream stops for every table it carries, retries, and pauses after repeated failures. Filament never writes a null or a guessed value in its place, and its position doesn't move past the update.
+     - PostgreSQL can omit an unchanged value stored out of line, even when the column is required. An omitted value means the previous value still applies.
+     - Continuous CDC merge with `snapshot_mode=initial` supports unchanged fields on PostgreSQL, MySQL, SQL Server, BigQuery, Snowflake, Redshift and Iceberg. The primary key must stay the same and the resource must have no transformations. Both Iceberg update modes support unchanged string and binary fields, including JSON and bytea.
+     - SQL destinations stage which fields each update omitted. For each key they keep the last assignment to each field, including an explicit `NULL`. They read remaining values from the destination in the merge transaction. Allow read access to the destination and space for temporary tables. Iceberg can also use local temporary disk space.
+     - During the initial copy, Filament can read omitted fields by primary key from a short PostgreSQL snapshot. For SQL destinations it can also do this when replaying WAL that existed at session startup. Filament waits for the log to account for those versions or confirm a later delete before checkpointing. This can extend a write beyond its configured targets.
+     - Keep the destination in sync. If a required previous row is missing or ambiguous, the write stops. Changes-only streams, bounded CDC, append writes, key changes, transformed tables and other destinations still need complete values. Set `REPLICA IDENTITY FULL` on affected tables before those updates occur.
++    - In those cases an update without the value stops the run. A continuous stream stops for every table it carries, retries, and pauses after repeated failures. Filament never writes a null or a guessed value in its place, and its position doesn't move past the update.
 +    - Each CDC run logs a warning with event `postgres.cdc.toast_risk` for every selected table that can meet such an update. It names the table and the selected columns at risk, and for a partitioned table the partitions at risk. A partition outside the table's schema is named with its schema. A table isn't at risk under `REPLICA IDENTITY FULL`, or when the columns that can be stored out of line are all key columns of the identity or left out of the pipeline.
 +    - The check is advisory. If it fails, the run logs a warning with event `postgres.cdc.toast_check_failed` instead, names no tables, and goes on. That event means the risk is unknown, not that no table is at risk.
 +    - To prevent it, set `REPLICA IDENTITY FULL` on the table, or leave the large columns out of the pipeline. `FULL` makes every update and delete log the whole old row, which adds WAL on busy tables.
@@ -431,6 +479,7 @@ index 68bbfe115..d5efb7ae5 100644
 +    - Set `REPLICA IDENTITY FULL` on each affected table before you repair it. On a partitioned table, set it on each affected partition, because the parent's identity doesn't reach them.
 +    - A resync takes a fresh copy of the table. With merge writes, the destination updates or replaces its current rows from the copy, which can repair them. An append destination receives the copied rows again and keeps the original bad records. Repairing append history needs a correction in the destination, or a rebuild from a trusted source of historical data.
 +    - With `snapshot_mode=none`, a resync takes no copy, so it can't repair rows already written. Copy the affected rows from the source into the destination yourself, or correct them in place. To get such a stream past an update it stopped on, see "Update fails on a large unchanged column" under [PostgreSQL CDC](/pages/how-to/troubleshooting#postgresql-cdc). Removing the table or starting over from a new slot resumes ingestion with a gap, and the rows already written stay as they were.
+     - Changing replica identity does not repair retained WAL. For a blocked continuous stream with an initial copy, resync the affected table to read it from a fresh baseline. Iceberg empties that table first.
 +
 +    Setting `REPLICA IDENTITY FULL` after the stream stopped doesn't help on its own, because the update is already in WAL. See "Update fails on a large unchanged column" under [PostgreSQL CDC](/pages/how-to/troubleshooting#postgresql-cdc) in Troubleshooting for the recovery steps.
    </Accordion>

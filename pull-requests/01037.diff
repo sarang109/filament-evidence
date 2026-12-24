@@ -1,18 +1,13 @@
 diff --git a/arrowbatch/batch.go b/arrowbatch/batch.go
-index f6937f09a..513a3cce3 100644
+index 4f4365492..1139bebc5 100644
 --- a/arrowbatch/batch.go
 +++ b/arrowbatch/batch.go
-@@ -16,15 +16,18 @@ import (
- // Batch must be passed by pointer. On successful handoff, ownership transfers to
- // the receiver; callers retain ownership when a handoff returns an error.
- type Batch struct {
--	refs atomic.Int64
--	rows arrow.RecordBatch
--	ops  Operations
-+	refs    atomic.Int64
-+	rows    arrow.RecordBatch
-+	ops     Operations
-+	rowKeys [][]string
+@@ -19,13 +19,16 @@ type Batch struct {
+ 	refs      atomic.Int64
+ 	rows      arrow.RecordBatch
+ 	ops       Operations
++	rowKeys   [][]string
+ 	unchanged Unchanged
  
  	Resource string
  	Part     int
@@ -25,7 +20,7 @@ index f6937f09a..513a3cce3 100644
  	// Control is a borrowed, immutable stream marker, independent of Drained.
  	Control *rowmodel.Control
  	Last    rowmodel.Meta
-@@ -39,22 +42,35 @@ func NewBatch(rows arrow.RecordBatch, ops Operations) *Batch {
+@@ -49,7 +52,8 @@ func NewBatch(rows arrow.RecordBatch, ops Operations) *Batch {
  
  // WithRows returns a new owned batch carrying rows in place of b's, sharing
  // b's operations and metadata. It takes ownership of rows; b is untouched and
@@ -33,18 +28,26 @@ index f6937f09a..513a3cce3 100644
 +// still needs its own Release. The replacement rows must stay aligned with
 +// the original rows and their metadata.
  func (b *Batch) WithRows(rows arrow.RecordBatch) *Batch {
+ 	if b.HasPartialUpdates() {
+ 		// Conformance can change physical types without moving field masks.
+@@ -63,21 +67,33 @@ func (b *Batch) WithRows(rows arrow.RecordBatch) *Batch {
+ 		}
+ 	}
  	out := &Batch{
--		rows:     rows,
--		ops:      b.ops,
--		Resource: b.Resource,
--		Part:     b.Part,
--		Seq:      b.Seq,
--		Cursor:   b.Cursor,
--		Drained:  b.Drained,
--		Last:     b.Last,
+-		rows:      rows,
+-		ops:       b.ops,
+-		unchanged: b.unchanged,
+-		Resource:  b.Resource,
+-		Part:      b.Part,
+-		Seq:       b.Seq,
+-		Cursor:    b.Cursor,
+-		Drained:   b.Drained,
+-		Last:      b.Last,
+-		Flagged:   b.Flagged,
 +		rows:            rows,
 +		ops:             b.ops,
 +		rowKeys:         b.rowKeys,
++		unchanged:       b.unchanged,
 +		Resource:        b.Resource,
 +		Part:            b.Part,
 +		Seq:             b.Seq,
@@ -52,6 +55,7 @@ index f6937f09a..513a3cce3 100644
 +		CheckpointStart: b.CheckpointStart,
 +		Drained:         b.Drained,
 +		Last:            b.Last,
++		Flagged:         b.Flagged,
  	}
  	out.refs.Store(1)
  	return out
@@ -70,7 +74,7 @@ index f6937f09a..513a3cce3 100644
  // NewMarker constructs a rowless, owned completion marker.
  func NewMarker() *Batch {
  	b := &Batch{Drained: true}
-@@ -85,6 +101,15 @@ func (b *Batch) Op(i int) rowmodel.Operation {
+@@ -108,6 +124,15 @@ func (b *Batch) Op(i int) rowmodel.Operation {
  	return b.ops.At(i)
  }
  
@@ -86,16 +90,16 @@ index f6937f09a..513a3cce3 100644
  // SeqString returns Seq as a base-10 token for subjects and dedup keys.
  func (b *Batch) SeqString() string { return strconv.FormatUint(b.Seq, 10) }
  
-@@ -115,6 +140,7 @@ func (b *Batch) Release() {
+@@ -138,6 +163,7 @@ func (b *Batch) Release() {
  			b.rows = nil
  		}
  		b.ops = Operations{}
 +		b.rowKeys = nil
+ 		b.unchanged = Unchanged{}
  		b.Control = nil
- 	}
- }
+ 		b.Flagged = nil
 diff --git a/arrowbatch/builder.go b/arrowbatch/builder.go
-index e5dcc7d0f..33dc04601 100644
+index 939f8a66b..4fbf0aa91 100644
 --- a/arrowbatch/builder.go
 +++ b/arrowbatch/builder.go
 @@ -18,6 +18,8 @@ import (
@@ -108,14 +112,14 @@ index e5dcc7d0f..33dc04601 100644
  
  // reserveBytes is the fixed-width storage a Builder reserves ahead of each
 @@ -45,6 +47,7 @@ type Builder struct {
- 	rows     int     // rows in the open chunk
- 	bytes    int64   // value bytes in the open chunk
- 	ops      []rowmodel.Operation
-+	rowKeys  [][]string
- 	last     rowmodel.Meta
- 	total    int // rows ever completed, for the coarse completion marker
- 	err      error
-@@ -343,6 +346,14 @@ func (b *Builder) EndRow(meta rowmodel.Meta) error {
+ 	rows      int     // rows in the open chunk
+ 	bytes     int64   // value bytes in the open chunk
+ 	ops       []rowmodel.Operation
++	rowKeys   [][]string
+ 	flagged   []Flag
+ 	unchanged Unchanged
+ 	last      rowmodel.Meta
+@@ -373,6 +376,14 @@ func (b *Builder) EndRow(meta rowmodel.Meta) error {
  	if b.ops != nil {
  		b.ops = append(b.ops, meta.Op)
  	}
@@ -130,39 +134,38 @@ index e5dcc7d0f..33dc04601 100644
  	// EndRow borrows stream metadata; retain an independent copy. Nil leaves
  	// the ordinary bounded path allocation-free.
  	meta.Stream = meta.Stream.Clone()
-@@ -410,6 +421,7 @@ func (b *Builder) Close() error {
+@@ -440,6 +451,7 @@ func (b *Builder) Close() error {
  	}
  	b.cols = nil
  	b.ops = nil
 +	b.rowKeys = nil
+ 	b.unchanged = Unchanged{}
+ 	b.flagged = nil
  	b.rows = 0
- 	b.cur = 0
- 	return nil
-@@ -434,6 +446,7 @@ func (b *Builder) flush() error {
+@@ -466,6 +478,7 @@ func (b *Builder) flush() error {
  		a.Release()
  	}
  	out := NewBatch(rec, takeOperations(b.ops))
 +	out.rowKeys = b.rowKeys
+ 	out.unchanged = b.unchanged
  	out.Last = b.last
  	out.Last.Key = slices.Clone(b.last.Key)
- 	// The next chunk is likely the size of this one. A stream flushes at every
-@@ -441,6 +454,7 @@ func (b *Builder) flush() error {
+@@ -475,6 +488,7 @@ func (b *Builder) flush() error {
  	// until it commits.
  	b.reserve(min(b.rows, b.reserved))
  	b.ops = nil
 +	b.rowKeys = nil
+ 	b.unchanged = Unchanged{}
  	b.rows = 0
  	b.bytes = 0
- 	if err := b.recv.Chunk(out); err != nil {
 diff --git a/arrowbatch/builder_test.go b/arrowbatch/builder_test.go
-index 3ec3adb29..977431650 100644
+index 3d91194ac..6077cd6c3 100644
 --- a/arrowbatch/builder_test.go
 +++ b/arrowbatch/builder_test.go
-@@ -383,3 +383,37 @@ func TestFlushRequestDuringBackpressureDoesNotSplitNextBatch(t *testing.T) {
- 		t.Fatal("new flush request was lost")
+@@ -438,6 +438,40 @@ func TestFlushRequestDuringBackpressureDoesNotSplitNextBatch(t *testing.T) {
  	}
  }
-+
+ 
 +func TestBuilderRetainsIndependentRowKeysForEachChunk(t *testing.T) {
 +	c := &collect{}
 +	schema := Schema(rowmodel.Schema{Fields: []rowmodel.Field{{Name: "id", Logical: rowmodel.LogicalInt64}}})
@@ -196,6 +199,10 @@ index 3ec3adb29..977431650 100644
 +		}
 +	}
 +}
++
+ func TestUpdateFieldMasks(t *testing.T) {
+ 	c := &collect{}
+ 	b := NewBuilder(Schema(testSchema()), nil, Options{MaxRows: 11}, c)
 diff --git a/connectors/iceberg/go.mod b/connectors/iceberg/go.mod
 index c3eb989c8..a91a93b1a 100644
 --- a/connectors/iceberg/go.mod
@@ -572,19 +579,19 @@ index 2800357dc..2598d539e 100644
  				}
  				return
 diff --git a/connectors/iceberg/sink/spec.go b/connectors/iceberg/sink/spec.go
-index 2856857cf..65a6e3bfc 100644
+index 80840f57f..3edbc746e 100644
 --- a/connectors/iceberg/sink/spec.go
 +++ b/connectors/iceberg/sink/spec.go
-@@ -20,6 +20,7 @@ func (s *Sink) Spec() filament.SinkSpec {
- 		LightLogoURL: "https://cdn.getgalaxy.io/sources/source-icon-iceberg-light.svg",
+@@ -21,6 +21,7 @@ func (s *Sink) Spec() filament.SinkSpec {
  		Version:      "2",
+ 		Types:        typeProfile,
  		Config: filament.ConfigSchema{Fields: append(icebergcatalog.Fields(), []filament.ConfigField{
 +			filament.QuarantineConfigField(),
  			{Name: "namespace", Type: filament.FieldString, Default: defaultNamespace, Scope: filament.ScopePipeline, Help: "Destination namespace (database) for this pipeline's tables. Empty defaults to the normalized source connection name."},
  			{Name: "stage_buffer_limit_mb", Type: filament.FieldInt, Scope: filament.ScopePipeline, Help: "Memory budget in MiB for staged upsert, delete, and merge rows, and again for append and replace tables' open data files."},
  			{Name: "commit_interval", Type: filament.FieldDuration, Default: "1m", Scope: filament.ScopePipeline, Help: "How often a continuous run commits to the table"},
 diff --git a/connectors/iceberg/sink/types.go b/connectors/iceberg/sink/types.go
-index 21443da40..f29883fca 100644
+index 204025916..9d82119cb 100644
 --- a/connectors/iceberg/sink/types.go
 +++ b/connectors/iceberg/sink/types.go
 @@ -6,6 +6,8 @@ package iceberg
@@ -596,7 +603,7 @@ index 21443da40..f29883fca 100644
  
  	"github.com/apache/arrow-go/v18/arrow"
  	"github.com/apache/arrow-go/v18/arrow/array"
-@@ -148,7 +150,7 @@ func cast(col arrow.Array, want arrow.DataType) (arrow.Array, error) {
+@@ -178,7 +180,7 @@ func cast(col arrow.Array, want arrow.DataType) (arrow.Array, error) {
  					b.AppendNull()
  					continue
  				}
@@ -605,7 +612,7 @@ index 21443da40..f29883fca 100644
  				if err != nil {
  					return nil, fmt.Errorf("%q has no decimal(%d,%d) form", src.Value(i), w.Precision, w.Scale)
  				}
-@@ -167,6 +169,24 @@ func cast(col arrow.Array, want arrow.DataType) (arrow.Array, error) {
+@@ -197,6 +199,24 @@ func cast(col arrow.Array, want arrow.DataType) (arrow.Array, error) {
  	return nil, fmt.Errorf("cannot write %s as %s", col.DataType(), want)
  }
  
@@ -802,10 +809,10 @@ index 000000000..dfc31161a
 +	return fmt.Errorf("postgres sink: %s quarantine table failed", action)
 +}
 diff --git a/connectors/postgres/sink/sink.go b/connectors/postgres/sink/sink.go
-index 35b48466b..2a524d4ac 100644
+index 82564004e..6014570e2 100644
 --- a/connectors/postgres/sink/sink.go
 +++ b/connectors/postgres/sink/sink.go
-@@ -26,6 +26,9 @@ import (
+@@ -25,6 +25,9 @@ import (
  // implements filament.Schematized; the engine only runs schema discovery for sinks
  // that do.
  type Sink struct {
@@ -815,43 +822,43 @@ index 35b48466b..2a524d4ac 100644
  	evolution           schema.Policy
  	transactionalWrites bool
  	transformedWrite    bool
-@@ -150,6 +153,8 @@ func (t *Sink) Open(ctx context.Context, run filament.RunSpec) error {
+@@ -159,6 +162,8 @@ func (t *Sink) OpenInspection(ctx context.Context, cfg filament.Config) error {
  }
  
- func (t *Sink) open(ctx context.Context, run filament.RunSpec) error {
+ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) error {
 +	t.quarantineOnce = sync.Once{}
 +	t.quarantineErr = nil
  	cfg := filament.NewConfig(run.Sink.Config)
  	policy, err := schemaPolicy(cfg.String("schema_evolution"))
  	if err != nil {
 diff --git a/connectors/postgres/sink/spec.go b/connectors/postgres/sink/spec.go
-index ee2bf26ce..d72861fa4 100644
+index 2ce04a459..69e34d931 100644
 --- a/connectors/postgres/sink/spec.go
 +++ b/connectors/postgres/sink/spec.go
-@@ -15,6 +15,7 @@ func (t *Sink) Spec() filament.SinkSpec {
- 		LightLogoURL: "https://cdn.getgalaxy.io/sources/source-icon-postgres-light.svg",
+@@ -16,6 +16,7 @@ func (t *Sink) Spec() filament.SinkSpec {
  		Version:      "2",
+ 		Types:        typeProfile,
  		Config: filament.ConfigSchema{Fields: append(pgconnection.Fields(t.reverseTunnelHost), []filament.ConfigField{
 +			filament.QuarantineConfigField(),
  			{Name: "schema", Type: filament.FieldString, Default: defaultSchema, Scope: filament.ScopePipeline, Help: "Destination schema. Empty defaults to the normalized source connection name."},
- 			{Name: "schema_evolution", Type: filament.FieldEnum, Default: "disabled", Scope: filament.ScopePipeline, Enum: []filament.EnumOption{{Value: "disabled", Label: "Disabled"}, {Value: "strict", Label: "Block schema changes"}, {Value: "nullable_add", Label: "Allow backward compatible additions"}}, Help: "Compare complete source schemas with destination tables before writing. Other changes block the run."},
+ 			{Name: "schema_evolution", PreservesContinuity: true, Type: filament.FieldEnum, Default: "disabled", Scope: filament.ScopePipeline, Enum: []filament.EnumOption{{Value: "disabled", Label: "Disabled"}, {Value: "strict", Label: "Block schema changes"}, {Value: "nullable_add", Label: "Allow backward compatible additions"}, {Value: "safe_widen", Label: "Allow nullable additions and safe widening"}}, Help: "Compare complete source schemas with destination tables before writing. Other changes block the run."},
  			{Name: "mode", Type: filament.FieldEnum, Default: "typed", Enum: []filament.EnumOption{{Value: "typed", Label: "Typed"}}, Scope: filament.ScopePipeline, Help: "Destination table mode"},
-diff --git a/datastore/postgres/migrations/00018_run_quarantine.sql b/datastore/postgres/migrations/00018_run_quarantine.sql
+diff --git a/datastore/postgres/migrations/00021_run_quarantine.sql b/datastore/postgres/migrations/00021_run_quarantine.sql
 new file mode 100644
 index 000000000..9f6e72e40
 --- /dev/null
-+++ b/datastore/postgres/migrations/00018_run_quarantine.sql
++++ b/datastore/postgres/migrations/00021_run_quarantine.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN quarantined JSONB NOT NULL DEFAULT '[]'::jsonb;
 +
 +-- +goose Down
 +ALTER TABLE runs DROP COLUMN quarantined;
-diff --git a/datastore/postgres/migrations/00019_run_outcome_seq.sql b/datastore/postgres/migrations/00019_run_outcome_seq.sql
+diff --git a/datastore/postgres/migrations/00022_run_outcome_seq.sql b/datastore/postgres/migrations/00022_run_outcome_seq.sql
 new file mode 100644
 index 000000000..1fb792e6c
 --- /dev/null
-+++ b/datastore/postgres/migrations/00019_run_outcome_seq.sql
++++ b/datastore/postgres/migrations/00022_run_outcome_seq.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN outcome_seq BIGINT NOT NULL DEFAULT 0;
@@ -888,10 +895,10 @@ index 7089a5d58..07c63a971 100644
 +SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq, quarantined, outcome_seq
  FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
 diff --git a/datastore/postgres/sqlcgen/models.go b/datastore/postgres/sqlcgen/models.go
-index 21463f739..bfadd1655 100644
+index 0e046f7d2..61630e6eb 100644
 --- a/datastore/postgres/sqlcgen/models.go
 +++ b/datastore/postgres/sqlcgen/models.go
-@@ -254,6 +254,8 @@ type Run struct {
+@@ -255,6 +255,8 @@ type Run struct {
  	UpdatedAt         pgtype.Timestamptz
  	LastCommittedAt   pgtype.Timestamptz
  	ResumeCommandSeq  int64
@@ -970,7 +977,7 @@ index a08a09b23..ab4ff66fd 100644
  	if err != nil {
  		return 0, err
 diff --git a/datastore/postgres/store.go b/datastore/postgres/store.go
-index 404a19500..ff967947e 100644
+index add3674f5..6a6ec8a34 100644
 --- a/datastore/postgres/store.go
 +++ b/datastore/postgres/store.go
 @@ -8,6 +8,7 @@ import (
@@ -981,7 +988,7 @@ index 404a19500..ff967947e 100644
  	"slices"
  	"strings"
  	"time"
-@@ -71,6 +72,10 @@ func (s *Store) SaveRun(ctx context.Context, r filament.RunState) error {
+@@ -77,6 +78,10 @@ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq ui
  	if err != nil {
  		return fmt.Errorf("datastore/postgres: marshal request: %w", err)
  	}
@@ -992,7 +999,7 @@ index 404a19500..ff967947e 100644
  	tx, err := s.pool.Begin(ctx)
  	if err != nil {
  		return fmt.Errorf("datastore/postgres: begin: %w", err)
-@@ -95,6 +100,8 @@ func (s *Store) SaveRun(ctx context.Context, r filament.RunState) error {
+@@ -101,6 +106,8 @@ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq ui
  		Error:             r.Error,
  		CpuSeconds:        r.CPUSeconds,
  		MemoryPeakBytes:   r.MemoryPeakBytes,
@@ -1001,7 +1008,7 @@ index 404a19500..ff967947e 100644
  	})
  	if err != nil {
  		return fmt.Errorf("datastore/postgres: save run: %w", err)
-@@ -324,13 +331,16 @@ func (s *Store) LoadRun(ctx context.Context, tenant filament.TenantID, id filame
+@@ -339,13 +346,16 @@ func (s *Store) LoadRun(ctx context.Context, tenant filament.TenantID, id filame
  			started:   fromTimestamptz(row.StartedAt),
  			ended:     fromTimestamptz(row.EndedAt),
  			updated:   fromTimestamptz(row.UpdatedAt),
@@ -1019,7 +1026,7 @@ index 404a19500..ff967947e 100644
  
  	resources, err := s.ListResources(ctx, tenant, id)
  	if err != nil {
-@@ -360,7 +370,7 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
+@@ -375,7 +385,7 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
  		var (
  			runID, tenant, scheduleID, errMsg string
  			status                            int
@@ -1028,7 +1035,7 @@ index 404a19500..ff967947e 100644
  			records, bytes                    int64
  			times                             runTimes
  			cpuSeconds                        float64
-@@ -368,10 +378,10 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
+@@ -383,10 +393,10 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
  		)
  		if err := rows.Scan(&runID, &tenant, &scheduleID, &status, &req, &records, &bytes,
  			&times.created, &times.scheduled, &times.requested, &times.started, &times.ended, &times.updated,
@@ -1041,7 +1048,7 @@ index 404a19500..ff967947e 100644
  		if err != nil {
  			return nil, 0, err
  		}
-@@ -393,7 +403,7 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
+@@ -408,7 +418,7 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
  }
  
  func listRunsQuery(f filament.RunFilter) (string, []any) {
@@ -1050,7 +1057,7 @@ index 404a19500..ff967947e 100644
  	      FROM runs r LEFT JOIN pipelines p ON p.tenant_id = r.tenant_id AND p.id = r.pipeline_id`
  	args := []any{}
  	arg := func(v any) string {
-@@ -489,7 +499,7 @@ type runTimes struct {
+@@ -504,7 +514,7 @@ type runTimes struct {
  	updated   *time.Time
  }
  
@@ -1059,7 +1066,7 @@ index 404a19500..ff967947e 100644
  	var r filament.RunState
  	r.Run = filament.RunID(runID)
  	r.Tenant = filament.TenantID(tenant)
-@@ -509,6 +519,9 @@ func runFromRaw(runID, tenant, scheduleID string, status int, req []byte, record
+@@ -524,6 +534,9 @@ func runFromRaw(runID, tenant, scheduleID string, status int, req []byte, record
  	if err := json.Unmarshal(req, &r.Request); err != nil {
  		return filament.RunState{}, fmt.Errorf("datastore/postgres: unmarshal request: %w", err)
  	}
@@ -1070,7 +1077,7 @@ index 404a19500..ff967947e 100644
  }
  
 diff --git a/datastore/postgres/store_test.go b/datastore/postgres/store_test.go
-index 331d40bc4..0d60917a3 100644
+index 414a3df2f..7dc2c09fd 100644
 --- a/datastore/postgres/store_test.go
 +++ b/datastore/postgres/store_test.go
 @@ -4,6 +4,7 @@ import (
@@ -1125,22 +1132,22 @@ index 331d40bc4..0d60917a3 100644
  func TestStore_RunLifecycle(t *testing.T) {
  	ctx := context.Background()
  	store := newTestStore(t)
-diff --git a/datastore/sqlite/migrations/00013_run_quarantine.sql b/datastore/sqlite/migrations/00013_run_quarantine.sql
+diff --git a/datastore/sqlite/migrations/00016_run_quarantine.sql b/datastore/sqlite/migrations/00016_run_quarantine.sql
 new file mode 100644
 index 000000000..badc9a5cd
 --- /dev/null
-+++ b/datastore/sqlite/migrations/00013_run_quarantine.sql
++++ b/datastore/sqlite/migrations/00016_run_quarantine.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN quarantined TEXT NOT NULL DEFAULT '[]';
 +
 +-- +goose Down
 +ALTER TABLE runs DROP COLUMN quarantined;
-diff --git a/datastore/sqlite/migrations/00014_run_outcome_seq.sql b/datastore/sqlite/migrations/00014_run_outcome_seq.sql
+diff --git a/datastore/sqlite/migrations/00017_run_outcome_seq.sql b/datastore/sqlite/migrations/00017_run_outcome_seq.sql
 new file mode 100644
 index 000000000..d180f197a
 --- /dev/null
-+++ b/datastore/sqlite/migrations/00014_run_outcome_seq.sql
++++ b/datastore/sqlite/migrations/00017_run_outcome_seq.sql
 @@ -0,0 +1,5 @@
 +-- +goose Up
 +ALTER TABLE runs ADD COLUMN outcome_seq INTEGER NOT NULL DEFAULT 0;
@@ -1180,7 +1187,7 @@ index 5253ccd35..59feb69f7 100644
  FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
 diff --git a/datastore/sqlite/run_outcome_test.go b/datastore/sqlite/run_outcome_test.go
 new file mode 100644
-index 000000000..a91a05439
+index 000000000..7a6668c58
 --- /dev/null
 +++ b/datastore/sqlite/run_outcome_test.go
 @@ -0,0 +1,67 @@
@@ -1214,7 +1221,7 @@ index 000000000..a91a05439
 +		t.Fatal(err)
 +	}
 +	for _, file := range files {
-+		if file.Name() >= "00013_run_quarantine.sql" {
++		if file.Name() >= "00016_run_quarantine.sql" {
 +			continue
 +		}
 +		data, err := migrations.ReadFile("migrations/" + file.Name())
@@ -1252,7 +1259,7 @@ index 000000000..a91a05439
 +	}
 +}
 diff --git a/datastore/sqlite/runs.go b/datastore/sqlite/runs.go
-index 8e0f73e32..67d673402 100644
+index 533c636f1..f936f3dc1 100644
 --- a/datastore/sqlite/runs.go
 +++ b/datastore/sqlite/runs.go
 @@ -6,6 +6,7 @@ import (
@@ -1263,7 +1270,7 @@ index 8e0f73e32..67d673402 100644
  	"slices"
  	"strings"
  
-@@ -20,6 +21,10 @@ func (s *Store) SaveRun(ctx context.Context, r filament.RunState) error {
+@@ -26,6 +27,10 @@ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq ui
  	if err != nil {
  		return fmt.Errorf("datastore/sqlite: marshal request: %w", err)
  	}
@@ -1274,7 +1281,7 @@ index 8e0f73e32..67d673402 100644
  	tx, err := s.db.BeginTx(ctx, nil)
  	if err != nil {
  		return fmt.Errorf("datastore/sqlite: begin: %w", err)
-@@ -44,6 +49,8 @@ func (s *Store) SaveRun(ctx context.Context, r filament.RunState) error {
+@@ -50,6 +55,8 @@ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq ui
  		Error:             r.Error,
  		CpuSeconds:        r.CPUSeconds,
  		MemoryPeakBytes:   r.MemoryPeakBytes,
@@ -1283,7 +1290,7 @@ index 8e0f73e32..67d673402 100644
  		CreatedAt:         nowMillis(),
  		UpdatedAt:         nowMillis(),
  	})
-@@ -232,13 +239,16 @@ func (s *Store) LoadRun(ctx context.Context, tenant filament.TenantID, id filame
+@@ -244,13 +251,16 @@ func (s *Store) LoadRun(ctx context.Context, tenant filament.TenantID, id filame
  	}
  	r, err := runFromRow(row.ID, row.TenantID, row.ScheduleID, row.Status, row.Request, row.Records, row.Bytes,
  		row.CreatedAt, row.ScheduledAt, row.RequestedAt, row.StartedAt, row.EndedAt, row.UpdatedAt,
@@ -1301,7 +1308,7 @@ index 8e0f73e32..67d673402 100644
  	r.Resources, err = s.ListResources(ctx, tenant, id)
  	if err != nil {
  		return filament.RunState{}, err
-@@ -263,18 +273,18 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
+@@ -275,18 +285,18 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
  	var total int
  	for rows.Next() {
  		var (
@@ -1323,7 +1330,7 @@ index 8e0f73e32..67d673402 100644
  		if err != nil {
  			return nil, 0, err
  		}
-@@ -293,7 +303,7 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
+@@ -305,7 +315,7 @@ func (s *Store) ListRuns(ctx context.Context, f filament.RunFilter) ([]filament.
  }
  
  func listRunsQuery(f filament.RunFilter) (string, []any) {
@@ -1332,7 +1339,7 @@ index 8e0f73e32..67d673402 100644
  	      FROM runs r LEFT JOIN pipelines p ON p.tenant_id = r.tenant_id AND p.id = r.pipeline_id WHERE 1=1`
  	args := []any{}
  	arg := func(v any) string {
-@@ -361,7 +371,7 @@ func listRunsQuery(f filament.RunFilter) (string, []any) {
+@@ -373,7 +383,7 @@ func listRunsQuery(f filament.RunFilter) (string, []any) {
  }
  
  func runFromRow(runID, tenant, scheduleID string, status int64, req string, records, bytes, created int64,
@@ -1341,7 +1348,7 @@ index 8e0f73e32..67d673402 100644
  ) (filament.RunState, error) {
  	r := filament.RunState{
  		Run: filament.RunID(runID), Tenant: filament.TenantID(tenant), ScheduleID: filament.ScheduleID(scheduleID),
-@@ -374,6 +384,9 @@ func runFromRow(runID, tenant, scheduleID string, status int64, req string, reco
+@@ -386,6 +396,9 @@ func runFromRow(runID, tenant, scheduleID string, status int64, req string, reco
  	if err := json.Unmarshal([]byte(req), &r.Request); err != nil {
  		return filament.RunState{}, fmt.Errorf("datastore/sqlite: unmarshal request: %w", err)
  	}
@@ -1352,10 +1359,10 @@ index 8e0f73e32..67d673402 100644
  }
  
 diff --git a/datastore/sqlite/sqlcgen/models.go b/datastore/sqlite/sqlcgen/models.go
-index 5d77d5777..fdc3c627d 100644
+index d3bdc5794..645328946 100644
 --- a/datastore/sqlite/sqlcgen/models.go
 +++ b/datastore/sqlite/sqlcgen/models.go
-@@ -162,6 +162,8 @@ type Run struct {
+@@ -163,6 +163,8 @@ type Run struct {
  	CreatedAt         int64
  	UpdatedAt         int64
  	ResumeCommandSeq  int64
@@ -1446,13 +1453,13 @@ index ebd898f02..8f7e70665 100644
  | `commit_interval` | Pipeline | `1m` | How often a continuous run commits to the table. Longer intervals write fewer, larger files and snapshots. |
  | `commit_concurrency` | Pipeline | `8` | Append and replace tables committed at once, from 1 through 64. Upsert, delete, and merge tables commit one at a time |
 diff --git a/docs/pages/connectors/sinks/postgres.mdx b/docs/pages/connectors/sinks/postgres.mdx
-index 7d2187fa8..097120ea0 100644
+index af3ce8566..05f42726d 100644
 --- a/docs/pages/connectors/sinks/postgres.mdx
 +++ b/docs/pages/connectors/sinks/postgres.mdx
 @@ -46,6 +46,7 @@ same destination tables.
  | `schema` | Pipeline | `public` | Destination schema |
  | `mode` | Pipeline | `typed` | Destination table mode. `typed` is the only value. |
- | `schema_evolution` | Pipeline | `disabled` | Use `strict` to block schema differences or `nullable_add` to permit nullable column additions. |
+ | `schema_evolution` | Pipeline | `disabled` | `strict` blocks drift. `nullable_add` allows nullable additions. `safe_widen` also allows lossless widening. |
 +| `max_quarantined_rows_per_resource` | Pipeline | `0` | Bad rows to [quarantine](/pages/guides/concepts/integrity-and-checkpoints#quarantine-invalid-destination-values) per resource in each bounded run attempt. `0` fails on the first bad row. |
  
  A `schema` left empty is defaulted by the server to the normalized source
@@ -1503,12 +1510,12 @@ index 9505ca421..926b29928 100644
 +To recover rows, correct the source values or mapping and resync the affected
 +resource.
 diff --git a/docs/pages/guides/deployment/metrics.mdx b/docs/pages/guides/deployment/metrics.mdx
-index eef0aaf0c..c35da868a 100644
+index aa4f7b5ed..ab5f9b1ef 100644
 --- a/docs/pages/guides/deployment/metrics.mdx
 +++ b/docs/pages/guides/deployment/metrics.mdx
-@@ -73,12 +73,12 @@ run's worker is long-lived and counts its own records.
- | `filament.source.records`<br/><span className="gx-cell-note">Records read from sources</span> | Counter | `{record}` | `filament.pipeline.id`, `filament.resource.name` |
+@@ -76,12 +76,12 @@ run's worker is long-lived and counts its own records.
  | `filament.sink.records`<br/><span className="gx-cell-note">Records written to sinks</span> | Counter | `{record}` | `filament.pipeline.id`, `filament.resource.name` |
+ | `filament.conformance.values`<br/><span className="gx-cell-note">Values altered to fit the sink by rule</span> | Counter | `{value}` | `filament.pipeline.id`, `filament.resource.name`, `filament.conformance.rule`, `filament.conformance.action` |
  | `filament.records.rejected`<br/><span className="gx-cell-note">Records read from sources but not written to sinks</span> | Counter | `{record}` | `filament.pipeline.id`, `filament.resource.name`, `error.type` |
 +| `filament.records.quarantined`<br/><span className="gx-cell-note">Durable rows first reported in the destination quarantine table at completion, a committed pause, or a resumable partial outcome</span> | Counter | `{record}` | `filament.pipeline.id`, `filament.resource.name`, `error.type` |
  | `filament.sink.io`<br/><span className="gx-cell-note">Bytes written to sinks</span> | Counter | `By` | `filament.pipeline.id`, `filament.resource.name` |
@@ -1822,13 +1829,13 @@ index 690492380..eb986b8a7 100644
  	b := New()
  	defer func() { _ = b.Close() }()
 diff --git a/events/catalog.go b/events/catalog.go
-index 69caf2ab0..3f70dd086 100644
+index 82714ce12..0dcdb8ada 100644
 --- a/events/catalog.go
 +++ b/events/catalog.go
-@@ -43,7 +43,14 @@ type (
- 		// FailedResources lists resources that failed while the run isolated
- 		// resource failures. The sink committed every other resource.
- 		FailedResources []string `json:"failedResources,omitempty"`
+@@ -54,7 +54,14 @@ type (
+ 		FailedResources   []string `json:"failedResources,omitempty"`
+ 		PendingResources  []string `json:"pendingResources,omitempty"`
+ 		RejectedResources []string `json:"rejectedResources,omitempty"`
 +		// Quarantined includes earlier committed attempts of this run. An
 +		// empty array clears prior totals. An absent summary preserves them.
 +		Quarantined []RowQuarantineSummary `json:"quarantined,omitzero"`
@@ -1839,8 +1846,8 @@ index 69caf2ab0..3f70dd086 100644
 +	RowQuarantineSummary = filament.RowQuarantineSummary
  	// ResourceTotal is one resource's counters as the engine tallied them.
  	ResourceTotal struct {
- 		Resource string `json:"resource"`
-@@ -67,6 +74,9 @@ type (
+ 		Conformed []filament.ConformedValues `json:"conformed,omitempty"`
+@@ -79,6 +86,9 @@ type (
  		Records   int64           `json:"records,omitempty"`
  		Bytes     int64           `json:"bytes,omitempty"`
  		Resources []ResourceTotal `json:"resources,omitempty"`
@@ -1850,10 +1857,10 @@ index 69caf2ab0..3f70dd086 100644
  	}
  	// RunCanceledEvent marks a run stopped by a cancellation request.
  	// Records, Bytes and Resources are set as for RunFailedEvent.
-@@ -82,6 +92,10 @@ type (
- 	// reports whether the sink reached a boundary that can promote checkpoints.
+@@ -95,6 +105,10 @@ type (
  	RunPausedEvent struct {
- 		Committed bool `json:"committed"`
+ 		Resources []ResourceTotal `json:"resources,omitempty"`
+ 		Committed bool            `json:"committed"`
 +		// Quarantined includes earlier committed attempts of this run.
 +		Quarantined []RowQuarantineSummary `json:"quarantined,omitzero"`
 +		// QuarantineDelta is present only when this pause commits more rows.
@@ -1939,10 +1946,10 @@ index 000000000..005f49e50
 +	return out
 +}
 diff --git a/internal/compile/compile.go b/internal/compile/compile.go
-index 46c7d9f95..487b8d617 100644
+index 9a852be86..33dcdf5ba 100644
 --- a/internal/compile/compile.go
 +++ b/internal/compile/compile.go
-@@ -103,15 +103,15 @@ func (c *Compiler) Compile(ctx context.Context, tenant filament.TenantID, pipeli
+@@ -104,15 +104,15 @@ func (c *Compiler) Compile(ctx context.Context, tenant filament.TenantID, pipeli
  		if err != nil {
  			return nil, err
  		}
@@ -1961,7 +1968,7 @@ index 46c7d9f95..487b8d617 100644
  		routeOptions := options
  		if cdc {
  			// A change stream cannot isolate a resource, so its route stops.
-@@ -301,11 +301,17 @@ func routeSelection(selection map[string][]string) map[string][]string {
+@@ -312,11 +312,17 @@ func routeSelection(selection map[string][]string) map[string][]string {
  // resolveSinkRef resolves a route's sink node and checks the route's
  // per-resource sink config against the fields that sink declares
  // resource-scoped.
@@ -1982,7 +1989,7 @@ index 46c7d9f95..487b8d617 100644
  	}
  	schema, err := c.schemaFor(ctx, filament.ConnectorKindSink, sinkRef.Connector)
  	if err != nil {
-@@ -564,3 +570,14 @@ func (c *Compiler) loadGraphConnections(ctx context.Context, tenant filament.Ten
+@@ -587,3 +593,14 @@ func (c *Compiler) loadGraphConnections(ctx context.Context, tenant filament.Ten
  
  	return nodes, connections, nil
  }
@@ -1998,10 +2005,10 @@ index 46c7d9f95..487b8d617 100644
 +	return nil
 +}
 diff --git a/internal/compile/continuous.go b/internal/compile/continuous.go
-index 71c358816..78cac8f5f 100644
+index 63fc9cc6b..8cdfba5cd 100644
 --- a/internal/compile/continuous.go
 +++ b/internal/compile/continuous.go
-@@ -50,7 +50,7 @@ func (c *Compiler) compileContinuous(ctx context.Context, tenant filament.Tenant
+@@ -45,7 +45,7 @@ func (c *Compiler) compileContinuous(ctx context.Context, tenant filament.Tenant
  		if err != nil {
  			return nil, err
  		}
@@ -2010,11 +2017,24 @@ index 71c358816..78cac8f5f 100644
  		if err != nil {
  			return nil, err
  		}
+diff --git a/internal/compile/schema_check.go b/internal/compile/schema_check.go
+index 0cca2fe34..bdbfd08f0 100644
+--- a/internal/compile/schema_check.go
++++ b/internal/compile/schema_check.go
+@@ -103,7 +103,7 @@ func (c *Compiler) inspectRoute(ctx context.Context, worker filament.SchemaPrevi
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	dst, err := c.resolveSinkRef(ctx, g, connections)
++	dst, err := c.resolveSinkRef(ctx, g, connections, false)
+ 	if err != nil {
+ 		return nil, err
+ 	}
 diff --git a/internal/modules/tracker/batches_test.go b/internal/modules/tracker/batches_test.go
-index a12782125..3739aaf27 100644
+index 9426aa5cd..6c01eb218 100644
 --- a/internal/modules/tracker/batches_test.go
 +++ b/internal/modules/tracker/batches_test.go
-@@ -169,6 +169,65 @@ func TestTrackerKeepsPendingTotalsWhenFlushFails(t *testing.T) {
+@@ -177,6 +177,65 @@ func TestTrackerKeepsPendingTotalsWhenFlushFails(t *testing.T) {
  	}
  }
  
@@ -2078,8 +2098,8 @@ index a12782125..3739aaf27 100644
 +}
 +
  func TestTrackerFoldsCursorWhenDedupWriteFails(t *testing.T) {
+ 	// Exercise the fallback contract for stores without atomic progress.
  	m, ds, _ := clocked(t)
- 	ctx := context.Background()
 diff --git a/internal/modules/tracker/commands.go b/internal/modules/tracker/commands.go
 index 0d0974388..c8dd80a88 100644
 --- a/internal/modules/tracker/commands.go
@@ -2704,10 +2724,36 @@ index 000000000..43a5e3b7a
 +	}
 +}
 diff --git a/internal/modules/tracker/tracker.go b/internal/modules/tracker/tracker.go
-index a54c5165a..1a5fd2dca 100644
+index d4943dd77..90b2f849a 100644
 --- a/internal/modules/tracker/tracker.go
 +++ b/internal/modules/tracker/tracker.go
-@@ -141,12 +141,17 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {
+@@ -138,7 +138,7 @@ func (m *Module) recordCheck(ctx context.Context, f events.Fact, check events.Sc
+ 	return events.Emit(ctx, m.bus, events.SchemaReview, f.Envelope, events.SchemaReviewEvent{Outcome: check.Review.Revision.Outcome, PipelineID: check.PipelineID})
+ }
+ 
+-func (m *Module) applyCompleted(ctx context.Context, env events.Envelope, d events.RunCompletedEvent) error {
++func (m *Module) applyCompleted(ctx context.Context, env events.Envelope, seq uint64, d events.RunCompletedEvent) error {
+ 	// A run that isolated resource failures committed only its healthy
+ 	// resources. A failed resource's cursor is promoted only when its
+ 	// writes were durable on Apply; commit-gated progress was aborted.
+@@ -149,7 +149,7 @@ func (m *Module) applyCompleted(ctx context.Context, env events.Envelope, d even
+ 		}
+ 		skip[name] = true
+ 	}
+-	return m.terminalExcept(ctx, env, "completed", "", true, skip, d.Resources, func(r *filament.RunState) {
++	return m.terminalExcept(ctx, env, seq, "completed", "", true, skip, d.Resources, func(r *filament.RunState) {
+ 		r.Status = filament.RunCompleted
+ 		// The terminal fact carries the engine's authoritative totals.
+ 		r.Records = d.Records
+@@ -165,6 +165,7 @@ func (m *Module) applyCompleted(ctx context.Context, env events.Envelope, d even
+ 		for _, name := range d.FailedResources {
+ 			resourceRef(r, name).Status = filament.RunFailed
+ 		}
++		applyRowQuarantine(r, d.Quarantined)
+ 	})
+ }
+ 
+@@ -225,12 +226,17 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {
  	if !folds(f.Data) {
  		return nil
  	}
@@ -2727,7 +2773,7 @@ index a54c5165a..1a5fd2dca 100644
  		return nil
  	}
  	// Batch totals fold in memory and reach the store in bulk (batches.go).
-@@ -165,54 +170,83 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {
+@@ -259,54 +265,83 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {
  	if err := m.flushTotals(ctx, f.Tenant, f.Run); err != nil {
  		return err
  	}
@@ -2841,7 +2887,7 @@ index a54c5165a..1a5fd2dca 100644
  func (m *Module) logDuplicate(f events.Fact, seq uint64) {
  	if m.log != nil {
  		m.log.Debug("duplicate fact ignored",
-@@ -255,49 +289,37 @@ func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) er
+@@ -349,35 +384,37 @@ func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) er
  	}
  	switch d := f.Data.(type) {
  	case events.RunStartedEvent:
@@ -2849,37 +2895,23 @@ index a54c5165a..1a5fd2dca 100644
 +		return m.applyStarted(ctx, env, seq)
  
  	case events.RunCompletedEvent:
--		// A run that isolated resource failures committed only its healthy
--		// resources. A failed resource's cursor is promoted only when its
--		// writes were durable on Apply; commit-gated progress was aborted.
--		skip := m.uncommittedFailures(env.Run, d.FailedResources)
--		return m.terminalExcept(ctx, env, "completed", "", true, skip, func(r *filament.RunState) {
--			r.Status = filament.RunCompleted
--			// The terminal fact carries the engine's authoritative totals.
--			r.Records = d.Records
--			r.Bytes = d.Bytes
--			// resource.failed is best effort, so mark the failed resources
--			// here too or a lost one leaves the run looking complete.
--			for _, name := range d.FailedResources {
--				resourceRef(r, name).Status = filament.RunFailed
--			}
--		})
-+		return m.completeRun(ctx, env, seq, d)
+-		return m.applyCompleted(ctx, env, d)
++		return m.applyCompleted(ctx, env, seq, d)
  
  	case events.RunFailedEvent:
--		return m.terminalExcept(ctx, env, "failed", d.ErrorType, false, nil, func(r *filament.RunState) {
+-		return m.terminalExcept(ctx, env, "failed", d.ErrorType, false, nil, d.Resources, func(r *filament.RunState) {
 +		if reaperFailure(d) {
 +			seq = 0 // not recorded as the run's outcome
 +		}
-+		return m.terminalExcept(ctx, env, seq, "failed", d.ErrorType, false, nil, func(r *filament.RunState) {
++		return m.terminalExcept(ctx, env, seq, "failed", d.ErrorType, false, nil, d.Resources, func(r *filament.RunState) {
  			r.Status = filament.RunFailed
  			r.Error = d.Error
  			raiseTotals(r, d.Records, d.Bytes, d.Resources)
  		})
  
  	case events.RunPartialEvent:
--		return m.terminal(ctx, env, "partial", false, func(r *filament.RunState) {
-+		return m.terminal(ctx, env, seq, "partial", false, func(r *filament.RunState) {
+-		return m.terminal(ctx, env, "partial", false, d.Resources, func(r *filament.RunState) {
++		return m.terminal(ctx, env, seq, "partial", false, d.Resources, func(r *filament.RunState) {
  			r.Status = filament.RunPartial
  			r.Error = d.Error
  			raiseTotals(r, d.Records, d.Bytes, d.Resources)
@@ -2887,54 +2919,36 @@ index a54c5165a..1a5fd2dca 100644
  		})
  
  	case events.RunCanceledEvent:
--		return m.terminal(ctx, env, "canceled", false, func(r *filament.RunState) {
-+		return m.terminal(ctx, env, seq, "canceled", false, func(r *filament.RunState) {
+-		return m.terminal(ctx, env, "canceled", false, d.Resources, func(r *filament.RunState) {
++		return m.terminal(ctx, env, seq, "canceled", false, d.Resources, func(r *filament.RunState) {
  			r.Status = filament.RunCanceled
  			raiseTotals(r, d.Records, d.Bytes, d.Resources)
  		})
  
  	case events.RunPausedEvent:
--		return m.terminal(ctx, env, "paused", d.Committed, func(r *filament.RunState) {
+-		return m.terminal(ctx, env, "paused", d.Committed, d.Resources, func(r *filament.RunState) {
 -			r.Status = filament.RunPaused
 -		})
 +		return m.pauseRun(ctx, env, seq, d)
  
  	case events.ResourceStartedEvent:
  		return m.mutate(ctx, env, func(r *filament.RunState) {
-@@ -402,11 +424,42 @@ func (m *Module) applyBatchWritten(ctx context.Context, env events.Envelope, d e
+@@ -514,12 +551,24 @@ func (m *Module) applyConformed(ctx context.Context, env events.Envelope, d even
  func (m *Module) terminal(
  	ctx context.Context,
  	env events.Envelope,
 +	seq uint64,
  	status string,
  	promoteCommitGated bool,
+ 	totals []events.ResourceTotal,
  	fn func(*filament.RunState),
  ) error {
--	return m.terminalExcept(ctx, env, status, "", promoteCommitGated, nil, fn)
-+	return m.terminalExcept(ctx, env, seq, status, "", promoteCommitGated, nil, fn)
-+}
-+
-+func (m *Module) completeRun(ctx context.Context, env events.Envelope, seq uint64, d events.RunCompletedEvent) error {
-+	// A run that isolated resource failures committed only its healthy
-+	// resources. A failed resource's cursor is promoted only when its
-+	// writes were durable on Apply; commit-gated progress was aborted.
-+	skip := m.uncommittedFailures(env.Run, d.FailedResources)
-+	return m.terminalExcept(ctx, env, seq, "completed", "", true, skip, func(r *filament.RunState) {
-+		r.Status = filament.RunCompleted
-+		// The terminal fact carries the engine's authoritative totals.
-+		r.Records = d.Records
-+		r.Bytes = d.Bytes
-+		// resource.failed is best effort, so mark the failed resources
-+		// here too or a lost one leaves the run looking complete.
-+		for _, name := range d.FailedResources {
-+			resourceRef(r, name).Status = filament.RunFailed
-+		}
-+		applyRowQuarantine(r, d.Quarantined)
-+	})
+-	return m.terminalExcept(ctx, env, status, "", promoteCommitGated, nil, totals, fn)
++	return m.terminalExcept(ctx, env, seq, status, "", promoteCommitGated, nil, totals, fn)
 +}
 +
 +func (m *Module) pauseRun(ctx context.Context, env events.Envelope, seq uint64, d events.RunPausedEvent) error {
-+	return m.terminal(ctx, env, seq, "paused", d.Committed, func(r *filament.RunState) {
++	return m.terminal(ctx, env, seq, "paused", d.Committed, d.Resources, func(r *filament.RunState) {
 +		r.Status = filament.RunPaused
 +		var summaries []events.RowQuarantineSummary
 +		if d.Committed {
@@ -2945,7 +2959,7 @@ index a54c5165a..1a5fd2dca 100644
  }
  
  // terminalExcept is terminal that discards, rather than persists, the
-@@ -415,6 +468,7 @@ func (m *Module) terminal(
+@@ -528,6 +577,7 @@ func (m *Module) terminal(
  func (m *Module) terminalExcept(
  	ctx context.Context,
  	env events.Envelope,
@@ -2953,22 +2967,27 @@ index a54c5165a..1a5fd2dca 100644
  	status, errorType string,
  	promoteCommitGated bool,
  	skip map[string]bool,
-@@ -428,8 +482,13 @@ func (m *Module) terminalExcept(
- 	}
+@@ -543,6 +593,10 @@ func (m *Module) terminalExcept(
  	var labels runLabels
+ 	var recovered []events.ResourceTotal
  	if err := m.mutate(ctx, env, func(r *filament.RunState) {
 +		// The error of a failure this outcome replaces no longer applies.
 +		if r.Status == filament.RunFailed {
 +			r.Error = ""
 +		}
  		fn(r)
+ 		for _, total := range totals {
+ 			if len(total.Conformed) == 0 {
+@@ -552,6 +606,7 @@ func (m *Module) terminalExcept(
+ 			recovered = append(recovered, total)
+ 		}
  		finishedAt(r, env.At)
 +		r.OutcomeSeq = max(r.OutcomeSeq, seq)
  		labels = labelsFor(r)
  	}); err != nil {
  		return err
 diff --git a/internal/notifier/payload.go b/internal/notifier/payload.go
-index 0a0f4b35d..bc3b8b77c 100644
+index e8344a1b9..210360392 100644
 --- a/internal/notifier/payload.go
 +++ b/internal/notifier/payload.go
 @@ -5,6 +5,7 @@ import (
@@ -3028,9 +3047,9 @@ index 0a0f4b35d..bc3b8b77c 100644
 +		Quarantined     []events.RowQuarantineSummary `json:"quarantined,omitzero"`
 +		QuarantineTable string                        `json:"quarantine_table,omitempty"`
  	}
- )
  
-@@ -67,15 +74,15 @@ func Project(f events.Fact) (json.RawMessage, error) {
+ 	// BatchWritten reports one batch a continuous run committed for a resource.
+@@ -111,15 +118,15 @@ func Project(f events.Fact) (json.RawMessage, error) {
  	case events.RunStartedEvent:
  		body = RunStarted{Type: f.Name, RunID: string(f.Run), At: f.At}
  	case events.RunCompletedEvent:
@@ -3046,10 +3065,10 @@ index 0a0f4b35d..bc3b8b77c 100644
  	case events.RunPausedEvent:
 -		body = RunPaused{Type: f.Name, RunID: string(f.Run), At: f.At, Committed: d.Committed}
 +		body = RunPaused{Type: f.Name, RunID: string(f.Run), At: f.At, Committed: d.Committed, Quarantined: d.Quarantined, QuarantineTable: quarantineTable(d.Quarantined)}
- 	default:
- 		return nil, fmt.Errorf("notifier: %s has no webhook payload", f.Name)
- 	}
-@@ -85,3 +92,10 @@ func Project(f events.Fact) (json.RawMessage, error) {
+ 	case events.BatchWrittenEvent:
+ 		body = BatchWritten{Type: f.Name, RunID: string(f.Run), Resource: f.Resource, At: f.At, Records: d.Records, Bytes: d.Bytes}
+ 	case events.StreamAttemptEndedEvent:
+@@ -139,3 +146,10 @@ func Project(f events.Fact) (json.RawMessage, error) {
  	}
  	return raw, nil
  }
@@ -3061,19 +3080,19 @@ index 0a0f4b35d..bc3b8b77c 100644
 +	return ""
 +}
 diff --git a/internal/notifier/types_test.go b/internal/notifier/types_test.go
-index 9e733ab4c..26ec94da7 100644
+index 2cffc65de..a10196b75 100644
 --- a/internal/notifier/types_test.go
 +++ b/internal/notifier/types_test.go
-@@ -1,12 +1,46 @@
+@@ -1,6 +1,7 @@
  package notifier_test
  
  import (
 +	"encoding/json"
  	"testing"
+ 	"time"
  
- 	ingestionv1 "github.com/galaxy-io/filament/api/ingestion/v1"
-+	"github.com/galaxy-io/filament/events"
- 	"github.com/galaxy-io/filament/internal/notifier"
+@@ -10,6 +11,38 @@ import (
+ 	"github.com/galaxy-io/filament/schema"
  )
  
 +func TestWebhookQuarantineSummaryDistinguishesEmptyFromUnavailable(t *testing.T) {
@@ -3112,7 +3131,7 @@ index 9e733ab4c..26ec94da7 100644
  	label, err := notifier.NotificationTypeLabel(ingestionv1.NotificationType_NOTIFICATION_TYPE_WEBHOOK)
  	if err != nil || label != "webhook" {
 diff --git a/pipeline/control.go b/pipeline/control.go
-index bcf645290..f275534a2 100644
+index 7058423fe..9484734cd 100644
 --- a/pipeline/control.go
 +++ b/pipeline/control.go
 @@ -19,6 +19,9 @@ import (
@@ -3191,10 +3210,10 @@ index 98aa107a8..4315457a0 100644
  		})
  	}
 diff --git a/pipeline/inlet.go b/pipeline/inlet.go
-index 5f1f0efc1..ac7a24dd7 100644
+index 06bed248d..3eca604ea 100644
 --- a/pipeline/inlet.go
 +++ b/pipeline/inlet.go
-@@ -108,7 +108,10 @@ func (in *inlet) Builder(resource string, part int, supplied rowmodel.Schema) (a
+@@ -122,7 +122,10 @@ func (in *inlet) Builder(resource string, part int, supplied rowmodel.Schema) (a
  	if registered.plan != nil || (p.stream != nil && p.transform != nil) {
  		out = p.transformCh
  	}
@@ -3206,7 +3225,7 @@ index 5f1f0efc1..ac7a24dd7 100644
  	p.builders[key] = b
  	if p.audit == nil {
  		return b, nil
-@@ -164,12 +167,13 @@ func (w *auditWriter) EndRow(meta rowmodel.Meta) error {
+@@ -178,12 +181,13 @@ func (w *auditWriter) EndRow(meta rowmodel.Meta) error {
  // out, the transform or writer channel chosen when the builder opened. Markers
  // take the same channel as rows so a part's completion never overtakes its data.
  type slot struct {
@@ -3226,7 +3245,7 @@ index 5f1f0efc1..ac7a24dd7 100644
  }
  
  var _ arrowbatch.Receiver = (*slot)(nil)
-@@ -182,6 +186,12 @@ func (s *slot) Chunk(b *arrowbatch.Batch) error {
+@@ -208,6 +212,12 @@ func (s *slot) Chunk(b *arrowbatch.Batch) error {
  	b.Resource = s.resource
  	b.Part = s.part
  	b.Seq = seq
@@ -3239,7 +3258,7 @@ index 5f1f0efc1..ac7a24dd7 100644
  	if s.p.stream == nil {
  		b.Cursor = cursorOf(s.resource, s.part, b.Last, int(rows))
  	}
-@@ -191,6 +201,9 @@ func (s *slot) Chunk(b *arrowbatch.Batch) error {
+@@ -217,6 +227,9 @@ func (s *slot) Chunk(b *arrowbatch.Batch) error {
  		}
  		return err
  	}
@@ -3249,7 +3268,7 @@ index 5f1f0efc1..ac7a24dd7 100644
  	s.p.publish(events.NewFact(events.BatchBuffered, events.Envelope{Resource: s.resource},
  		events.BatchBufferedEvent{Records: rows, Bytes: nbytes}))
  	return nil
-@@ -220,6 +233,9 @@ func (s *slot) Drained(meta filament.RowMeta, total int) error {
+@@ -246,6 +259,9 @@ func (s *slot) Drained(meta filament.RowMeta, total int) error {
  		b.Release()
  		return err
  	}
@@ -3320,21 +3339,22 @@ index 5b93589e9..400f47b14 100644
  	}
  	return out, offset
 diff --git a/pipeline/pipeline.go b/pipeline/pipeline.go
-index 730ceb7c7..3ec505027 100644
+index 72b500d45..f3454ee9a 100644
 --- a/pipeline/pipeline.go
 +++ b/pipeline/pipeline.go
-@@ -76,6 +76,10 @@ type Config struct {
- 	// Failures decides whether a resource-scoped failure quarantines its
- 	// resource or stops the run. The zero value stops the run.
- 	Failures FailurePolicy
+@@ -79,6 +79,11 @@ type Config struct {
+ 	// Conformance fits every batch to the sink's types before it is written.
+ 	// Nil leaves batches as the source, or the transform, produced them.
+ 	Conformance *Conformance
 +	// RowQuarantineLimit enables sink-side quarantine when positive.
 +	RowQuarantineLimit int
 +	// SourceCheckpoints is the source's extraction plan for this attempt.
++	// SetSourceCheckpoints replaces it once the plan is known.
 +	SourceCheckpoints map[string]filament.Checkpoint
  }
  
  // FunctionBatch sizes and parallelizes alchemy calls; zero fields take the defaults.
-@@ -144,6 +148,7 @@ type Pipeline struct {
+@@ -149,6 +154,7 @@ type Pipeline struct {
  	gateMu           sync.Mutex
  	gates            map[string]*resourceGate
  	quarantinedCount atomic.Int32
@@ -3342,7 +3362,7 @@ index 730ceb7c7..3ec505027 100644
  }
  
  // New builds a Pipeline from cfg, applying defaults. It does not start goroutines.
-@@ -195,7 +200,7 @@ func New(cfg Config) *Pipeline {
+@@ -200,7 +206,7 @@ func New(cfg Config) *Pipeline {
  		sink:             cfg.Sink,
  		emit:             emit,
  		writePolicies:    cfg.WritePolicies,
@@ -3351,8 +3371,8 @@ index 730ceb7c7..3ec505027 100644
  		flushIvl:         ivl,
  		writers:          writers,
  		log:              cfg.Log,
-@@ -217,6 +222,9 @@ func New(cfg Config) *Pipeline {
- 		tickDone:         make(chan struct{}),
+@@ -223,6 +229,9 @@ func New(cfg Config) *Pipeline {
+ 		conformance:      cfg.Conformance,
  		policy:           cfg.Failures,
  		gates:            make(map[string]*resourceGate),
 +		rowQuarantine: rowQuarantine{
@@ -3361,7 +3381,20 @@ index 730ceb7c7..3ec505027 100644
  	}
  }
  
-@@ -277,9 +285,7 @@ func (p *Pipeline) ticker(ctx context.Context) {
+@@ -238,6 +247,12 @@ func (p *Pipeline) Records() arrowbatch.Inlet {
+ 	return &inlet{p: p}
+ }
+ 
++// SetSourceCheckpoints sets the source's extraction plan for this attempt,
++// which row quarantine reads to place a row in its shard. Call before Start.
++func (p *Pipeline) SetSourceCheckpoints(checkpoints map[string]filament.Checkpoint) {
++	p.rowQuarantine.checkpoints = checkpoints
++}
++
+ // Start launches the flush timer and the transformer and writer pools. The ctx
+ // governs them; cancel it to stop the pipeline. With parallelism > 1 the Sink's
+ // Apply is called concurrently (one batch per writer), so a parallel run requires
+@@ -283,9 +298,7 @@ func (p *Pipeline) ticker(ctx context.Context) {
  		select {
  		case <-t.C:
  			p.registryMu.Lock()
@@ -3372,7 +3405,7 @@ index 730ceb7c7..3ec505027 100644
  			p.registryMu.Unlock()
  		case <-p.tickStop:
  			return
-@@ -289,6 +295,17 @@ func (p *Pipeline) ticker(ctx context.Context) {
+@@ -295,6 +308,17 @@ func (p *Pipeline) ticker(ctx context.Context) {
  	}
  }
  
@@ -4147,10 +4180,10 @@ index b97b3b665..6bae9cb45 100644
  func transformError(err error) error {
  	return telemetry.WithErrorType(telemetry.ErrorTypeTransform, err)
 diff --git a/pipeline/writer.go b/pipeline/writer.go
-index ba8121e32..c70c0557b 100644
+index 8cbfc944c..5e42770bd 100644
 --- a/pipeline/writer.go
 +++ b/pipeline/writer.go
-@@ -131,7 +131,7 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
+@@ -138,7 +138,7 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
  	}
  
  	// Validate the negotiated contract before invoking any destination effect.
@@ -4159,9 +4192,9 @@ index ba8121e32..c70c0557b 100644
  		if err := policy.ValidateBatch(b.Resource, b); err != nil {
  			p.drop(b, Failure{Resource: b.Resource, Scope: ScopeResource, Err: sinkWriteError(err)})
  			return false
-@@ -154,6 +154,23 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
- 			return false
- 		}
+@@ -155,6 +155,23 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
+ 		p.drop(b, Failure{Resource: b.Resource, Scope: p.classifyApply(err), Err: telemetry.WithErrorType(telemetry.ErrorTypeSchemaMismatch, fmt.Errorf("prepare schema for %s: %w", b.Resource, err))})
+ 		return false
  	}
 +	filtered, err := p.quarantineRows(ctx, b, policy)
 +	if err != nil {
@@ -4183,7 +4216,7 @@ index ba8121e32..c70c0557b 100644
  	readCRC := b.IntegrityCRC()
  	opts := filament.ApplyOptions{Policy: policy}
  	if p.knownNewKeys(b) {
-@@ -164,7 +181,7 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
+@@ -165,7 +182,7 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
  		p.drop(b, Failure{Resource: b.Resource, Scope: p.classifyApply(err), Err: sinkWriteError(fmt.Errorf("write %s seq %d: %w", b.Resource, b.Seq, err))})
  		return false
  	}
@@ -4192,7 +4225,7 @@ index ba8121e32..c70c0557b 100644
  		p.drop(b, Failure{Resource: b.Resource, Scope: ScopeSession, Err: sinkWriteError(fmt.Errorf("write %s seq %d: incomplete sink receipt: rows %d, expected %d", b.Resource, b.Seq, receipt.Rows, b.NumRows()))})
  		return false
  	}
-@@ -182,11 +199,15 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
+@@ -183,11 +200,15 @@ func (p *Pipeline) processBatch(ctx context.Context, b *arrowbatch.Batch, epoch
  			total.Bytes += receipt.Bytes
  			p.stream.epochResources[b.Resource] = total
  		}
@@ -4318,10 +4351,10 @@ index 000000000..2bbad6956
 +	RowJSON   string
 +}
 diff --git a/run.go b/run.go
-index c1b5ed8b7..fbdb17daf 100644
+index 08c324389..760255b89 100644
 --- a/run.go
 +++ b/run.go
-@@ -361,6 +361,8 @@ type RunState struct {
+@@ -374,6 +374,8 @@ type RunState struct {
  	Resources []ResourceState
  	Records   int64
  	Bytes     int64
@@ -4330,7 +4363,7 @@ index c1b5ed8b7..fbdb17daf 100644
  
  	// Lifecycle stamps, first-write-wins in the store. Created on insert,
  	// scheduled at the occurrence's fire time, requested when run.requested is
-@@ -382,6 +384,10 @@ type RunState struct {
+@@ -395,6 +397,10 @@ type RunState struct {
  	// ResumeCommandSeq is the bus stream sequence of the run.resume_commanded
  	// fact that last reset this run to RunRequested, or 0 when unset.
  	ResumeCommandSeq uint64
@@ -4342,10 +4375,10 @@ index c1b5ed8b7..fbdb17daf 100644
  
  // RunStatus is the lifecycle state of a run or resource.
 diff --git a/runner/continuous.go b/runner/continuous.go
-index 003e29608..4fca7169c 100644
+index 73e248a0e..4f3dba952 100644
 --- a/runner/continuous.go
 +++ b/runner/continuous.go
-@@ -206,6 +206,9 @@ func closeContinuousPipeline(p *pipeline.Pipeline, result error) error {
+@@ -207,6 +207,9 @@ func closeContinuousPipeline(p *pipeline.Pipeline, result error) error {
  }
  
  func loadContinuousAttemptState(ctx context.Context, cfg ContinuousConfig, lease filament.LeaseToken) (filament.StreamState, error) {
@@ -4396,10 +4429,10 @@ index 1f5a413e1..bf0e24b4c 100644
 +	return limit, nil
 +}
 diff --git a/runner/emitter.go b/runner/emitter.go
-index 2fd447795..f9f7aaa6b 100644
+index 364af70d0..ed5600d2a 100644
 --- a/runner/emitter.go
 +++ b/runner/emitter.go
-@@ -44,7 +44,12 @@ type emitter struct {
+@@ -47,7 +47,12 @@ type emitter struct {
  	res        map[string]*tally
  	// latestStream is the newest stream checkpoint seen per resource, merged
  	// from batch.written; it is what the run asks the source to acknowledge.
@@ -4413,26 +4446,18 @@ index 2fd447795..f9f7aaa6b 100644
  }
  
  type tally struct {
-@@ -66,6 +71,7 @@ func (e *emitter) seedProgress(state filament.RunState) {
+@@ -70,6 +75,7 @@ func (e *emitter) seedProgress(state filament.RunState) {
  	e.mu.Lock()
  	e.runRecords = state.Records
  	e.runBytes = state.Bytes
 +	e.committedQuarantine = slices.Clone(state.Quarantined)
  	progressedResources := 0
  	for _, resource := range state.Resources {
- 		if resource.Records == 0 && resource.Bytes == 0 {
-@@ -367,31 +373,75 @@ func (e *emitter) dropResource(resource string) {
+ 		if resource.Records == 0 && resource.Bytes == 0 && len(resource.Conformed) == 0 {
+@@ -399,6 +405,61 @@ func (e *emitter) dropResource(resource string) {
  	delete(e.latestStream, resource)
  }
  
--// completedExcept is completed for a run that isolated resource failures: the
--// healthy resources complete and run.completed names the failed ones. Their
--// resource.failed facts were published before the sink committed.
--func (e *emitter) completedExcept(healthy, failed []string) {
--	defer e.finish()()
--	for _, res := range healthy {
--		records, bytes := e.resourceTally(res)
--		emit(e, events.ResourceCompleted, res, events.ResourceCompletedEvent{Records: records, Bytes: bytes})
 +func (e *emitter) readQuarantine(ctx context.Context) ([]events.RowQuarantineSummary, error) {
 +	var err error
 +	for attempt := range 3 {
@@ -4450,17 +4475,10 @@ index 2fd447795..f9f7aaa6b 100644
 +		if err == nil {
 +			return append([]events.RowQuarantineSummary{}, totals...), nil
 +		}
- 	}
--	records, bytes := e.runTotals()
--	emit(e, events.RunCompleted, "", events.RunCompletedEvent{Records: records, Bytes: bytes, FailedResources: failed})
++	}
 +	return nil, err
- }
- 
--// completed publishes the run's success terminals — per-resource completions
--// with their tallies, then run.completed with the run totals — detached from
--// run cancellation. Call only after the sink commit has returned, so commit
--// time is charged to the run rather than the terminal-publish window.
--func (e *emitter) completed(resources []string) {
++}
++
 +// reconcileQuarantine refreshes apply-durable counts for a terminal or pause
 +// event. A failed read uses the opening snapshot and committed insert receipts.
 +func (e *emitter) reconcileQuarantine(ctx context.Context) {
@@ -4495,30 +4513,39 @@ index 2fd447795..f9f7aaa6b 100644
 +	return e.durableQuarantine, events.MergeRowQuarantine(unreported, e.rowQuarantine)
 +}
 +
-+// completed publishes resource completions followed by the run's final
-+// counters. Call after Commit so the quarantine summary covers durable rows.
-+func (e *emitter) completed(resources, failed []string) {
- 	defer e.finish()()
- 	for _, res := range resources {
- 		records, bytes := e.resourceTally(res)
+ func (e *emitter) reviewHold(resource string, err error) {
+ 	if schema.Rejected(err) {
+ 		emit(e, events.ResourceSchemaRejected, resource, events.ResourceSchemaRejectedEvent{})
+@@ -409,7 +470,8 @@ func (e *emitter) reviewHold(resource string, err error) {
+ 
+ // completedExcept is completed for a run that isolated resource failures: the
+ // healthy resources complete and run.completed names the failed ones. Their
+-// resource.failed facts were published before the sink committed.
++// resource.failed facts were published before the sink committed. Call after
++// Commit so the quarantine summary covers durable rows.
+ func (e *emitter) completedExcept(healthy []string, q map[string]pipeline.Quarantine) {
+ 	failed, held := splitQuarantine(q)
+ 	var pending, rejected []string
+@@ -427,7 +489,12 @@ func (e *emitter) completedExcept(healthy []string, q map[string]pipeline.Quaran
  		emit(e, events.ResourceCompleted, res, events.ResourceCompletedEvent{Records: records, Bytes: bytes})
  	}
  	records, bytes := e.runTotals()
--	emit(e, events.RunCompleted, "", events.RunCompletedEvent{Records: records, Bytes: bytes})
+-	emit(e, events.RunCompleted, "", events.RunCompletedEvent{Resources: e.changeTotals(), Records: records, Bytes: bytes, FailedResources: failed, PendingResources: pending, RejectedResources: rejected})
 +	total, delta := e.quarantineReport()
 +	emit(e, events.RunCompleted, "", events.RunCompletedEvent{
-+		Records: records, Bytes: bytes, FailedResources: failed,
++		Resources: e.changeTotals(), Records: records, Bytes: bytes,
++		FailedResources: failed, PendingResources: pending, RejectedResources: rejected,
 +		Quarantined: total, QuarantineDelta: delta,
 +	})
  }
  
- func (e *emitter) controlled(signal controlSignal) bool {
-@@ -409,7 +459,11 @@ func (e *emitter) controlled(signal controlSignal) bool {
+ // completed publishes the run's success terminals — per-resource completions
+@@ -453,7 +520,11 @@ func (e *emitter) controlled(signal controlSignal) bool {
  
  func (e *emitter) paused(committed bool) {
  	defer e.finish()()
--	emit(e, events.RunPaused, "", events.RunPausedEvent{Committed: committed})
-+	data := events.RunPausedEvent{Committed: committed, Quarantined: e.committedQuarantine}
+-	emit(e, events.RunPaused, "", events.RunPausedEvent{Committed: committed, Resources: e.changeTotals()})
++	data := events.RunPausedEvent{Committed: committed, Resources: e.changeTotals(), Quarantined: e.committedQuarantine}
 +	if committed {
 +		data.Quarantined, data.QuarantineDelta = e.quarantineReport()
 +	}
@@ -4526,7 +4553,7 @@ index 2fd447795..f9f7aaa6b 100644
  }
  
  func (e *emitter) canceled() {
-@@ -454,8 +508,16 @@ func (e *emitter) partial(err error) {
+@@ -498,8 +569,16 @@ func (e *emitter) partial(err error) {
  			filament.Field{Key: "event.name", Value: "run.partial"},
  			filament.Field{Key: "error", Value: err.Error()})
  	}
@@ -4602,14 +4629,14 @@ index 9640cf55f..4057591e3 100644
  
  // Checkpoint logs intentionally describe cursor shape and scope without logging
 diff --git a/runner/isolation_test.go b/runner/isolation_test.go
-index 3f86ace8b..ba806ea0b 100644
+index ce755981c..0dec6517d 100644
 --- a/runner/isolation_test.go
 +++ b/runner/isolation_test.go
-@@ -158,6 +158,16 @@ func (o isoOutcome) resourceCompleted(resource string) bool {
- }
+@@ -184,12 +184,27 @@ func (o isoOutcome) resourceCompleted(resource string) bool {
  
  func runIsolated(t *testing.T, src filament.Source, sink *isoSink, isolate bool, resources ...string) isoOutcome {
-+	t.Helper()
+ 	t.Helper()
+-	return runToTerminal(t, src, sink, filament.RunOptions{IsolateResourceFailures: isolate, BatchMaxRows: 2}, resources...)
 +	return runWithFailurePolicy(t, src, sink, nil, isolate, resources...)
 +}
 +
@@ -4619,10 +4646,22 @@ index 3f86ace8b..ba806ea0b 100644
 +}
 +
 +func runFromStoredState(t *testing.T, store filament.DataStore, src filament.Source, sink filament.Sink, config map[string]any, isolate bool, resources ...string) isoOutcome {
++	t.Helper()
++	return runStored(t, store, src, sink, config, filament.RunOptions{IsolateResourceFailures: isolate, BatchMaxRows: 2}, resources...)
+ }
+ 
+ // runToTerminal runs one bounded full-replace run and returns every fact up
+ // to its terminal.
+ func runToTerminal(t *testing.T, src filament.Source, sink filament.Sink, opts filament.RunOptions, resources ...string) isoOutcome {
++	t.Helper()
++	return runStored(t, sqlite.NewMemory(), src, sink, nil, opts, resources...)
++}
++
++func runStored(t *testing.T, store filament.DataStore, src filament.Source, sink filament.Sink, config map[string]any, opts filament.RunOptions, resources ...string) isoOutcome {
  	t.Helper()
  	bus := inproc.New()
  	defer func() { _ = bus.Close() }()
-@@ -189,8 +199,8 @@ func runIsolated(t *testing.T, src filament.Source, sink *isoSink, isolate bool,
+@@ -221,8 +236,8 @@ func runToTerminal(t *testing.T, src filament.Source, sink filament.Sink, opts f
  	sources, sinks := registry.NewSources(), registry.NewSinks()
  	sources.Register("iso", func() filament.Source { return src })
  	sinks.Register("iso-sink", func() filament.Sink { return sink })
@@ -4632,7 +4671,7 @@ index 3f86ace8b..ba806ea0b 100644
 +		Tenant: "t1", Run: "iso", Source: filament.Ref{Connector: "iso"}, Sink: filament.Ref{Connector: "iso-sink", Config: config},
  		Resources:      resources,
  		IngestionTypes: map[string]filament.IngestionType{"": filament.IngestionFullReplace},
- 		Options:        filament.RunOptions{IsolateResourceFailures: isolate, BatchMaxRows: 2},
+ 		Options:        opts,
 diff --git a/runner/quarantine_test.go b/runner/quarantine_test.go
 new file mode 100644
 index 000000000..93022e2a6
@@ -4926,7 +4965,7 @@ index 000000000..93022e2a6
 +	}
 +}
 diff --git a/runner/runner.go b/runner/runner.go
-index 376905f0d..2b466ebcf 100644
+index 71acac08f..e681ced63 100644
 --- a/runner/runner.go
 +++ b/runner/runner.go
 @@ -13,6 +13,7 @@ import (
@@ -4949,7 +4988,7 @@ index 376905f0d..2b466ebcf 100644
  	spec.WritePolicies = plan.WritePolicies
  	spec.IngestionTypes = plan.IngestionTypes
  	if plan.RequiresCDC && spec.ReplicationStream != nil && spec.ReplicationStream.ID != "" {
-@@ -225,6 +231,19 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+@@ -226,6 +232,19 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
  		em.failed(telemetry.WithErrorType(telemetry.ErrorTypeSinkWrite, fmt.Errorf("open sink %q: %w", spec.Sink.Connector, err)), spec.Resources, false)
  		return nil
  	}
@@ -4969,27 +5008,36 @@ index 376905f0d..2b466ebcf 100644
  
  	if err := snk.Begin(extractCtx); err != nil {
  		if emitControlledIfStopped(extractCtx, err, control, em) {
-@@ -311,7 +330,9 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+@@ -275,8 +294,9 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
  			CDC:          plan.RequiresCDC,
  			CDCAppend:    filament.IsCDCAppend(spec.IngestionTypes),
  		},
--		Failures: failurePolicy(spec, plan, src, snk),
+-		Failures:    failurePolicy(spec, plan, src, snk),
+-		Conformance: conformance,
 +		Failures:           failurePolicy(spec, plan, src, snk),
++		Conformance:        conformance,
 +		RowQuarantineLimit: quarantineLimit,
-+		SourceCheckpoints:  extractor.checkpoints,
  	})
+ 
+ 	// Keep the original selection for terminal facts and isolate failed
+@@ -332,6 +352,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+ 	// run could not complete.
+ 	acknowledgeDurableChanges(ctx, deps, spec, src, nil)
+ 
++	p.SetSourceCheckpoints(extractor.checkpoints)
  	p.Start(ctx)
  
-@@ -321,7 +342,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+ 	// Extract on its own goroutine so the writer can apply backpressure through
+@@ -340,7 +361,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
  	extractErrCh := make(chan error, 1)
  	go func() {
  		err := safeCall(func() error {
 -			return extractor(extractCtx, p.Records(), filament.ExtractOpts{
 +			return extractor.extract(extractCtx, p.Records(), filament.ExtractOpts{
- 				Resources:   spec.Resources,
+ 				Resources:   readSpec.Resources,
  				Selectors:   spec.Selectors,
  				Parallelism: spec.Options.SnapshotParallelism,
-@@ -334,6 +355,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+@@ -353,6 +374,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
  
  	waitErr := p.Wait()
  	extractErr := <-extractErrCh
@@ -4997,27 +5045,15 @@ index 376905f0d..2b466ebcf 100644
  
  	// A write failure (waitErr) is the root cause and takes precedence: when the
  	// pipeline fails, the inlet returns it to Extract too, so extractErr is just
-@@ -390,6 +412,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
- 		finishControlled(ctx, deps, spec, plan, snk, em, resources, signal)
+@@ -414,6 +436,7 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
+ 		abortSink(ctx, deps, snk)
  		return nil
  	}
 +	em.reconcileQuarantine(ctx)
  	if err := snk.Commit(ctx); err != nil {
  		em.failed(telemetry.WithErrorType(telemetry.ErrorTypeSinkWrite, fmt.Errorf("commit sink %q: %w", spec.Sink.Connector, err)), resources, false)
  		abortSink(ctx, deps, snk)
-@@ -397,9 +420,9 @@ func RunOne(ctx context.Context, deps Deps, spec filament.RunSpec) error {
- 	}
- 	publishCommitBytes(em, snk)
- 	if len(quarantined) > 0 {
--		em.completedExcept(healthyResources(resources, quarantined), pipeline.QuarantinedResources(quarantined))
-+		em.completed(healthyResources(resources, quarantined), pipeline.QuarantinedResources(quarantined))
- 	} else {
--		em.completed(resources)
-+		em.completed(resources, nil)
- 	}
- 	acknowledgeDurableChanges(ctx, deps, spec, src, em.streamCheckpoints())
- 	cleanupRetiredReplicationStreams(ctx, deps, spec, src)
-@@ -484,6 +507,9 @@ func seedEmitterProgress(ctx context.Context, ds filament.DataStore, tenant fila
+@@ -508,6 +531,9 @@ func seedEmitterProgress(ctx context.Context, ds filament.DataStore, tenant fila
  		return err
  	}
  	if state.Status == filament.RunPartial {
@@ -5027,7 +5063,7 @@ index 376905f0d..2b466ebcf 100644
  		return nil
  	}
  	em.seedProgress(state)
-@@ -524,6 +550,7 @@ func finishControlled(
+@@ -548,6 +574,7 @@ func finishControlled(
  	action := "abort_and_restart"
  	committed := plan.RequiresCDC || checkpointCoverage == filament.CheckpointCoverageAll
  	if committed {
@@ -5036,10 +5072,10 @@ index 376905f0d..2b466ebcf 100644
  			em.failed(telemetry.WithErrorType(telemetry.ErrorTypeSinkWrite, fmt.Errorf("commit paused sink %q: %w", spec.Sink.Connector, err)), resources, false)
  			abortSink(ctx, deps, sink)
 diff --git a/server/convert.go b/server/convert.go
-index c4bc2bc05..47bf3d6fe 100644
+index 6def656fb..041b7dd51 100644
 --- a/server/convert.go
 +++ b/server/convert.go
-@@ -143,6 +143,9 @@ func eventFieldsToProto(data any) *ingestionv1.RunEventFields {
+@@ -174,6 +174,9 @@ func eventFieldsToProto(data any) *ingestionv1.RunEventFields {
  	switch d := data.(type) {
  	case events.RunCompletedEvent:
  		fields.Records, fields.Bytes = d.Records, d.Bytes
@@ -5050,35 +5086,37 @@ index c4bc2bc05..47bf3d6fe 100644
  		fields.Error = d.Error
  	case events.RunPartialEvent:
 diff --git a/telemetry/catalog.go b/telemetry/catalog.go
-index 8cd9588df..724f92551 100644
+index bd0d47464..8b2c3a3c9 100644
 --- a/telemetry/catalog.go
 +++ b/telemetry/catalog.go
-@@ -54,6 +54,7 @@ var (
+@@ -56,6 +56,7 @@ var (
  
  	recordsRead           = counter("filament.source.records", "{record}", "Records read from sources.", attrPipelineID, attrResourceName)
  	recordsWritten        = counter("filament.sink.records", "{record}", "Records written to sinks.", attrPipelineID, attrResourceName)
 +	recordsQuarantined    = counter("filament.records.quarantined", "{record}", "Durable rows reported in the destination quarantine table at a run boundary.", attrPipelineID, attrResourceName, attrErrorType)
  	recordsRejected       = counter("filament.records.rejected", "{record}", "Records read from sources but not written to sinks.", attrPipelineID, attrResourceName, attrErrorType)
+ 	valuesConformed       = counter("filament.conformance.values", "{value}", "Values altered to fit the sink's types.", attrPipelineID, attrResourceName, attrConformRule, attrConformAction)
  	bytesWritten          = counter("filament.sink.io", "By", "Bytes written to sinks.", attrPipelineID, attrResourceName)
- 	checkpointFlushFailed = counter("filament.checkpoint.failures", "{failure}", "Cursor writes that failed and were only logged.")
-@@ -89,7 +90,7 @@ type Set struct {
+@@ -92,8 +93,8 @@ type Set struct {
  	runDuration              Histogram
  	lastSuccess, lastFailure Gauge
  
 -	recordsRead, recordsWritten, recordsRejected, bytesWritten, checkpointFlushFailed Counter
+-	valuesConformed                                                                   Counter
 +	recordsRead, recordsWritten, recordsRejected, recordsQuarantined, bytesWritten, checkpointFlushFailed Counter
++	valuesConformed                                                                                       Counter
  
  	baselineWindows    Counter
  	baselineWindowTime Gauge
-@@ -121,6 +122,7 @@ func New(b Backend) *Set {
+@@ -125,6 +126,7 @@ func New(b Backend) *Set {
  		recordsRead:           b.Counter(recordsRead),
  		recordsWritten:        b.Counter(recordsWritten),
  		recordsRejected:       b.Counter(recordsRejected),
 +		recordsQuarantined:    b.Counter(recordsQuarantined),
+ 		valuesConformed:       b.Counter(valuesConformed),
  		bytesWritten:          b.Counter(bytesWritten),
  		checkpointFlushFailed: b.Counter(checkpointFlushFailed),
- 
-@@ -290,6 +292,13 @@ func (s *Set) RecordsRead(ctx context.Context, pipeline, resource string, record
+@@ -295,6 +297,13 @@ func (s *Set) RecordsRead(ctx context.Context, pipeline, resource string, record
  	}
  }
  
@@ -5243,10 +5281,10 @@ index 1531e75f0..8f3c490c1 100644
 +	}
 +}
 diff --git a/transform/plan.go b/transform/plan.go
-index 5acccdd39..5fa4d8bc0 100644
+index 30360284e..00595fb58 100644
 --- a/transform/plan.go
 +++ b/transform/plan.go
-@@ -36,7 +36,7 @@ func (p *Plan) Invokes() bool {
+@@ -41,7 +41,7 @@ func (p *Plan) Invokes() bool {
  	return slices.ContainsFunc(p.ops, func(o op) bool { _, ok := o.(alchemyOp); return ok })
  }
  

@@ -1,18 +1,18 @@
 # Contribution ledger: galaxy-io/filament
 
-Contributor: `sarang109` · generated 2026-12-23 · every row is verifiable against `code/` (mirror) and the JSON exports.
+Contributor: `sarang109` · generated 2026-12-24 · every row is verifiable against `code/` (mirror) and the JSON exports.
 
 | # | Type | Title | State | Created | Merged | Commits by me | Comments by others | Release credit | Link | Full transcript |
 |---|------|-------|-------|---------|--------|---------------|--------------------|----------------|------|-----------------|
 | 977 | PR | fix(mysql): decode non-UTF-8 text columns in CDC | merged | 2026-12-15 | 2026-12-15 | 2 | 5 | v0.66.0 | https://github.com/galaxy-io/filament/pull/977 | [pull-requests/00977.md](pull-requests/00977.md) |
 | 978 | PR | fix(tracker): keep the CDC stream position when the control plane restarts before run completion | open | 2026-12-15 | - | 7 | 12 | - | https://github.com/galaxy-io/filament/pull/978 | [pull-requests/00978.md](pull-requests/00978.md) |
 | 980 | Issue | [feature]: Quarantine bad rows instead of failing the run | open | 2026-12-15 | - | 0 | 2 | - | https://github.com/galaxy-io/filament/issues/980 | [issues/00980.md](issues/00980.md) |
-| 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 3 | 11 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
+| 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 22 | 39 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
 | 1008 | PR | fix(mysql): refuse statement-logged writes and fix two CDC startup failures | open | 2026-12-17 | - | 4 | 6 | - | https://github.com/galaxy-io/filament/pull/1008 | [pull-requests/01008.md](pull-requests/01008.md) |
-| 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 14 | 20 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
-| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 14 | 39 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
-| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 10 | 16 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
-| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 6 | 16 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
+| 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 15 | 20 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
+| 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 15 | 39 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
+| 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 11 | 16 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
+| 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 13 | 31 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
 
 ## Commits authored by me
 
@@ -75,6 +75,35 @@ Contributor: `sarang109` · generated 2026-12-23 · every row is verifiable agai
 | 2026-12-22 | `46a29470` | fix(datastore): renumber quarantine migrations after usage data | #1037 | no | - |
 | 2026-12-22 | `bcffc365` | test(sqlite): assert a legacy run loads without quarantined rows | #1037 | no | - |
 | 2026-12-22 | `606dbc8a` | test(sqlite): run the quarantine migration over the legacy run | #1037 | no | - |
+| 2026-12-23 | `65c51b11` | Merge remote-tracking branch 'upstream/main' into fix/postgres-cdc-replica-identity-index | #1044 | no | - |
+| 2026-12-23 | `b20888de` | Merge remote-tracking branch 'upstream/main' into fix/postgres-cdc-toast-recovery-894 | #1043 | no | - |
+| 2026-12-23 | `9418edf1` | Merge remote-tracking branch 'upstream/main' into feat/mariadb-continuous | #1009 | no | - |
+| 2026-12-23 | `175a6c98` | Merge remote-tracking branch 'upstream/main' into fix/release-replication-slots-893 | #1000 | no | - |
+| 2026-12-23 | `e6eb2d1c` | test(release): take WithTenant from the identity module | #1000 | no | - |
+| 2026-12-23 | `09fba8a5` | Merge remote-tracking branch 'upstream/main' into feat/row-quarantine-980 | #1037 | no | - |
+| 2026-12-23 | `18f68e62` | fix(datastore): lock the stream before retiring it automatically | #1000 | no | - |
+| 2026-12-23 | `912fc6b1` | fix(postgres): refuse a leaf identity without the key during a stream | #1044 | no | - |
+| 2026-12-23 | `2d585374` | fix(postgres): keep a leaf check off inserts and off a held repair | #1044 | no | - |
+| 2026-12-23 | `e5ba3ca8` | fix(postgres): check leaf identities beside a TOAST repair, not after it | #1044 | no | - |
+| 2026-12-23 | `107a832b` | fix(postgres): keep the identity check off newer catalog features | #1044 | no | - |
+| 2026-12-23 | `29587918` | fix(postgres): leave refused changes to the decoder during a TOAST repair | #1044 | no | - |
+| 2026-12-23 | `5e373031` | test(postgres): say what the repair test's apply helper leaves out | #1044 | no | - |
+| 2026-12-23 | `72efe249` | Merge remote-tracking branch 'upstream/main' into fix/release-replication-slots-893 | #1000 | no | - |
+| 2026-12-23 | `0ded6ade` | fix(tracker): fail a late outcome on a retired replication stream | #1000 | no | - |
+| 2026-12-23 | `c6aea65d` | fix(runner): stop waiting for a position a retired stream refuses | #1000 | no | - |
+| 2026-12-23 | `59262787` | refactor(app): start the stream janitor with the other timers | #1000 | no | - |
+| 2026-12-23 | `be9f7893` | fix(server): tail the outcome a run is stored with | #1000 | no | - |
+| 2026-12-23 | `ca7fd6f9` | fix(control-plane): keep the stream of a run reaped without proof | #1000 | no | - |
+| 2026-12-23 | `c0d1a796` | fix(runner): keep waiting through a failed stream read | #1000 | no | - |
+| 2026-12-23 | `1d8abaa2` | fix(runner): leave the run's own stream to the control plane | #1000 | no | - |
+| 2026-12-23 | `15fbc586` | fix(server): tail the tracker's decision on a late outcome | #1000 | no | - |
+| 2026-12-23 | `5271d781` | fix(tracker): clear the reap hold only after the outcome folds | #1000 | no | - |
+| 2026-12-23 | `0c231ae7` | fix(postgres): keep an unproven reap's stream out of every release path | #1000 | no | - |
+| 2026-12-23 | `1750b63c` | docs(run-lifecycle): describe the reap hold and refused outcomes | #1000 | no | - |
+| 2026-12-23 | `be16e239` | test(release): admit a run while an unproven reap holds its stream | #1000 | no | - |
+| 2026-12-23 | `b6fce1ab` | docs(run-lifecycle): state the workload evidence a Kubernetes reap needs | #1000 | no | - |
+| 2026-12-23 | `2d355da3` | fix(server): end a tail on the tracker's decision in any order | #1000 | no | - |
+| 2026-12-23 | `5594ca6b` | fix(tracker): keep an unproven reap's cursors for the worker's outcome | #1000 | no | - |
 
 ## Other threads I commented on, reviewed, or was @-mentioned in
 
@@ -85,6 +114,9 @@ Contributor: `sarang109` · generated 2026-12-23 · every row is verifiable agai
 
 ## Release notes that credit my work
 
+- **v0.71.0** (2026-12-23) https://github.com/galaxy-io/filament/releases/tag/v0.71.0
+  - * **connector:** add google search console source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#800](https://github.com/galaxy-io/filament/issues/800)) ([0013733](https://github.com/galaxy-io/filament/commit/001373353b33c0d9548331267a3886f32474f22f))
+  - * **connector:** add sendgrid source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#785](https://github.com/galaxy-io/filament/issues/785)) ([7f67780](https://github.com/galaxy-io/filament/commit/7f677802eea352e563281c278be4bb30b18342f6))
 - **v0.66.0** (2026-12-15) https://github.com/galaxy-io/filament/releases/tag/v0.66.0
   - * **connector:** add calendly source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#702](https://github.com/galaxy-io/filament/issues/702)) ([3a862df](https://github.com/galaxy-io/filament/commit/3a862df89a510900c1abf11dfd548b2659c29f95))
   - * **connector:** add sentry source ([#660](https://github.com/galaxy-io/filament/issues/660)) ([#787](https://github.com/galaxy-io/filament/issues/787)) ([7b7d8e1](https://github.com/galaxy-io/filament/commit/7b7d8e129aedc717d8891646df0334c293230fda))

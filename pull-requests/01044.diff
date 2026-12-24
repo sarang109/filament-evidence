@@ -1,5 +1,5 @@
 diff --git a/connectors/postgres/source/cdc.go b/connectors/postgres/source/cdc.go
-index 942bc632e..cdc5a812e 100644
+index f2f15976b..b8243a0e1 100644
 --- a/connectors/postgres/source/cdc.go
 +++ b/connectors/postgres/source/cdc.go
 @@ -88,6 +88,10 @@ type cdcRelation struct {
@@ -13,7 +13,27 @@ index 942bc632e..cdc5a812e 100644
  	// provisional marks a layout that no applied change was read from, so the
  	// one that follows may differ.
  	provisional bool
-@@ -370,6 +374,9 @@ func (s *Source) ensurePublication(ctx context.Context, resources []string) erro
+@@ -133,6 +137,9 @@ type pgCDCRun struct {
+ 	// commitLSN is the open transaction's commit record position, from its
+ 	// BEGIN. Floors compare it before a row's own position.
+ 	commitLSN pglogrepl.LSN
++	// unchecked are the tracked relations whose RELATION message arrived
++	// since checkLeaves last ran.
++	unchecked []*cdcRelation
+ }
+ 
+ // writer returns the resource's row writer, opening it on first use.
+@@ -353,6 +360,9 @@ func (s *Source) ExtractChanges(ctx context.Context, sink arrowbatch.Inlet, opts
+ 				if err != nil {
+ 					return err
+ 				}
++				if err := run.checkLeaves(ctx, s.streamIdentityRefusal); err != nil {
++					return err
++				}
+ 				if committed != 0 {
+ 					run.lastLSN = committed
+ 				}
+@@ -375,6 +385,9 @@ func (s *Source) ensurePublication(ctx context.Context, resources []string) erro
  	if walLevel != "logical" {
  		return fmt.Errorf("postgres cdc: wal_level is %q, want logical", walLevel)
  	}
@@ -23,7 +43,7 @@ index 942bc632e..cdc5a812e 100644
  
  	var exists, allTables, inserts, updates, deletes bool
  	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_publication WHERE pubname=$1),
-@@ -602,36 +609,124 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)
+@@ -607,36 +620,178 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)
  // itself, or each leaf partition, whose own identity applies even when the
  // stream publishes through the partitioned root.
  func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {
@@ -33,7 +53,12 @@ index 942bc632e..cdc5a812e 100644
 -		JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
 -		JOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum
 -		WHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]
-+	identities, err := s.replicaIdentities(ctx, resource)
+-		FROM pg_class c
+-		JOIN pg_namespace n ON n.oid = c.relnamespace
+-		JOIN pg_class l ON l.oid = c.oid AND c.relkind <> 'p'
+-			OR l.oid IN (SELECT relid FROM pg_partition_tree(c.oid) WHERE isleaf AND c.relkind = 'p')
+-		WHERE n.nspname = $1 AND c.relname = $2`, s.schema, resource)
++	identities, err := s.replicaIdentities(ctx, s.pool, resource)
 +	if err != nil {
 +		return false, err
 +	}
@@ -62,40 +87,84 @@ index 942bc632e..cdc5a812e 100644
 +// table may have REPLICA IDENTITY NOTHING, since its leaves log the rows.
 +func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {
 +	for _, resource := range resources {
-+		pks, err := s.lookupPrimaryKey(ctx, s.schema, resource)
-+		if err != nil {
-+			return fmt.Errorf("postgres cdc: primary key of %s: %w", resource, err)
-+		}
-+		if len(pks) == 0 {
-+			continue
-+		}
-+		identities, err := s.replicaIdentities(ctx, resource)
++		refusal, err := s.identityRefusal(ctx, s.pool, resource, false)
 +		if err != nil {
 +			return err
 +		}
-+		for _, id := range identities {
-+			table := s.schema + "." + resource
-+			if !id.root {
-+				table = "partition " + id.namespace + "." + id.relation + " of " + table
-+			}
-+			if id.kind == "n" && !id.partitioned {
-+				return fmt.Errorf("postgres cdc: %s has REPLICA IDENTITY NOTHING, so Postgres would reject its updates and deletes once it is published; %s", table, identityFix)
-+			}
-+			if id.kind != "i" {
-+				continue
-+			}
-+			if id.index == "" {
-+				return fmt.Errorf("postgres cdc: replica identity index of %s was dropped, which leaves it no replica identity; %s", table, identityFix)
-+			}
-+			for _, pk := range pks {
-+				if slices.Contains(id.columns, pk.name) {
-+					continue
-+				}
-+				return fmt.Errorf("postgres cdc: replica identity index %q of %s leaves out primary-key column %q, so a delete would reach the stream without its key; %s", id.index, table, pk.name, identityFix)
-+			}
++		if refusal != nil {
++			return refusal
 +		}
 +	}
 +	return nil
++}
++
++// identityRefusal returns why the replica identities of resource, or of one of
++// its leaf partitions, cannot carry its key, or nil when they can. err reports
++// a failed catalog read, made through catalog. A running stream refuses only an
++// identity index that leaves out a key column. A relation left with no replica
++// identity still logs its inserts, and Postgres rejects its updates and deletes.
++func (s *Source) identityRefusal(ctx context.Context, catalog catalogQuerier, resource string, streaming bool) (refusal, err error) {
++	pks, err := primaryKeyIn(ctx, catalog, s.schema, resource)
++	if err != nil {
++		return nil, fmt.Errorf("postgres cdc: primary key of %s: %w", resource, err)
++	}
++	if len(pks) == 0 {
++		return nil, nil
++	}
++	identities, err := s.replicaIdentities(ctx, catalog, resource)
++	if err != nil {
++		return nil, err
++	}
++	for _, id := range identities {
++		table := s.schema + "." + resource
++		if !id.root {
++			table = "partition " + id.namespace + "." + id.relation + " of " + table
++		}
++		// A stream reads the identity a relation has now. The one a change
++		// was logged under can differ, which the docs cover.
++		if id.kind == "n" && !id.partitioned && !streaming {
++			return fmt.Errorf("postgres cdc: %s has REPLICA IDENTITY NOTHING, so Postgres would reject its updates and deletes once it is published; %s", table, identityFix), nil
++		}
++		if id.kind != "i" {
++			continue
++		}
++		if id.index == "" && streaming {
++			continue
++		}
++		if id.index == "" {
++			return fmt.Errorf("postgres cdc: replica identity index of %s was dropped, which leaves it no replica identity; %s", table, identityFix), nil
++		}
++		for _, pk := range pks {
++			if slices.Contains(id.columns, pk.name) {
++				continue
++			}
++			return fmt.Errorf("postgres cdc: replica identity index %q of %s leaves out primary-key column %q, so a delete would reach the stream without its key; %s", id.index, table, pk.name, identityFix), nil
++		}
++	}
++	return nil, nil
++}
++
++// streamIdentityRefusal is identityRefusal for a running stream that reads the
++// catalog through the pool.
++func (s *Source) streamIdentityRefusal(ctx context.Context, resource string) (refusal, err error) {
++	return s.identityRefusal(ctx, s.pool, resource, true)
++}
++
++// catalogQuerier runs a catalog query: the pool, or a connection of its own
++// while the pool may be held.
++type catalogQuerier interface {
++	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
++}
++
++// catalogConn opens a connection outside the pool, configured as the pool's
++// are, for a catalog read that must not wait on it.
++func (s *Source) catalogConn(ctx context.Context) (*pgx.Conn, error) {
++	conn, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig)
+ 	if err != nil {
+-		return false, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
++		return nil, fmt.Errorf("postgres cdc: connect for a catalog read: %w", err)
++	}
++	return conn, nil
 +}
 +
 +// replicaIdentity is the replica identity of one relation a table's changes
@@ -119,26 +188,34 @@ index 942bc632e..cdc5a812e 100644
 +}
 +
 +// replicaIdentities returns the replica identity of the table and, when it is
-+// partitioned, of each leaf partition.
-+func (s *Source) replicaIdentities(ctx context.Context, resource string) ([]replicaIdentity, error) {
-+	rows, err := s.pool.Query(ctx, `SELECT l.oid = c.oid, ln.nspname, l.relname, l.relkind = 'p', l.relreplident::text, COALESCE(ri.relname, ''), ARRAY(
++// partitioned, of each leaf partition. It walks pg_inherits from a partitioned
++// table, whose children are all partitions, rather than call pg_partition_tree,
++// so that a plain table is checked on servers before PostgreSQL 12 too.
++func (s *Source) replicaIdentities(ctx context.Context, catalog catalogQuerier, resource string) ([]replicaIdentity, error) {
++	rows, err := catalog.Query(ctx, `WITH RECURSIVE tree(oid, root) AS (
++			SELECT c.oid, true
++			FROM pg_class c
++			JOIN pg_namespace n ON n.oid = c.relnamespace
++			WHERE n.nspname = $1 AND c.relname = $2
++			UNION ALL
++			SELECT h.inhrelid, false
++			FROM tree t
++			JOIN pg_class p ON p.oid = t.oid AND p.relkind = 'p'
++			JOIN pg_inherits h ON h.inhparent = t.oid
++		)
++		SELECT t.root, ln.nspname, l.relname, l.relkind = 'p', l.relreplident::text, COALESCE(ri.relname, ''), ARRAY(
 +			SELECT a.attname
 +			FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
 +			JOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum
-+			WHERE k.ord <= i.indnkeyatts
++			WHERE k.ord <= `+keyColumnCount+`
 +			ORDER BY k.ord)::text[]
- 		FROM pg_class c
- 		JOIN pg_namespace n ON n.oid = c.relnamespace
--		JOIN pg_class l ON l.oid = c.oid AND c.relkind <> 'p'
--			OR l.oid IN (SELECT relid FROM pg_partition_tree(c.oid) WHERE isleaf AND c.relkind = 'p')
-+		JOIN pg_class l ON l.oid = c.oid
-+			OR (c.relkind = 'p' AND l.oid IN (SELECT relid FROM pg_partition_tree(c.oid) WHERE isleaf))
++		FROM tree t
++		JOIN pg_class l ON l.oid = t.oid
 +		JOIN pg_namespace ln ON ln.oid = l.relnamespace
 +		LEFT JOIN pg_index i ON i.indrelid = l.oid AND i.indisreplident
 +		LEFT JOIN pg_class ri ON ri.oid = i.indexrelid
- 		WHERE n.nspname = $1 AND c.relname = $2`, s.schema, resource)
- 	if err != nil {
--		return false, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
++		WHERE t.root OR l.relkind <> 'p'`, s.schema, resource)
++	if err != nil {
 +		return nil, fmt.Errorf("postgres cdc: replica identity of %s: %w", resource, err)
  	}
  	defer rows.Close()
@@ -167,30 +244,124 @@ index 942bc632e..cdc5a812e 100644
  }
  
  func (s *Source) serverVersion(ctx context.Context) (int, error) {
-@@ -1005,6 +1100,14 @@ func (r *pgCDCRun) process(data []byte, walStart pglogrepl.LSN) (pglogrepl.LSN,
- 			return 0, nil
+@@ -1009,44 +1164,7 @@ func (r *pgCDCRun) processMessage(msg pglogrepl.Message, walStart pglogrepl.LSN)
+ 			return 0, err
  		}
- 		op := rowmodel.OpUpdate
-+		if i := rel.missingKey(msg.OldTuple); i >= 0 {
-+			// Without the old key the update may have moved its row. Only a
-+			// baseline that replaces the row reads past it.
-+			if r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
-+				return 0, rel.keyNotLogged(i)
-+			}
-+			return 0, nil
+ 	case *pglogrepl.UpdateMessage:
+-		rel, ok := r.relation(msg.RelationID)
+-		if !ok {
+-			return 0, nil
+-		}
+-		op := rowmodel.OpUpdate
+-		// K carries identity columns only. Nulls outside the key are
+-		// placeholders and must never stand in for unchanged values.
+-		var fallback *pglogrepl.TupleData
+-		if msg.OldTupleType == pglogrepl.UpdateMessageTupleTypeOld {
+-			fallback = msg.OldTuple
+-		}
+-		if msg.OldTuple != nil {
+-			// A key change is a delete of the old row and an insert of the new one.
+-			oldKey, err := rel.keyOf(msg.OldTuple)
+-			if err != nil {
+-				return 0, err
+-			}
+-			newKey, err := rel.keyOf(msg.NewTuple)
+-			if err != nil {
+-				return 0, err
+-			}
+-			if !slices.Equal(oldKey, newKey) {
+-				// The insert cannot inherit from the new key. Fail before
+-				// emitting the delete, unless this change is baseline-covered.
+-				if rel.drift == nil && r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
+-					for _, i := range rel.cols {
+-						if i >= 0 && msg.NewTuple.Columns[i].DataType == pglogrepl.TupleDataTypeToast && !materialized(fallback, i) {
+-							return 0, rel.missingToast(i, walStart)
+-						}
+-					}
+-				}
+-				if err := r.push(rel, msg.OldTuple, nil, rowmodel.OpDelete, walStart); err != nil {
+-					return 0, err
+-				}
+-				op = rowmodel.OpInsert
+-			}
+-		}
+-		if err := r.push(rel, msg.NewTuple, fallback, op, walStart); err != nil {
++		if err := r.update(msg, walStart); err != nil {
+ 			return 0, err
+ 		}
+ 	case *pglogrepl.DeleteMessage:
+@@ -1070,6 +1188,61 @@ func (r *pgCDCRun) processMessage(msg pglogrepl.Message, walStart pglogrepl.LSN)
+ 	return 0, nil
+ }
+ 
++// update applies an update. A key change is the delete of the old row and the
++// insert of the new one.
++func (r *pgCDCRun) update(msg *pglogrepl.UpdateMessage, walStart pglogrepl.LSN) error {
++	rel, ok := r.relation(msg.RelationID)
++	if !ok {
++		return nil
++	}
++	op := rowmodel.OpUpdate
++	if i := rel.missingKey(msg.OldTuple); i >= 0 {
++		// Without the old key the update may have moved its row. Only a
++		// baseline that replaces the row reads past it.
++		if r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
++			return rel.keyNotLogged(i)
 +		}
- 		if msg.OldTuple != nil {
- 			// A key change is a delete of the old row and an insert of the new one.
- 			oldKey, err := rel.keyOf(msg.OldTuple)
-@@ -1079,6 +1182,7 @@ func (r *pgCDCRun) rememberRelation(msg *pglogrepl.RelationMessage) {
++		return nil
++	}
++	// K carries identity columns only. Nulls outside the key are
++	// placeholders and must never stand in for unchanged values.
++	var fallback *pglogrepl.TupleData
++	if msg.OldTupleType == pglogrepl.UpdateMessageTupleTypeOld {
++		fallback = msg.OldTuple
++	}
++	if msg.OldTuple != nil {
++		// A key change is a delete of the old row and an insert of the new one.
++		oldKey, err := rel.keyOf(msg.OldTuple)
++		if err != nil {
++			return err
++		}
++		newKey, err := rel.keyOf(msg.NewTuple)
++		if err != nil {
++			return err
++		}
++		if !slices.Equal(oldKey, newKey) {
++			// The insert cannot inherit from the new key. Fail before
++			// emitting the delete, unless this change is baseline-covered.
++			// A refused layout or identity is the reason push reports.
++			if rel.drift == nil && rel.identity == nil && r.pastFloor(rel.message.RelationName, r.floorPosition(walStart)) {
++				for _, i := range rel.cols {
++					if i >= 0 && msg.NewTuple.Columns[i].DataType == pglogrepl.TupleDataTypeToast && !materialized(fallback, i) {
++						return rel.missingToast(i, walStart)
++					}
++				}
++			}
++			if err := r.push(rel, msg.OldTuple, nil, rowmodel.OpDelete, walStart); err != nil {
++				return err
++			}
++			op = rowmodel.OpInsert
++		}
++	}
++	if err := r.push(rel, msg.NewTuple, fallback, op, walStart); err != nil {
++		return err
++	}
++	return nil
++}
++
+ func (r *pgCDCRun) rememberRelation(msg *pglogrepl.RelationMessage) {
+ 	rel := &cdcRelation{message: msg}
+ 	t, tracked := r.tracked[msg.RelationName]
+@@ -1103,6 +1276,8 @@ func (r *pgCDCRun) rememberRelation(msg *pglogrepl.RelationMessage) {
  		if len(rel.keys) != len(t.pks) {
  			rel.keys, rel.tracked = nil, rel.drift != nil
  		}
 +		rel.identity = rel.identityOmitsKey()
++		r.unchecked = append(r.unchecked, rel)
  	}
  	r.relations[msg.RelationID] = rel
  }
-@@ -1099,15 +1203,20 @@ func (r *pgCDCRun) push(rel *cdcRelation, tuple, fallback *pglogrepl.TupleData,
+@@ -1123,15 +1298,20 @@ func (r *pgCDCRun) push(rel *cdcRelation, tuple, fallback *pglogrepl.TupleData,
  	if rel.drift != nil {
  		return rel.drift
  	}
@@ -212,7 +383,7 @@ index 942bc632e..cdc5a812e 100644
  		return nil
  	}
  	return r.append(rel, tuple, nil, op, pos)
-@@ -1185,6 +1294,43 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {
+@@ -1216,6 +1396,70 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {
  	return nil
  }
  
@@ -228,6 +399,33 @@ index 942bc632e..cdc5a812e 100644
 +		if rel.message.Columns[i].Flags&1 == 0 {
 +			return fmt.Errorf("postgres cdc: replica identity of %s.%s leaves out primary-key column %q, so a delete would reach the stream without its key; %s", rel.message.Namespace, rel.message.RelationName, rel.message.Columns[i].Name, identityFix)
 +		}
++	}
++	return nil
++}
++
++// checkLeaves reads the catalog identities of each table a RELATION message
++// named since the last call. Through a partitioned root the message carries
++// the root's identity, but pgoutput sends it again after a leaf's identity
++// changes. A leaf whose identity index leaves out the key logs no old row for
++// an update that changes only the key, so the update would reach the stream
++// without the delete of its old key. Like identityOmitsKey, a refused identity
++// fails the first change a baseline does not replace. Call it after each
++// message is processed and before the next, which a RELATION message precedes.
++// The catalog says what a leaf's identity is now, not what it was when the
++// change was logged, so a leaf identity changed again before the check goes
++// unseen. The docs ask for a resync after a leaf ever had such an identity.
++func (r *pgCDCRun) checkLeaves(ctx context.Context, refusal func(context.Context, string) (error, error)) error {
++	pending := r.unchecked
++	r.unchecked = nil
++	for _, rel := range pending {
++		if rel.identity != nil {
++			continue
++		}
++		refused, err := refusal(ctx, rel.message.RelationName)
++		if err != nil {
++			return fmt.Errorf("postgres cdc: check replica identities of %s.%s: %w", rel.message.Namespace, rel.message.RelationName, err)
++		}
++		rel.identity = refused
 +	}
 +	return nil
 +}
@@ -256,42 +454,53 @@ index 942bc632e..cdc5a812e 100644
  // keyOf returns the tuple's primary-key values as text.
  func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
  	if err := rel.complete(tuple); err != nil {
-@@ -1203,7 +1349,7 @@ func (rel *cdcRelation) keyOf(tuple *pglogrepl.TupleData) ([]string, error) {
+@@ -1242,7 +1486,7 @@ func (rel *cdcRelation) missingToast(i int, lsn pglogrepl.LSN) error {
  
  // appendTuple appends the tuple's values in schema order. An unchanged TOAST
  // column takes its value from fallback (the old tuple); a delete appends only the
 -// key columns and nulls the rest.
 +// key columns, which it must carry, and nulls the rest.
- func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pglogrepl.TupleData, op rowmodel.Operation) error {
+ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pglogrepl.TupleData, meta *rowmodel.Meta, partial bool, lsn pglogrepl.LSN) error {
  	if err := rel.complete(tuple); err != nil {
  		return err
-@@ -1214,6 +1360,9 @@ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pgl
+@@ -1253,6 +1497,9 @@ func (rel *cdcRelation) appendTuple(w arrowbatch.RowWriter, tuple, fallback *pgl
  			continue
  		}
  		col := tuple.Columns[i]
-+		if op == rowmodel.OpDelete && col.DataType == pglogrepl.TupleDataTypeNull {
++		if meta.Op == rowmodel.OpDelete && col.DataType == pglogrepl.TupleDataTypeNull {
 +			return rel.keyNotLogged(i)
 +		}
  		if col.DataType == pglogrepl.TupleDataTypeToast {
- 			if fallback == nil || len(fallback.Columns) != len(tuple.Columns) || fallback.Columns[i].DataType == pglogrepl.TupleDataTypeToast {
- 				return fmt.Errorf("postgres cdc: unchanged TOAST column %q on %s.%s has no old value; set REPLICA IDENTITY FULL", rel.message.Columns[i].Name, rel.message.Namespace, rel.message.RelationName)
+ 			if !materialized(fallback, i) {
+ 				if !partial || meta.Op != rowmodel.OpUpdate || slices.Contains(rel.keys, i) {
 diff --git a/connectors/postgres/source/cdc_test.go b/connectors/postgres/source/cdc_test.go
-index 242e2d1e5..024f3406a 100644
+index e41e4825d..5ddec1e5c 100644
 --- a/connectors/postgres/source/cdc_test.go
 +++ b/connectors/postgres/source/cdc_test.go
-@@ -7,6 +7,7 @@ import (
+@@ -1,12 +1,19 @@
+ package postgres
+ 
+ import (
++	"context"
+ 	"encoding/binary"
++	"errors"
++	"net"
++	"slices"
+ 	"strings"
++	"sync/atomic"
+ 	"testing"
  
  	"github.com/jackc/pglogrepl"
++	"github.com/jackc/pgx/v5/pgxpool"
  
 +	"github.com/galaxy-io/filament/arrowbatch"
  	"github.com/galaxy-io/filament/rowmodel"
  )
  
-@@ -139,3 +140,60 @@ func TestTruncateAfterRowCursorInItsTransactionStopsTheRun(t *testing.T) {
- 		t.Fatalf("truncate after the cursor = %v, want the truncate error", err)
+@@ -140,6 +147,63 @@ func TestTruncateAfterRowCursorInItsTransactionStopsTheRun(t *testing.T) {
  	}
  }
-+
+ 
 +type collectInlet struct{ collect }
 +
 +func (c *collectInlet) Builder(_ string, _ int, schema rowmodel.Schema) (arrowbatch.RowWriter, error) {
@@ -348,8 +557,260 @@ index 242e2d1e5..024f3406a 100644
 +		}
 +	}
 +}
++
+ type toastWriter struct {
+ 	stubTimeWriter
+ 	value string
+@@ -188,3 +252,198 @@ func TestCDCUnchangedToast(t *testing.T) {
+ 		})
+ 	}
+ }
++
++// A RELATION message sent through a partitioned root carries the root's
++// identity. The catalog check after it records a leaf whose identity leaves out
++// the key, so an update that changed only the key, which logs no old row, stops
++// the stream instead of keeping the old row. A change a baseline replaces still
++// passes, and a failed catalog read fails the run.
++func TestLeafIdentityWithoutKeyStopsTheStream(t *testing.T) {
++	const (
++		table  = "t"
++		update = "U\x00\x00\x00\x01N\x00\x02t\x00\x00\x00\x012t\x00\x00\x00\x01a"
++	)
++	newRun := func() *pgCDCRun {
++		run := &pgCDCRun{
++			sink: &collectInlet{}, schema: "public", relations: map[uint32]*cdcRelation{}, floors: map[string]cdcPosition{},
++			tracked: map[string]*cdcTable{table: {pks: []string{"id"}, schema: rowmodel.Schema{Fields: []rowmodel.Field{
++				{Name: "id", Logical: rowmodel.LogicalInt64, Native: "int8"}, {Name: "code", Logical: rowmodel.LogicalString, Native: "text"},
++			}}}},
++		}
++		// The root's own identity is the primary key.
++		run.rememberRelation(&pglogrepl.RelationMessage{RelationID: 1, Namespace: "public", RelationName: table, ReplicaIdentity: 'd', Columns: []*pglogrepl.RelationMessageColumn{
++			{Name: "id", DataType: 20, Flags: 1}, {Name: "code", DataType: 25},
++		}})
++		return run
++	}
++	leaf := errors.New("replica identity index of partition public.t_1 leaves out primary-key column \"id\"")
++	var asked []string
++	refuse := func(_ context.Context, name string) (error, error) {
++		asked = append(asked, name)
++		return leaf, nil
++	}
++
++	run := newRun()
++	if err := run.checkLeaves(t.Context(), refuse); err != nil {
++		t.Fatal(err)
++	}
++	if !slices.Equal(asked, []string{table}) {
++		t.Fatalf("checked %v, want %s once", asked, table)
++	}
++	if err := run.checkLeaves(t.Context(), refuse); err != nil || len(asked) != 1 {
++		t.Fatalf("second check = %v after %d reads, want nothing left to check", err, len(asked))
++	}
++	if _, err := run.process([]byte(update), 0x10); !errors.Is(err, leaf) {
++		t.Fatalf("update past the floor = %v, want the leaf identity refused", err)
++	}
++
++	run = newRun()
++	run.anchors = map[string]pgSnapshot{}
++	run.unanchor(table)
++	if err := run.checkLeaves(t.Context(), refuse); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := run.process([]byte(update), 0x10); err != nil {
++		t.Fatalf("update a baseline replaces = %v", err)
++	}
++
++	run = newRun()
++	down := errors.New("connection refused")
++	if err := run.checkLeaves(t.Context(), func(context.Context, string) (error, error) { return nil, down }); !errors.Is(err, down) {
++		t.Fatalf("failed catalog read = %v, want it to fail the run", err)
++	}
++}
++
++// A TOAST repair folds an update into a delete it still owes for the row's
++// key. A change the decoder refuses must reach the decoder instead, or the
++// repair would absorb an update whose old key never arrives. So would an old
++// row that lacks its key, which fails with the identity fix, not a parse error.
++func TestRepairLeavesRefusedChangesToTheDecoder(t *testing.T) {
++	const (
++		table = "t"
++		rel   = "\x00\x00\x00\x01"
++		// update moves its row to key 2 and logs no old row, as an identity
++		// without the key does for an update that changes only the key.
++		update = "U" + rel + "N\x00\x02t\x00\x00\x00\x012t\x00\x00\x00\x01a"
++		// toastMove moves key 1 to key 2 and leaves code unchanged.
++		toastMove = "U" + rel + "K\x00\x02t\x00\x00\x00\x011nN\x00\x02t\x00\x00\x00\x012u"
++		keyless   = "K\x00\x02nt\x00\x00\x00\x01b"
++	)
++	moved := toastKey{table, "2"}
++	newSession := func(identity, idFlags uint8) (*walSession, *toastWriter) {
++		w := &toastWriter{}
++		run := &pgCDCRun{
++			schema: "public", inTxn: true, commitLSN: 0x10, relations: map[uint32]*cdcRelation{}, floors: map[string]cdcPosition{},
++			partialUpdates: map[string]bool{table: true}, retains: map[string]bool{table: true},
++			tracked: map[string]*cdcTable{table: {writer: w, anchorID: "anchor", copyThrough: 0x100, pks: []string{"id"}, schema: rowmodel.Schema{Fields: []rowmodel.Field{
++				{Name: "id", Logical: rowmodel.LogicalInt64, Native: "int8"}, {Name: "code", Logical: rowmodel.LogicalString, Native: "text"},
++			}}}},
++		}
++		run.rememberRelation(&pglogrepl.RelationMessage{RelationID: 1, Namespace: "public", RelationName: table, ReplicaIdentity: identity, Columns: []*pglogrepl.RelationMessageColumn{
++			{Name: "id", DataType: 20, Flags: idFlags}, {Name: "code", DataType: 25, Flags: 1},
++		}})
++		// The repair owes a delete for key 2, so it folds an update to key 2.
++		repair := &toastWindow{through: 0x100, touched: map[toastKey]bool{moved: true}, missing: 1, writers: map[uint32]struct{}{}}
++		return &walSession{decoder: run, repair: repair}, w
++	}
++	// apply runs the TOAST repair, then the decoder. decodeEvent also runs
++	// checkLeaves after the decoder, which needs a source, so the leaf case
++	// records its refusal with checkLeaves before the change instead.
++	apply := func(s *walSession, change string) (bool, error) {
++		msg, err := pglogrepl.Parse([]byte(change))
++		if err != nil {
++			t.Fatal(err)
++		}
++		covered, err := s.reconcileToast(t.Context(), msg, 0x20)
++		if err != nil || covered {
++			return covered, err
++		}
++		_, err = s.decoder.processMessage(msg, 0x20)
++		return false, err
++	}
++	untouched := func(name string, s *walSession, w *toastWriter) {
++		t.Helper()
++		if s.repair.missing != 1 || !s.repair.touched[moved] || len(w.meta) != 0 {
++			t.Errorf("%s: repair missing=%d touched=%v rows=%d, want the repair untouched and no row", name, s.repair.missing, s.repair.touched, len(w.meta))
++		}
++	}
++
++	s, _ := newSession('d', 1)
++	if covered, err := apply(s, update); err != nil || !covered {
++		t.Fatalf("update under a valid identity = %v, %v, want it folded into the repair", covered, err)
++	}
++
++	s, w := newSession('i', 0)
++	if covered, err := apply(s, update); covered || err == nil || !strings.Contains(err.Error(), `replica identity of public.t leaves out primary-key column "id"`) {
++		t.Errorf("update under a refused table identity = %v, %v, want the identity refused", covered, err)
++	}
++	untouched("table identity", s, w)
++
++	leaf := errors.New("replica identity index of partition public.t_1 leaves out primary-key column \"id\"")
++	for name, change := range map[string]string{"update": update, "key move with unchanged TOAST": toastMove} {
++		s, w := newSession('d', 1)
++		// The check that followed the RELATION message refused the leaf.
++		if err := s.decoder.checkLeaves(t.Context(), func(context.Context, string) (error, error) { return leaf, nil }); err != nil {
++			t.Fatal(err)
++		}
++		if covered, err := apply(s, change); covered || !errors.Is(err, leaf) {
++			t.Errorf("%s under a refused leaf identity = %v, %v, want the leaf identity refused", name, covered, err)
++		}
++		untouched(name, s, w)
++	}
++
++	for name, change := range map[string]string{"update": "U" + rel + keyless + "N\x00\x02t\x00\x00\x00\x012t\x00\x00\x00\x01a", "delete": "D" + rel + keyless} {
++		s, w := newSession('d', 1)
++		if covered, err := apply(s, change); covered || err == nil || !strings.Contains(err.Error(), `old row of public.t carries no primary-key column "id"`) {
++			t.Errorf("%s with a keyless old row = %v, %v, want the keyless old row refused", name, covered, err)
++		}
++		untouched(name, s, w)
++	}
++}
++
++// A TOAST repair snapshot can hold the pool's only connection until the
++// decoder reaches the repair's end, and the decoder waits on the leaf check. So
++// the check reads through the pool only when no repair is open, and otherwise
++// dials a connection of its own instead of waiting on the pool.
++func TestLeafCheckDuringRepairDoesNotWaitOnThePool(t *testing.T) {
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	var dials atomic.Int32
++	go func() {
++		for {
++			conn, err := ln.Accept()
++			if err != nil {
++				return
++			}
++			dials.Add(1)
++			_ = conn.Close()
++		}
++	}()
++	cfg, err := pgxpool.ParseConfig("postgres://filament@" + ln.Addr().String() + "/filament?sslmode=disable&connect_timeout=5")
++	if err != nil {
++		t.Fatal(err)
++	}
++	cfg.MaxConns = 1
++	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer pool.Close()
++	session := &walSession{source: &Source{pool: pool, schema: "public"}}
++
++	catalog, err := session.catalog(t.Context())
++	if err != nil || catalog != catalogQuerier(pool) {
++		t.Fatalf("catalog without a repair = %T, %v, want the pool", catalog, err)
++	}
++
++	session.repair = &toastWindow{}
++	if _, err := session.catalog(t.Context()); err == nil || !strings.Contains(err.Error(), "connect for a catalog read") {
++		t.Fatalf("catalog during a repair = %v, want its own connection dialed", err)
++	}
++	if dials.Load() != 1 || pool.Stat().TotalConns() != 0 {
++		t.Fatalf("dialed %d connections with %d from the pool, want 1 of its own", dials.Load(), pool.Stat().TotalConns())
++	}
++}
+diff --git a/connectors/postgres/source/continuous.go b/connectors/postgres/source/continuous.go
+index 0f119f846..a5ce563e4 100644
+--- a/connectors/postgres/source/continuous.go
++++ b/connectors/postgres/source/continuous.go
+@@ -210,6 +210,34 @@ func (s *walSession) Decode(ctx context.Context, out filament.StreamRecordSink,
+ 	return step, s.finishRepair(completed)
+ }
+ 
++// identityRefusal checks the leaf identities of resource for checkLeaves, before
++// the change that follows a RELATION message is decoded.
++func (s *walSession) identityRefusal(ctx context.Context, resource string) (refusal, err error) {
++	catalog, err := s.catalog(ctx)
++	if err != nil {
++		return nil, err
++	}
++	return s.source.identityRefusal(ctx, catalog, resource, true)
++}
++
++// catalog returns what a catalog read during the log read goes through. A TOAST
++// repair snapshot may hold the pool's only connection until the decoder reaches
++// the end of the repair, and the decoder waits on the read. While a repair is
++// open the read takes a connection of its own, which ends with the repair.
++func (s *walSession) catalog(ctx context.Context) (catalogQuerier, error) {
++	if s.repair == nil {
++		return s.source.pool, nil
++	}
++	if s.repair.catalog == nil {
++		conn, err := s.source.catalogConn(ctx)
++		if err != nil {
++			return nil, err
++		}
++		s.repair.catalog = conn
++	}
++	return s.repair.catalog, nil
++}
++
+ // checkRelation rejects a layout that changes under the session rather than
+ // silently parsing WAL into an obsolete Arrow schema. Restart with a reviewed
+ // schema after such a failure.
+@@ -346,6 +374,9 @@ func (s *walSession) decodeEvent(ctx context.Context, out filament.StreamRecordS
+ 		if _, err := s.decoder.processMessage(msg, event.start); err != nil {
+ 			return 0, err
+ 		}
++		if err := s.decoder.checkLeaves(ctx, s.identityRefusal); err != nil {
++			return 0, err
++		}
+ 	}
+ 	return end, nil
+ }
 diff --git a/connectors/postgres/source/discover.go b/connectors/postgres/source/discover.go
-index 36c145482..ab3153d93 100644
+index 36c145482..7d8113a28 100644
 --- a/connectors/postgres/source/discover.go
 +++ b/connectors/postgres/source/discover.go
 @@ -27,7 +27,7 @@ SELECT
@@ -357,7 +818,7 @@ index 36c145482..ab3153d93 100644
  JOIN pg_namespace n ON n.oid = c.relnamespace
  LEFT JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary
 -LEFT JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
-+LEFT JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON k.ord <= i.indnkeyatts
++LEFT JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON k.ord <= ` + keyColumnCount + `
  LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
  WHERE n.nspname = $1
    AND c.relkind IN ('r', 'p')
@@ -468,7 +929,7 @@ index 883a0345a..090f87182 100644
  // column is an integer the table splits into ranges over that column for parallelism —
  // the bound is a prefix of the key, but since the PK index is ordered leading-first, a
 diff --git a/connectors/postgres/source/schema.go b/connectors/postgres/source/schema.go
-index bf16abf59..e26c02800 100644
+index bf16abf59..7f1ef476c 100644
 --- a/connectors/postgres/source/schema.go
 +++ b/connectors/postgres/source/schema.go
 @@ -5,6 +5,8 @@ import (
@@ -480,7 +941,7 @@ index bf16abf59..e26c02800 100644
  	"github.com/galaxy-io/filament/rowmodel"
  )
  
-@@ -14,16 +16,18 @@ import (
+@@ -14,17 +16,29 @@ import (
  type pkColumn struct{ name, typ string }
  
  // lookupPrimaryKey returns the primary-key columns of schema.table in key order.
@@ -488,6 +949,16 @@ index bf16abf59..e26c02800 100644
 +// The index's INCLUDE columns, which indkey lists after the key, are not part of
 +// it. An empty result means no primary key.
  func (s *Source) lookupPrimaryKey(ctx context.Context, schema, table string) ([]pkColumn, error) {
++	return primaryKeyIn(ctx, s.pool, schema, table)
++}
++
++// keyColumnCount is how many leading entries of the indkey of pg_index i are
++// key columns. indclass holds an operator class for each key column and none
++// for an INCLUDE column. Unlike indnkeyatts, it exists before PostgreSQL 11.
++const keyColumnCount = `cardinality(i.indclass::oid[])`
++
++// primaryKeyIn is lookupPrimaryKey through catalog.
++func primaryKeyIn(ctx context.Context, catalog catalogQuerier, schema, table string) ([]pkColumn, error) {
  	const q = `
  SELECT a.attname, format_type(a.atttypid, a.atttypmod)
  FROM   pg_index i
@@ -496,14 +967,16 @@ index bf16abf59..e26c02800 100644
 -JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = ANY(i.indkey)
 -WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary
 -ORDER  BY array_position(i.indkey, a.attnum)`
+-	rows, err := s.pool.Query(ctx, q, schema, table)
 +CROSS  JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
 +JOIN   pg_attribute a ON a.attrelid = cl.oid AND a.attnum = k.attnum
-+WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary AND k.ord <= i.indnkeyatts
++WHERE  ns.nspname = $1 AND cl.relname = $2 AND i.indisprimary AND k.ord <= ` + keyColumnCount + `
 +ORDER  BY k.ord`
- 	rows, err := s.pool.Query(ctx, q, schema, table)
++	rows, err := catalog.Query(ctx, q, schema, table)
  	if err != nil {
  		return nil, err
-@@ -40,6 +44,24 @@ ORDER  BY array_position(i.indkey, a.attnum)`
+ 	}
+@@ -40,6 +54,24 @@ ORDER  BY array_position(i.indkey, a.attnum)`
  	return pks, rows.Err()
  }
  
@@ -528,13 +1001,53 @@ index bf16abf59..e26c02800 100644
  // Schema returns the column schema of one table: every live column in attribute
  // order with its Postgres type (format_type, kept verbatim in Native for a same-engine
  // round-trip and classified into a LogicalType), plus the primary key. It implements
+diff --git a/connectors/postgres/source/toast.go b/connectors/postgres/source/toast.go
+index 7b0ae7c33..139ae6f08 100644
+--- a/connectors/postgres/source/toast.go
++++ b/connectors/postgres/source/toast.go
+@@ -25,6 +25,9 @@ type toastWindow struct {
+ 	touched map[toastKey]bool // true if missing in the snapshot and still owed a delete
+ 	missing int
+ 	writers map[uint32]struct{}
++	// catalog is the connection catalog reads take while the repair holds
++	// the snapshot, opened on first use.
++	catalog *pgx.Conn
+ }
+ 
+ type toastKey struct {
+@@ -42,6 +45,9 @@ func (s *walSession) EndRead() {
+ 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+ 		defer cancel()
+ 		s.repair.snap.close(cleanup)
++		if s.repair.catalog != nil {
++			_ = s.repair.catalog.Close(cleanup)
++		}
+ 		s.repair = nil
+ 	}
+ }
+@@ -111,7 +117,14 @@ func (s *walSession) reconcileToast(ctx context.Context, msg pglogrepl.Message,
+ 		return false, nil
+ 	}
+ 	rel, ok := r.relation(id)
+-	if !ok || rel.drift != nil {
++	// A relation whose layout or identity the decoder refuses, and an old row
++	// that lacks its key, go to the decoder. It fails such a change past the
++	// floor with the reason and the fix, so a repair never absorbs one.
++	prior := old
++	if deleted {
++		prior = tuple
++	}
++	if !ok || rel.drift != nil || rel.identity != nil || rel.missingKey(prior) >= 0 {
+ 		return false, nil
+ 	}
+ 	name := rel.message.RelationName
 diff --git a/docs/pages/connectors/sinks/postgres.mdx b/docs/pages/connectors/sinks/postgres.mdx
-index 7d2187fa8..1d8e5b68a 100644
+index af3ce8566..ae4902cdf 100644
 --- a/docs/pages/connectors/sinks/postgres.mdx
 +++ b/docs/pages/connectors/sinks/postgres.mdx
-@@ -83,6 +83,38 @@ With `schema_evolution` disabled, `EnsureSchema` runs per resource before extrac
-    nullability changes are not applied. An incompatible type change fails later
-    when a write cannot cast the value.
+@@ -104,6 +104,38 @@ previous rows. The remaining tables can still commit. A session error, failed
+ savepoint rollback, deferred constraint failure at commit or exceeded failure
+ limit rolls back all replacements.
  
 +**Source keys with INCLUDE columns**
 +
@@ -570,9 +1083,9 @@ index 7d2187fa8..1d8e5b68a 100644
 +
  **Schema drift rules**
  
- Enable `strict` or `nullable_add` to compare the complete requested schema with
+ Choose `safe_widen` to allow nullable additions and widen non-key signed
 diff --git a/docs/pages/connectors/sources/postgres.mdx b/docs/pages/connectors/sources/postgres.mdx
-index 68bbfe115..c784cbd0d 100644
+index c69e3ddc8..a3b337dc7 100644
 --- a/docs/pages/connectors/sources/postgres.mdx
 +++ b/docs/pages/connectors/sources/postgres.mdx
 @@ -42,7 +42,7 @@ Connector ID `postgres`
@@ -584,6 +1097,15 @@ index 68bbfe115..c784cbd0d 100644
  
      Filament can create and maintain the publication itself when its user is allowed to. Most teams create it as shown and set `manage_publication` to `false`, which avoids giving Filament ownership of the tables.
    </Step>
+@@ -114,7 +114,7 @@ Set these on a pipeline, so two pipelines can read the same connection different
+ | `page_size` | `1000` | Rows to target in each read page. |
+ | `scan_strategy` | `keyset` | How a full read scans the table. One of `auto`, `keyset`, `bitmap`, `ctid`. |
+ | `shard_pages` | `16384` | Heap blocks in each parallel shard, about 128 MiB at 8 KiB blocks, and in each window of a continuous baseline. `0` disables sharding. Continuous baselines then use the default. |
+-| `max_conns` | pgx default | Maximum source connections. Set it to at least the run's parallelism plus 1. |
++| `max_conns` | pgx default | Maximum pooled source connections. Set it to at least the run's parallelism plus 1. CDC also holds a replication connection, and a continuous stream can open one more while it repairs omitted TOAST values. |
+ | `encoding` | `native` | `native` sends typed binary columns and assembles JSON on the client. `jsonb` uses `to_jsonb` on the server. |
+ | `snapshot_mode` | `initial` | CDC only. `initial` reads a table in full before streaming it. `none` starts with changes only. |
+ 
 @@ -213,6 +213,7 @@ Set these on a pipeline, so two pipelines can read the same connection different
  
      - `wal_level=logical`.
@@ -601,7 +1123,7 @@ index 68bbfe115..c784cbd0d 100644
      - An administrator's publication must publish every column the pipeline reads.
  
      **The first read**
-@@ -327,6 +328,16 @@ Set these on a pipeline, so two pipelines can read the same connection different
+@@ -327,6 +328,18 @@ Set these on a pipeline, so two pipelines can read the same connection different
      - A publication whose `publish` option includes `truncate` stops the run when a tracked table is truncated after its copy began. Filament keeps that option on a publication that already exists, even one it manages.
      - A truncate before a table's copy starts, or one the copy already read past, is ignored, because the copy reads the emptied table.
  
@@ -611,24 +1133,25 @@ index 68bbfe115..c784cbd0d 100644
 +    - `REPLICA IDENTITY DEFAULT` and `FULL` include it. So does `USING INDEX` on a unique index with every primary-key column as a key column. PostgreSQL doesn't log an index's `INCLUDE` columns, so a primary-key column there doesn't count.
 +    - A run refuses a table whose identity index leaves out a primary-key column, before it changes the publication or reads the slot. A delete from that table couldn't remove its row, and a key change would leave the old row behind.
 +    - A run also refuses a table with `REPLICA IDENTITY NOTHING` or a dropped identity index. PostgreSQL rejects updates and deletes on such a table once it is published, so your application's writes would fail.
-+    - A stream that is running when a table's identity index changes to leave out a primary-key column stops at the table's next change. A leaf partition's identity change can go unnoticed for longer, as described under Partitioned tables.
-+    - A table that is set to `REPLICA IDENTITY NOTHING`, or whose identity index is dropped, while a stream is running gives the stream no change to stop on. PostgreSQL rejects the table's updates and deletes, so only its inserts reach the destination.
++    - A stream that is running when a table's identity index changes to leave out a primary-key column stops at the table's next change.
++    - A leaf partition's changes arrive with the parent's identity, so a running stream reads the leaf's identity from the catalog when PostgreSQL resends the parent's layout after the leaf changes. A leaf whose identity index leaves out a primary-key column then stops the stream at the table's next change.
++    - A table or leaf partition that is set to `REPLICA IDENTITY NOTHING`, or whose identity index is dropped, while a stream is running gives the stream no change to stop on. PostgreSQL rejects the table's updates and deletes, so only its inserts reach the destination.
++    - The catalog shows a leaf's identity as it is when the stream reads it, which can be later than the change. A leaf identity that left out a primary-key column and was changed again before the stream read it goes unseen. An update that changed only the key under it leaves the old row behind. If a leaf ever had such an identity while changes were streamed, recover as the next item describes, even when the stream never stopped.
 +    - To recover, set a supported identity and resync the table. The changes made in between can't be applied. A continuous resync into Iceberg empties the destination table first. For other destinations, empty the table yourself before the resync.
 +
      **TOAST columns**
  
-     - An update that carries an unchanged TOAST column with no old value is an error. Set `REPLICA IDENTITY FULL` on that table.
-@@ -354,6 +365,9 @@ Set these on a pipeline, so two pipelines can read the same connection different
+     - PostgreSQL can omit an unchanged value stored out of line, even when the column is required. An omitted value means the previous value still applies.
+@@ -359,6 +372,8 @@ Set these on a pipeline, so two pipelines can read the same connection different
      - CDC on a partitioned table needs PostgreSQL 13 or later.
      - A managed publication sets `publish_via_partition_root`, so changes arrive under the parent's name. An administrator's publication must set it too.
      - Each leaf partition's own replica identity applies, so a leaf with `REPLICA IDENTITY FULL` keeps the publication whole.
 +    - A run refuses a leaf whose identity index leaves out a primary-key column, or that has no replica identity, as it does a table. The parent itself may have `REPLICA IDENTITY NOTHING`.
-+    - PostgreSQL can report the root's identity for a leaf's changes, so a running stream may not see a leaf's identity change. It stops at the first update or delete whose old row lacks the key. Until then inserts still apply. An update that changes the key but not the index's key columns logs no old row, so it applies as an update of the new key and leaves the old row behind.
-+    - Stop the stream before you change a leaf's identity index. The next start checks every leaf.
++    - PostgreSQL reports the root's identity for a leaf's changes. A running stream reads the leaves' identities from the catalog instead, as described under Replica identity, and can miss an identity a leaf changed again before the stream read it.
  
      **Partition maintenance that bypasses the change stream**
  
-@@ -362,6 +376,12 @@ Set these on a pipeline, so two pipelines can read the same connection different
+@@ -367,6 +382,12 @@ Set these on a pipeline, so two pipelines can read the same connection different
      - A foreign table partition has no WAL and can't be read by ctid, so a full read or snapshot that includes one fails.
    </Accordion>
  
@@ -704,10 +1227,10 @@ index 198b7e84b..c62a9c300 100644
 +}
 diff --git a/tests/integration/connectors/postgres/cdc/identity_test.go b/tests/integration/connectors/postgres/cdc/identity_test.go
 new file mode 100644
-index 000000000..ee57bf0bc
+index 000000000..ea4d70a39
 --- /dev/null
 +++ b/tests/integration/connectors/postgres/cdc/identity_test.go
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,446 @@
 +//go:build integration
 +
 +package cdc_test
@@ -1023,13 +1546,19 @@ index 000000000..ee57bf0bc
 +		name, table string
 +		partitioned bool
 +		change      string
++		// warm streams one change before the identity changes, so the
++		// relation was already sent.
++		warm string
 +	}{
-+		{"delete", "continuous_identity_delete", false, `DELETE FROM continuous_identity_delete WHERE id = 1`},
-+		{"identity change", "continuous_identity_update", false, `UPDATE continuous_identity_update SET code = 'z' WHERE id = 1`},
-+		{"key change", "continuous_identity_rekey", false, `UPDATE continuous_identity_rekey SET id = 3 WHERE id = 1`},
++		{"delete", "continuous_identity_delete", false, `DELETE FROM continuous_identity_delete WHERE id = 1`, ""},
++		{"identity change", "continuous_identity_update", false, `UPDATE continuous_identity_update SET code = 'z' WHERE id = 1`, ""},
++		{"key change", "continuous_identity_rekey", false, `UPDATE continuous_identity_rekey SET id = 3 WHERE id = 1`, ""},
 +		// The partitioned table's own identity is still its key, so only the
 +		// old row tells.
-+		{"partition delete", "continuous_identity_parts", true, `DELETE FROM continuous_identity_parts WHERE id = 1`},
++		{"partition delete", "continuous_identity_parts", true, `DELETE FROM continuous_identity_parts WHERE id = 1`, ""},
++		// An update that changes only the key leaves the identity columns as
++		// they were, so it logs no old row, and only the catalog tells.
++		{"partition key change", "continuous_identity_parts_rekey", true, `UPDATE continuous_identity_parts_rekey SET id = 3 WHERE id = 1`, `UPDATE continuous_identity_parts_rekey SET code = 'c' WHERE id = 2`},
 +	} {
 +		t.Run(tc.name, func(t *testing.T) {
 +			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -1056,12 +1585,94 @@ index 000000000..ee57bf0bc
 +			defer func() { _ = session.Close(context.Background()) }()
 +			out := &continuousCollector{}
 +			defer out.Release()
++			if tc.warm != "" {
++				if _, err := pg.Pool().Exec(ctx, tc.warm); err != nil {
++					t.Fatal(err)
++				}
++				coverage, err := session.Read(ctx, out, filament.Boundary{MaxRecords: 1, MaxWait: 5 * time.Second})
++				if err != nil {
++					t.Fatalf("Read before the identity change = %v", err)
++				}
++				if got := testutil.DataRecords(out.Records); len(got) != 1 {
++					t.Fatalf("read %d changes before the identity change, want 1", len(got))
++				}
++				if err := session.Acknowledge(ctx, coverage); err != nil {
++					t.Fatal(err)
++				}
++			}
 +			if _, err := pg.Pool().Exec(ctx, identity+tc.change); err != nil {
 +				t.Fatal(err)
 +			}
 +			_, err = session.Read(ctx, out, filament.Boundary{MaxRecords: 10, MaxWait: 2 * time.Second})
 +			if err == nil || !strings.Contains(err.Error(), "replica identity") || !strings.Contains(err.Error(), `primary-key column "id"`) {
 +				t.Fatalf("Read = %v with changes %#v, want the identity refused", err, testutil.DataRecords(out.Records))
++			}
++		})
++	}
++}
++
++// A leaf partition that loses its replica identity while a stream runs, set to
++// NOTHING or with its identity index dropped, logs its inserts still. Postgres
++// rejects its updates and deletes, so the stream has nothing to refuse and
++// keeps applying the inserts.
++func TestPostgresContinuousKeepsInsertsWhenLeafLosesIdentity(t *testing.T) {
++	pg := testcontainers.SharedPostgresCDC(t)
++	for _, tc := range []struct {
++		name, table, setup, change string
++	}{
++		{"nothing", "continuous_leaf_nothing", "", `ALTER TABLE continuous_leaf_nothing_eu REPLICA IDENTITY NOTHING;`},
++		{
++			"dropped index", "continuous_leaf_dropped",
++			`CREATE UNIQUE INDEX continuous_leaf_dropped_eu_key ON continuous_leaf_dropped_eu (region, id, code);
++				ALTER TABLE continuous_leaf_dropped_eu REPLICA IDENTITY USING INDEX continuous_leaf_dropped_eu_key;`,
++			`DROP INDEX continuous_leaf_dropped_eu_key;`,
++		},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
++			defer cancel()
++			create, _ := identityTable(tc.table, true)
++			if _, err := pg.Pool().Exec(ctx, create+tc.setup); err != nil {
++				t.Fatal(err)
++			}
++			src := pgsource.New()
++			if err := src.Configure(ctx, filament.NewConfig(map[string]any{
++				"dsn": pg.DSN(), "replication": "cdc", "snapshot_mode": "none",
++			})); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = src.Teardown(context.Background()) }()
++			session, err := src.OpenStream(ctx, filament.StreamOpenOpts{
++				Resources:      []string{tc.table},
++				Attempt:        filament.AttemptRef{RunID: "run", ExecutionID: "execution", StreamID: tc.table, Generation: 1, Token: 1},
++				CheckAuthority: func(context.Context) error { return nil },
++			})
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = session.Close(context.Background()) }()
++			out := &continuousCollector{}
++			defer out.Release()
++			// The first change sends the relation, so the identity change
++			// makes Postgres send it again.
++			if _, err := pg.Pool().Exec(ctx, `UPDATE `+tc.table+` SET code = 'c' WHERE id = 2`); err != nil {
++				t.Fatal(err)
++			}
++			coverage, err := session.Read(ctx, out, filament.Boundary{MaxRecords: 1, MaxWait: 5 * time.Second})
++			if err != nil {
++				t.Fatalf("Read before the identity change = %v", err)
++			}
++			if err := session.Acknowledge(ctx, coverage); err != nil {
++				t.Fatal(err)
++			}
++			if _, err := pg.Pool().Exec(ctx, tc.change+`INSERT INTO `+tc.table+` VALUES ('eu', 3, 'd')`); err != nil {
++				t.Fatal(err)
++			}
++			if _, err := session.Read(ctx, out, filament.Boundary{MaxRecords: 2, MaxWait: 5 * time.Second}); err != nil {
++				t.Fatalf("Read after the identity change = %v", err)
++			}
++			if got := testutil.DataRecords(out.Records); len(got) != 2 {
++				t.Fatalf("read %d changes, want the update and the insert: %#v", len(got), got)
 +			}
 +		})
 +	}
