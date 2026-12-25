@@ -823,7 +823,7 @@ index 36c145482..7d8113a28 100644
  WHERE n.nspname = $1
    AND c.relkind IN ('r', 'p')
 diff --git a/connectors/postgres/source/incremental.go b/connectors/postgres/source/incremental.go
-index ec3ec9765..28c44f156 100644
+index 1e2dfb7d9..df0c39944 100644
 --- a/connectors/postgres/source/incremental.go
 +++ b/connectors/postgres/source/incremental.go
 @@ -60,7 +60,11 @@ func (s *Source) PlanIncremental(ctx context.Context, resources []string, prev m
@@ -866,7 +866,7 @@ index ec3ec9765..28c44f156 100644
  // resource. A resource without a field in cursors selects its cursor afresh
  // rather than keep one an earlier call set.
 diff --git a/connectors/postgres/source/keyset.go b/connectors/postgres/source/keyset.go
-index 883a0345a..090f87182 100644
+index ea87f27fc..39e955953 100644
 --- a/connectors/postgres/source/keyset.go
 +++ b/connectors/postgres/source/keyset.go
 @@ -17,6 +17,7 @@ import (

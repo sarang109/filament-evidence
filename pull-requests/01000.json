@@ -15,7 +15,7 @@
     "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1000/comments",
     "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
     "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/1000/comments",
-    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/be16e2390c502e56e279b4071590315ae73b7425",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
     "number": 1000,
     "state": "open",
     "locked": false,
@@ -41,15 +41,15 @@
       "user_view_type": "public",
       "site_admin": false
     },
-    "body": "## Problem\n\nA bounded CDC run that fails or is canceled can leave its replication slot and publication on the source. The slot keeps retaining WAL until someone drops it by hand. The only existing cleanup runs after a *successful* run, and only for streams a config change retired.\n\nRefs #893\n\n## Approach\n\nThe control plane does the cleanup, because a dead worker can't. A new `streamjanitor` module retires streams that no run can continue from, then drops their consumers through the persistent worker. A stream is retired before its slot is dropped, so cleanup never touches a slot a new run is using.\n\n| Situation | Slot and publication |\n|---|---|\n| Run failed or canceled and the stream has no saved position | Dropped |\n| Pipeline or source connection deleted, no run executing | Dropped |\n| Stream retired by a config change | Dropped, without waiting for a successful run |\n| Run failed after an earlier run saved a position | Kept |\n| Run requested, running or paused on a live pipeline | Kept |\n\n- Release happens about a minute after the last run ends. Failures retry with backoff, capped at one hour.\n- A route that fails on a short schedule may never be quiet for a minute. After 10 minutes without a saved position, the next admitted run therefore gets a new stream. **This changes run admission** (`datastore/postgres/replication_streams.go`).\n- Deleting a source connection first tries to release its slots, since its credentials are deleted with it.\n- Publications managed by an administrator are never dropped.\n- A run the reaper failed without proof that its worker stopped, which is every reap under `DISPATCH_MODE=worker`, keeps its stream until the run reports its own outcome. If the worker was still executing, the run completes and saves its position on that stream. Deleting the pipeline or the source connection still releases it.\n- A run whose stream was retired anyway can't save a position on it. The runner checks the stream before it commits, the store refuses a position on a retired stream, and the tracker folds a late completed or paused outcome on one as failed and publishes `run.outcome_refused`. `TailRun` waits for the tracker's decision, the stored outcome or the refusal, before it reports the run.\n\n## Compatibility\n\n- New internal RPC `worker.v1.WorkerService/CleanupReplicationStream`\n- `filament.Worker` gains `CleanupReplicationStream`\n- New optional datastore interface `filament.ReplicationStreamReleaseStore` (Postgres only)\n- New metrics `filament.replication.releases` and `filament.replication.release.failures`\n- Postgres migration `00021_run_reaped_unproven` adds `runs.reaped_unproven`. No Helm values change\n- `run.failed` gains an optional `unproven` field, set by the reaper when no workload probe saw the worker\n- New event `run.outcome_refused`, published when the tracker refuses a late outcome on a retired stream\n- Slots leaked before the upgrade are released if their source connection still exists\n- With a new control plane and an older worker, slots are kept and retried until the worker is upgraded\n- A completed or committed-paused CDC run whose replication stream was retired now ends failed instead of completed or paused\n\n## Limitations\n\n- Continuous pipelines are not covered. A stopped or deleted one keeps its slot.\n- A successful one-off backfill keeps its slot until the pipeline is deleted.\n- Removing or replacing a route after it saved a position keeps the old slot.\n- Releasing on connection delete is best effort. An unreachable source leaves the slot and logs its name.\n- Under `DISPATCH_MODE=worker` a worker killed mid-run leaves its slot in place rather than dropped. The next run on the route reuses it. Deleting the pipeline or connection drops it.\n- The tracker keeps an unproven reap's unsaved CDC cursor in memory for up to a day. A worker that reports later, or after a control-plane restart, completes without saving its last position, and the next run rereads those changes.\n\n## Testing\n\n- `golangci-lint` v2.15.0 `run` and `fmt --diff` on the root, `cmd` and `tests` modules\n- `go test ./...` across modules, plus store tests against real Postgres\n- New integration tests in `tests/integration/pipeline/release` reproduce the leak, release it, and rerun with every row delivered. Others reap a run held in its first write or its sink commit, with and without workload evidence, and admit a new run while an unproven reap holds the stream\n- `go -C tests test -tags integration ./integration/...` (SQL Server suites could not start on arm64)\n- `go -C tests test -tags e2e,privileged ./e2e/...`, run package by package on arm64 with DuckDB 1.5.5\n- Generated code refreshed with `buf` and `sqlc`\n- Podman was not tested\n\nHuman reviewed: no\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n  * Retired replication consumers are cleaned up automatically when no longer needed, while streams needed by resumable work or saved positions are retained.\n  * Deleting a source connection triggers best-effort cleanup of its replication consumers. Cleanup issues are logged, and deletion continues.\n  * Abandoned streams can be replaced. Metrics track successful and failed cleanup attempts.\n* **Bug Fixes**\n  * Runs no longer commit changes against a retired replication stream, and checkpoint saves for retired streams are refused.\n  * Streams remain available when a worker may still report an outcome, preventing premature cleanup.\n* **Documentation**\n  * Updated PostgreSQL replication-slot guidance and troubleshooting steps, and documented cleanup metrics.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n",
+    "body": "## Problem\n\nA bounded CDC run that fails or is canceled can leave its replication slot and publication on the source. The slot keeps retaining WAL until someone drops it by hand. The only existing cleanup runs after a *successful* run, and only for streams a config change retired.\n\nRefs #893\n\n## Approach\n\nThe control plane does the cleanup, because a dead worker can't. A new `streamjanitor` module retires streams that no run can continue from, then drops their consumers through the persistent worker. A stream is retired before its slot is dropped, so cleanup never touches a slot a new run is using.\n\n| Situation | Slot and publication |\n|---|---|\n| Run failed or canceled and the stream has no saved position | Dropped |\n| Pipeline or source connection deleted, no run executing | Dropped |\n| Stream retired by a config change | Dropped, without waiting for a successful run |\n| Run failed after an earlier run saved a position | Kept |\n| Run requested, running or paused on a live pipeline | Kept |\n\n- Release happens about a minute after the last run ends. Failures retry with backoff, capped at one hour.\n- A route that fails on a short schedule may never be quiet for a minute. After 10 minutes without a saved position, the next admitted run therefore gets a new stream. **This changes run admission** (`datastore/postgres/replication_streams.go`).\n- Deleting a source connection first tries to release its slots, since its credentials are deleted with it.\n- Publications managed by an administrator are never dropped.\n- A run the reaper failed without proof that its worker stopped, which is every reap under `DISPATCH_MODE=worker`, keeps its stream until the run reports its own outcome. If the worker was still executing, the run completes and saves its position on that stream. Deleting the pipeline or the source connection still releases it.\n- A run whose stream was retired anyway can't save a position on it. The runner checks the stream before it commits, the store refuses a position on a retired stream, and the tracker folds a late completed or paused outcome on one as failed and publishes `run.outcome_refused`. `TailRun` waits for the tracker's decision, the stored outcome or the refusal, before it reports the run.\n\n## Compatibility\n\n- New internal RPC `worker.v1.WorkerService/CleanupReplicationStream`\n- `filament.Worker` gains `CleanupReplicationStream`\n- New optional datastore interface `filament.ReplicationStreamReleaseStore` (Postgres only)\n- New metrics `filament.replication.releases` and `filament.replication.release.failures`\n- Postgres migration `00021_run_reaped_unproven` adds `runs.reaped_unproven`. No Helm values change\n- `run.failed` gains an optional `unproven` field, set by the reaper when no workload probe saw the worker\n- New event `run.outcome_refused`, published when the tracker refuses a late outcome on a retired stream\n- Slots leaked before the upgrade are released if their source connection still exists\n- With a new control plane and an older worker, slots are kept and retried until the worker is upgraded\n- A completed or committed-paused CDC run whose replication stream was retired now ends failed instead of completed or paused\n\n## Limitations\n\n- Continuous pipelines are not covered. A stopped or deleted one keeps its slot.\n- A successful one-off backfill keeps its slot until the pipeline is deleted.\n- Removing or replacing a route after it saved a position keeps the old slot.\n- Releasing on connection delete is best effort. An unreachable source leaves the slot and logs its name.\n- Under `DISPATCH_MODE=worker` a worker killed mid-run leaves its slot in place rather than dropped. The next run on the route reuses it. Deleting the pipeline or connection drops it.\n- The tracker keeps an unproven reap's unsaved CDC cursor in memory for up to a day. A worker that reports later, or after a control-plane restart, completes without saving its last position, and the next run rereads those changes.\n\n## Testing\n\n- `golangci-lint` v2.15.0 `run` and `fmt --diff` on the root, `cmd` and `tests` modules\n- `go test ./...` across modules, plus store tests against real Postgres\n- New integration tests in `tests/integration/pipeline/release` reproduce the leak, release it, and rerun with every row delivered. Others reap a run held in its first write or its sink commit, with and without workload evidence, and admit a new run while an unproven reap holds the stream\n- `go -C tests test -tags integration ./integration/...` (SQL Server suites could not start on arm64)\n- `go -C tests test -tags e2e,privileged ./e2e/...`, run package by package on arm64 with DuckDB 1.5.5\n- Generated code refreshed with `buf` and `sqlc`\n- Podman was not tested\n\nHuman reviewed: no\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n  * Retired replication consumers are cleaned up automatically when no longer needed; streams required by resumable work or saved positions are retained.\n  * Deleting a source connection triggers best-effort cleanup of its replication consumers. Cleanup issues are logged, and deletion continues.\n  * Abandoned streams can be replaced, and metrics track successful and failed cleanup attempts.\n* **Bug Fixes**\n  * Runs no longer commit changes against retired streams, and checkpoint saves for retired streams are refused.\n  * Streams remain available when a worker may still report an outcome; late outcomes that cannot be committed are refused.\n* **Documentation**\n  * Updated PostgreSQL replication-slot guidance and troubleshooting, and documented cleanup metrics.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n",
     "labels": [],
     "milestone": null,
     "active_lock_reason": null,
     "created_at": "2026-12-16T22:34:40Z",
-    "updated_at": "2026-12-24T04:45:07Z",
+    "updated_at": "2026-12-25T14:25:23Z",
     "closed_at": null,
     "merged_at": null,
-    "merge_commit_sha": "351c4fd93867815b1aa10f971c48d67621ed9d58",
+    "merge_commit_sha": "a4c8cf73f8cd17f188d8eeced1f0e53d1cf95e84",
     "assignee": null,
     "assignees": [],
     "requested_reviewers": [],
@@ -100,7 +100,7 @@
         "watchers": 0,
         "open_issues_count": 0,
         "open_issues": 0,
-        "size": 31430,
+        "size": 31563,
         "default_branch": "main",
         "has_issues": false,
         "has_projects": true,
@@ -109,7 +109,7 @@
         "has_downloads": false,
         "has_discussions": false,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-24T04:21:34Z",
+        "pushed_at": "2026-12-25T14:21:24Z",
         "created_at": "2026-12-15T17:21:43Z",
         "updated_at": "2026-12-15T18:56:52Z",
         "allow_forking": true,
@@ -166,7 +166,7 @@
         "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
         "svn_url": "https://github.com/sarang109/filament"
       },
-      "sha": "be16e2390c502e56e279b4071590315ae73b7425",
+      "sha": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "user": {
         "login": "sarang109",
         "id": 51379541,
@@ -248,8 +248,8 @@
         "stargazers_count": 385,
         "watchers_count": 385,
         "watchers": 385,
-        "open_issues_count": 92,
-        "open_issues": 92,
+        "open_issues_count": 91,
+        "open_issues": 91,
         "size": 31612,
         "default_branch": "main",
         "has_issues": true,
@@ -259,9 +259,9 @@
         "has_downloads": false,
         "has_discussions": true,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-23T22:32:03Z",
+        "pushed_at": "2026-12-25T14:45:04Z",
         "created_at": "2026-06-30T18:01:23Z",
-        "updated_at": "2026-12-24T01:40:23Z",
+        "updated_at": "2026-12-24T17:13:36Z",
         "allow_forking": true,
         "web_commit_signoff_required": false,
         "pull_request_creation_policy": "all",
@@ -347,7 +347,7 @@
         "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1000/commits"
       },
       "statuses": {
-        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/be16e2390c502e56e279b4071590315ae73b7425"
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e"
       },
       "html": {
         "href": "https://github.com/galaxy-io/filament/pull/1000"
@@ -373,13 +373,13 @@
     "rebaseable": false,
     "mergeable_state": "blocked",
     "merged_by": null,
-    "comments": 13,
+    "comments": 15,
     "review_comments": 41,
     "maintainer_can_modify": true,
-    "commits": 22,
-    "additions": 4417,
-    "deletions": 147,
-    "changed_files": 51
+    "commits": 23,
+    "additions": 4680,
+    "deletions": 228,
+    "changed_files": 59
   },
   "commits": [
     {
@@ -2195,6 +2195,88 @@
           "html_url": "https://github.com/galaxy-io/filament/commit/b6fce1ab25717c486fb1725ad35215442c486ead"
         }
       ]
+    },
+    {
+      "sha": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+      "node_id": "C_kwDOWUuD89oAKDg4M2NmN2VjMWNiMmJkZDZlM2ZjMzkzOWRjZmVmNmE0YWQ1MWU4NWU",
+      "commit": {
+        "author": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-24T18:20:02Z"
+        },
+        "committer": {
+          "name": "Sarang Kulkarni",
+          "email": "sarangkulkarni109@gmail.com",
+          "date": "2026-12-24T18:20:02Z"
+        },
+        "message": "fix(runs): persist refused outcomes and expire reaped cursors",
+        "tree": {
+          "sha": "f3ae7a0d073372b33199ffdff53ca7daeace30c2",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/f3ae7a0d073372b33199ffdff53ca7daeace30c2"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+      "html_url": "https://github.com/galaxy-io/filament/commit/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e/comments",
+      "author": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "be16e2390c502e56e279b4071590315ae73b7425",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/be16e2390c502e56e279b4071590315ae73b7425",
+          "html_url": "https://github.com/galaxy-io/filament/commit/be16e2390c502e56e279b4071590315ae73b7425"
+        }
+      ]
     }
   ],
   "files": [
@@ -2225,14 +2307,20 @@
     {
       "filename": "app/app.go",
       "status": "modified",
-      "additions": 15,
+      "additions": 17,
       "deletions": 6
     },
     {
       "filename": "cmd/control-plane/main.go",
       "status": "modified",
-      "additions": 4,
-      "deletions": 0
+      "additions": 20,
+      "deletions": 11
+    },
+    {
+      "filename": "cmd/control-plane/main_test.go",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1
     },
     {
       "filename": "connectors/postgres/source/cdc.go",
@@ -2253,6 +2341,12 @@
       "deletions": 0
     },
     {
+      "filename": "datastore/postgres/migrations/00022_run_refused_outcome_seq.sql",
+      "status": "added",
+      "additions": 5,
+      "deletions": 0
+    },
+    {
       "filename": "datastore/postgres/queries/pipeline_resource_checkpoints.sql",
       "status": "modified",
       "additions": 3,
@@ -2267,8 +2361,8 @@
     {
       "filename": "datastore/postgres/queries/runs.sql",
       "status": "modified",
-      "additions": 7,
-      "deletions": 0
+      "additions": 12,
+      "deletions": 3
     },
     {
       "filename": "datastore/postgres/replication_release_test.go",
@@ -2285,7 +2379,7 @@
     {
       "filename": "datastore/postgres/sqlcgen/models.go",
       "status": "modified",
-      "additions": 1,
+      "additions": 2,
       "deletions": 0
     },
     {
@@ -2303,14 +2397,44 @@
     {
       "filename": "datastore/postgres/sqlcgen/runs.sql.go",
       "status": "modified",
-      "additions": 19,
-      "deletions": 0
+      "additions": 45,
+      "deletions": 20
     },
     {
       "filename": "datastore/postgres/store.go",
       "status": "modified",
-      "additions": 16,
+      "additions": 23,
       "deletions": 1
+    },
+    {
+      "filename": "datastore/sqlite/migrations/00016_run_refused_outcome_seq.sql",
+      "status": "added",
+      "additions": 5,
+      "deletions": 0
+    },
+    {
+      "filename": "datastore/sqlite/queries/runs.sql",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 3
+    },
+    {
+      "filename": "datastore/sqlite/runs.go",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 0
+    },
+    {
+      "filename": "datastore/sqlite/sqlcgen/models.go",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "filename": "datastore/sqlite/sqlcgen/runs.sql.go",
+      "status": "modified",
+      "additions": 26,
+      "deletions": 20
     },
     {
       "filename": "docs/pages/connectors/sources/postgres.mdx",
@@ -2375,14 +2499,14 @@
     {
       "filename": "internal/modules/tracker/incremental_test.go",
       "status": "modified",
-      "additions": 335,
+      "additions": 394,
       "deletions": 9
     },
     {
       "filename": "internal/modules/tracker/tracker.go",
       "status": "modified",
-      "additions": 248,
-      "deletions": 9
+      "additions": 309,
+      "deletions": 32
     },
     {
       "filename": "internal/streamrelease/release.go",
@@ -2398,6 +2522,12 @@
     },
     {
       "filename": "protos/worker/v1/service.proto",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0
+    },
+    {
+      "filename": "run.go",
       "status": "modified",
       "additions": 3,
       "deletions": 0
@@ -2447,13 +2577,13 @@
     {
       "filename": "server/runs.go",
       "status": "modified",
-      "additions": 117,
+      "additions": 125,
       "deletions": 6
     },
     {
       "filename": "server/tail_test.go",
       "status": "added",
-      "additions": 139,
+      "additions": 160,
       "deletions": 0
     },
     {
@@ -2471,7 +2601,7 @@
     {
       "filename": "tests/integration/pipeline/release/postgres_test.go",
       "status": "added",
-      "additions": 629,
+      "additions": 632,
       "deletions": 0
     },
     {
@@ -3691,7 +3821,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABJ0_gMw",
       "diff_hunk": "@@ -0,0 +1,263 @@\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"slices\"\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/module\"\n+)\n+\n+type fakeStore struct {\n+\tfilament.DataStore\n+\n+\tmu         sync.Mutex\n+\tstreams    []filament.ReplicationStream\n+\tconnection filament.Connection\n+\tcleaned    []string\n+}\n+\n+func (s *fakeStore) RetireReleasableReplicationStreams(context.Context, filament.ReplicationStreamReleaseFilter) (int, error) {\n+\treturn 0, nil\n+}\n+\n+func (s *fakeStore) ListUnreleasedReplicationStreams(context.Context, filament.ReplicationStreamReleaseFilter) ([]filament.ReplicationStream, error) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\treturn slices.DeleteFunc(slices.Clone(s.streams), func(stream filament.ReplicationStream) bool {\n+\t\treturn slices.Contains(s.cleaned, stream.ID)\n+\t}), nil\n+}\n+\n+func (s *fakeStore) ListConnectionReplicationStreams(context.Context, filament.TenantID, string) ([]filament.ReplicationStream, error) {\n+\treturn nil, nil\n+}\n+\n+func (s *fakeStore) MarkReplicationStreamCleaned(_ context.Context, id string) error {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\ts.cleaned = append(s.cleaned, id)\n+\treturn nil\n+}\n+\n+func (s *fakeStore) add(stream filament.ReplicationStream) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\ts.streams = append(s.streams, stream)\n+}\n+\n+func (s *fakeStore) released() []string {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tout := slices.Clone(s.cleaned)\n+\tslices.Sort(out)\n+\treturn out\n+}\n+\n+func (s *fakeStore) LoadConnection(context.Context, filament.TenantID, string) (filament.Connection, error) {\n+\treturn s.connection, nil\n+}\n+\n+type fakeWorker struct {\n+\tfilament.Worker\n+\tcleanup func(ctx context.Context, stream filament.ReplicationStream) error\n+}\n+\n+func (w fakeWorker) CleanupReplicationStream(ctx context.Context, _ string, _ filament.Config, stream filament.ReplicationStream) (bool, error) {\n+\terr := w.cleanup(ctx, stream)\n+\treturn err == nil, err\n+}\n+\n+// plainWorker answers for a source that keeps no consumers.\n+type plainWorker struct{ filament.Worker }\n+\n+func (plainWorker) CleanupReplicationStream(context.Context, string, filament.Config, filament.ReplicationStream) (bool, error) {\n+\treturn false, nil\n+}\n+\n+type goneSecrets struct{ filament.Secrets }\n+\n+func (goneSecrets) Read(context.Context, string) (filament.Secret, error) {\n+\treturn filament.Secret{}, filament.ErrNotFound\n+}\n+\n+func mount(t *testing.T, d module.Deps, opts ...Option) *Module {\n+\tt.Helper()\n+\tm := New(opts...)\n+\tif err := m.Mount(t.Context(), d); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\treturn m\n+}\n+\n+func sweep(t *testing.T, m *Module) {\n+\tt.Helper()\n+\tif err := m.Sweep(t.Context()); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+}\n+\n+func TestSweepBacksOffAFailingSource(t *testing.T) {\n+\tstore := &fakeStore{streams: []filament.ReplicationStream{{ID: \"a\"}}}\n+\tcalls := 0\n+\tfailing := true\n+\tm := mount(t, module.Deps{DataStore: store, Worker: fakeWorker{cleanup: func(context.Context, filament.ReplicationStream) error {\n+\t\tcalls++\n+\t\tif failing {\n+\t\t\treturn errors.New(\"connection refused\")\n+\t\t}\n+\t\treturn nil\n+\t}}})\n+\tnow := time.Unix(0, 0)\n+\tm.now = func() time.Time { return now }\n+\n+\t// The delay doubles from one interval.\n+\tfor attempt, wait := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute} {\n+\t\tsweep(t, m)\n+\t\tnow = now.Add(wait - time.Second)\n+\t\tsweep(t, m)\n+\t\tif calls != attempt+1 {\n+\t\t\tt.Fatalf(\"after %d failures: %d calls\", attempt+1, calls)\n+\t\t}\n+\t\tnow = now.Add(time.Second)\n+\t}\n+\tfor range 20 {\n+\t\tsweep(t, m)\n+\t\tnow = now.Add(maxBackoff)\n+\t}\n+\tif calls != 23 {\n+\t\tt.Fatalf(\"the delay is not capped at %v: %d calls\", maxBackoff, calls)\n+\t}\n+\n+\tfailing = false\n+\tsweep(t, m)\n+\tif !slices.Equal(store.cleaned, []string{\"a\"}) || len(m.failures) != 0 {\n+\t\tt.Fatalf(\"cleaned %v, retry state %v\", store.cleaned, m.failures)\n+\t}\n+}\n+\n+// A hanging source must hold up neither the other sources nor the next pass.\n+func TestSweepIsNotBlockedByOneSource(t *testing.T) {\n+\tstuck := []filament.ReplicationStream{{ID: \"stuck-1\", SourceConnectionID: \"stuck\"}, {ID: \"stuck-2\", SourceConnectionID: \"stuck\"}}\n+\tstore := &fakeStore{streams: stuck}\n+\thang := make(chan struct{})\n+\tvar stuckCalls atomic.Int32\n+\tm := mount(t, module.Deps{DataStore: store, Worker: fakeWorker{cleanup: func(ctx context.Context, stream filament.ReplicationStream) error {\n+\t\tif _, bounded := ctx.Deadline(); !bounded {\n+\t\t\tt.Error(\"a release has no time limit\")\n+\t\t}\n+\t\tif stream.SourceConnectionID != \"stuck\" {\n+\t\t\treturn nil\n+\t\t}\n+\t\tstuckCalls.Add(1)\n+\t\t<-hang\n+\t\treturn errors.New(\"timed out\")\n+\t}}})\n+\n+\tif err := m.dispatch(t.Context()); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\t// A stream retired while that release hangs goes out on the next pass.\n+\tstore.add(filament.ReplicationStream{ID: \"healthy\", SourceConnectionID: \"healthy\"})\n+\tif err := m.dispatch(t.Context()); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tdeadline := time.Now().Add(5 * time.Second)\n+\tfor !slices.Equal(store.released(), []string{\"healthy\"}) {\n+\t\tif time.Now().After(deadline) {\n+\t\t\tt.Fatalf(\"cleaned %v\", store.released())\n+\t\t}\n+\t\ttime.Sleep(time.Millisecond)\n+\t}\n+\t// One source takes one release at a time.\n+\tif calls := stuckCalls.Load(); calls != 1 {\n+\t\tt.Fatalf(\"%d releases in flight on one source\", calls)",
       "path": "internal/modules/streamjanitor/streamjanitor_test.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "coderabbitai[bot]",
@@ -3763,7 +3893,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABJ0_gQQ",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "coderabbitai[bot]",
@@ -3979,7 +4109,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLCN4Ww",
       "diff_hunk": "@@ -89,23 +97,34 @@ func resolveReplicationStream(ctx context.Context, q *sqlcgen.Queries, desired f\n \tif current.ID != \"\" {\n \t\treview := continuity.Evaluate(current, desired)\n \t\tif review == nil {\n-\t\t\tif current.ContinuityFingerprint != desired.ContinuityFingerprint {\n-\t\t\t\tif err := q.UpgradeStreamFingerprint(ctx, sqlcgen.UpgradeStreamFingerprintParams{TenantID: string(desired.Tenant), StreamID: current.ID, Fingerprint: desired.ContinuityFingerprint}); err != nil {\n-\t\t\t\t\treturn filament.ReplicationStream{}, err\n+\t\t\t// An abandoned stream is held by no run, so it is replaced without\n+\t\t\t// a review.\n+\t\t\tabandoned, err := q.ReplicationStreamAbandoned(ctx, sqlcgen.ReplicationStreamAbandonedParams{\n+\t\t\t\tReplicationStreamID: current.ID, AgeUs: abandonedStreamAge.Microseconds(),\n+\t\t\t})",
       "path": "datastore/postgres/replication_streams.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "e6eb2d1c4aeeb5d2e713dcbd2b2a8aa27bab7c59",
       "user": {
         "login": "coderabbitai[bot]",
@@ -4123,7 +4253,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLHznhg",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "sarang109",
@@ -4196,7 +4326,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLHzoGg",
       "diff_hunk": "@@ -89,23 +97,34 @@ func resolveReplicationStream(ctx context.Context, q *sqlcgen.Queries, desired f\n \tif current.ID != \"\" {\n \t\treview := continuity.Evaluate(current, desired)\n \t\tif review == nil {\n-\t\t\tif current.ContinuityFingerprint != desired.ContinuityFingerprint {\n-\t\t\t\tif err := q.UpgradeStreamFingerprint(ctx, sqlcgen.UpgradeStreamFingerprintParams{TenantID: string(desired.Tenant), StreamID: current.ID, Fingerprint: desired.ContinuityFingerprint}); err != nil {\n-\t\t\t\t\treturn filament.ReplicationStream{}, err\n+\t\t\t// An abandoned stream is held by no run, so it is replaced without\n+\t\t\t// a review.\n+\t\t\tabandoned, err := q.ReplicationStreamAbandoned(ctx, sqlcgen.ReplicationStreamAbandonedParams{\n+\t\t\t\tReplicationStreamID: current.ID, AgeUs: abandonedStreamAge.Microseconds(),\n+\t\t\t})",
       "path": "datastore/postgres/replication_streams.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "e6eb2d1c4aeeb5d2e713dcbd2b2a8aa27bab7c59",
       "user": {
         "login": "sarang109",
@@ -4269,7 +4399,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLH0SQw",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "coderabbitai[bot]",
@@ -4486,7 +4616,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLH5Arw",
       "diff_hunk": "@@ -537,13 +538,28 @@ func (m *Module) terminalExcept(\n \tfor resource := range skip {\n \t\tm.discardResource(env.Run, resource)\n \t}\n-\tif err := m.flushRunFor(ctx, env.Tenant, env.Run, promoteCommitGated, checkpointReason(status)); err != nil {\n+\trefused, err := m.flushRunFor(ctx, env.Tenant, env.Run, promoteCommitGated, checkpointReason(status))\n+\tif err != nil {\n \t\treturn err\n \t}\n+\t// An outcome that commits a position, completion or a committed pause,\n+\t// cannot stand on a retired stream. The cursors of a reaped run were\n+\t// evicted when the reap folded, so the store may have refused nothing.\n+\tretired := len(refused) != 0\n+\tif !retired && promoteCommitGated {\n+\t\tif retired, err = m.streamRetired(ctx, env.Tenant, env.Run); err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t}\n \tvar labels runLabels\n \tvar recovered []events.ResourceTotal\n+\talreadyFailed := false\n \tif err := m.mutate(ctx, env, func(r *filament.RunState) {\n+\t\talreadyFailed = r.Status == filament.RunFailed && r.EndedAt != nil\n \t\tfn(r)\n+\t\tif retired {\n+\t\t\trefuseOutcome(r, refused)",
       "path": "internal/modules/tracker/tracker.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "0ded6ade0e32b828e6abedb50df222d049e0f8e7",
       "user": {
         "login": "coderabbitai[bot]",
@@ -4540,12 +4670,12 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 577,
+      "line": 606,
       "original_line": 561,
       "side": "RIGHT",
       "author_association": "NONE",
       "original_position": 33,
-      "position": 78,
+      "position": 211,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -4558,7 +4688,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLH5AtQ",
       "diff_hunk": "@@ -86,6 +92,11 @@ func waitForDurableStreamCheckpoints(\n \t\tif ready {\n \t\t\treturn nil\n \t\t}\n+\t\tif tick%streamCheckTicks == 0 {\n+\t\t\tif err := activeReplicationStream(ctx, ds, spec); err != nil {\n+\t\t\t\treturn err\n+\t\t\t}\n+\t\t}",
       "path": "runner/ack.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "0ded6ade0e32b828e6abedb50df222d049e0f8e7",
       "user": {
         "login": "coderabbitai[bot]",
@@ -4630,7 +4760,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIAofQ",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "sarang109",
@@ -4776,7 +4906,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIAqKA",
       "diff_hunk": "@@ -537,13 +538,28 @@ func (m *Module) terminalExcept(\n \tfor resource := range skip {\n \t\tm.discardResource(env.Run, resource)\n \t}\n-\tif err := m.flushRunFor(ctx, env.Tenant, env.Run, promoteCommitGated, checkpointReason(status)); err != nil {\n+\trefused, err := m.flushRunFor(ctx, env.Tenant, env.Run, promoteCommitGated, checkpointReason(status))\n+\tif err != nil {\n \t\treturn err\n \t}\n+\t// An outcome that commits a position, completion or a committed pause,\n+\t// cannot stand on a retired stream. The cursors of a reaped run were\n+\t// evicted when the reap folded, so the store may have refused nothing.\n+\tretired := len(refused) != 0\n+\tif !retired && promoteCommitGated {\n+\t\tif retired, err = m.streamRetired(ctx, env.Tenant, env.Run); err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t}\n \tvar labels runLabels\n \tvar recovered []events.ResourceTotal\n+\talreadyFailed := false\n \tif err := m.mutate(ctx, env, func(r *filament.RunState) {\n+\t\talreadyFailed = r.Status == filament.RunFailed && r.EndedAt != nil\n \t\tfn(r)\n+\t\tif retired {\n+\t\t\trefuseOutcome(r, refused)",
       "path": "internal/modules/tracker/tracker.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "0ded6ade0e32b828e6abedb50df222d049e0f8e7",
       "user": {
         "login": "sarang109",
@@ -4830,13 +4960,13 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 577,
+      "line": 606,
       "original_line": 561,
       "side": "RIGHT",
       "in_reply_to_id": 5041438895,
       "author_association": "CONTRIBUTOR",
       "original_position": 33,
-      "position": 78,
+      "position": 211,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -4849,7 +4979,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIAq8Q",
       "diff_hunk": "@@ -86,6 +92,11 @@ func waitForDurableStreamCheckpoints(\n \t\tif ready {\n \t\t\treturn nil\n \t\t}\n+\t\tif tick%streamCheckTicks == 0 {\n+\t\t\tif err := activeReplicationStream(ctx, ds, spec); err != nil {\n+\t\t\t\treturn err\n+\t\t\t}\n+\t\t}",
       "path": "runner/ack.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "0ded6ade0e32b828e6abedb50df222d049e0f8e7",
       "user": {
         "login": "sarang109",
@@ -4995,7 +5125,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIBH-Q",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "coderabbitai[bot]",
@@ -5356,7 +5486,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIMRCw",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "sarang109",
@@ -5721,7 +5851,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLINgTA",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "coderabbitai[bot]",
@@ -5920,12 +6050,12 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 720,
+      "line": null,
       "original_line": 679,
       "side": "RIGHT",
       "author_association": "NONE",
       "original_position": 155,
-      "position": 212,
+      "position": 1,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -5938,7 +6068,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLISzhA",
       "diff_hunk": "@@ -327,13 +327,16 @@ func (a *Server) TailRun(ctx context.Context, req *connect.Request[ingestionv1.T\n \t\t\tif err != nil {\n \t\t\t\tcontinue\n \t\t\t}\n-\t\t\tswitch f.Data.(type) {\n-\t\t\tcase events.RunCompletedEvent, events.RunFailedEvent, events.RunPausedEvent, events.RunCanceledEvent, events.RunPartialEvent:\n+\t\t\tif want, terminal := terminalFactRunStatus(f.Data); terminal {\n \t\t\t\t// The client acts on the terminal event the moment it arrives,\n \t\t\t\t// so it must not leave before the tracker has persisted it.\n-\t\t\t\tif err := a.awaitTerminalPersisted(ctx, tenant, run); err != nil {\n+\t\t\t\tstate, err := a.awaitTerminalPersisted(ctx, tenant, run)\n+\t\t\t\tif err != nil {\n \t\t\t\t\treturn err\n \t\t\t\t}\n+\t\t\t\tif state.Status != want && commitOutcome(f.Data) {",
       "path": "server/runs.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "1750b63c12ce987bf4d4dacde95cbe4c10677de5",
       "user": {
         "login": "coderabbitai[bot]",
@@ -6064,12 +6194,12 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 358,
+      "line": null,
       "original_line": 338,
       "side": "RIGHT",
       "author_association": "NONE",
       "original_position": 15,
-      "position": 43,
+      "position": 1,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -6136,13 +6266,13 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 720,
+      "line": null,
       "original_line": 679,
       "side": "RIGHT",
       "in_reply_to_id": 5041861499,
       "author_association": "CONTRIBUTOR",
       "original_position": 155,
-      "position": 212,
+      "position": 1,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -6155,7 +6285,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIVvtA",
       "diff_hunk": "@@ -327,13 +327,16 @@ func (a *Server) TailRun(ctx context.Context, req *connect.Request[ingestionv1.T\n \t\t\tif err != nil {\n \t\t\t\tcontinue\n \t\t\t}\n-\t\t\tswitch f.Data.(type) {\n-\t\t\tcase events.RunCompletedEvent, events.RunFailedEvent, events.RunPausedEvent, events.RunCanceledEvent, events.RunPartialEvent:\n+\t\t\tif want, terminal := terminalFactRunStatus(f.Data); terminal {\n \t\t\t\t// The client acts on the terminal event the moment it arrives,\n \t\t\t\t// so it must not leave before the tracker has persisted it.\n-\t\t\t\tif err := a.awaitTerminalPersisted(ctx, tenant, run); err != nil {\n+\t\t\t\tstate, err := a.awaitTerminalPersisted(ctx, tenant, run)\n+\t\t\t\tif err != nil {\n \t\t\t\t\treturn err\n \t\t\t\t}\n+\t\t\t\tif state.Status != want && commitOutcome(f.Data) {",
       "path": "server/runs.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "1750b63c12ce987bf4d4dacde95cbe4c10677de5",
       "user": {
         "login": "sarang109",
@@ -6282,13 +6412,13 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 358,
+      "line": null,
       "original_line": 338,
       "side": "RIGHT",
       "in_reply_to_id": 5041861516,
       "author_association": "CONTRIBUTOR",
       "original_position": 15,
-      "position": 43,
+      "position": 1,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -6374,7 +6504,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIVxyw",
       "diff_hunk": "@@ -0,0 +1,313 @@\n+// Package streamjanitor releases the replication consumers no run will come\n+// back for, so a source does not retain its change log for them: a bounded run\n+// that failed before saving a position, a deleted pipeline, and a retired\n+// stream generation. It runs in the control plane, which has exactly one\n+// replica.\n+//\n+// A runner releases a predecessor only after its successor succeeds. This\n+// sweep covers the cases where no run does, including a worker that died.\n+package streamjanitor\n+\n+import (\n+\t\"context\"\n+\t\"errors\"\n+\t\"sync\"\n+\t\"time\"\n+\n+\t\"github.com/galaxy-io/filament\"\n+\t\"github.com/galaxy-io/filament/eventbus/host\"\n+\t\"github.com/galaxy-io/filament/internal/streamrelease\"\n+\t\"github.com/galaxy-io/filament/module\"\n+\t\"github.com/galaxy-io/filament/runner\"\n+\t\"github.com/galaxy-io/filament/telemetry\"\n+)\n+\n+const (\n+\tdefaultInterval = time.Minute\n+\t// defaultQuiet keeps a stream whose run just ended, so a worker that is\n+\t// still winding down can finish and an immediate retry reuses the stream.\n+\tdefaultQuiet = time.Minute\n+\treleaseWait  = 30 * time.Second\n+\t// parallel bounds releases in flight across sources. Each source takes one\n+\t// at a time, so an unreachable one holds a single slot.\n+\tparallel   = 16\n+\tmaxBackoff = time.Hour\n+)\n+\n+// Module is the release sweep.\n+type Module struct {\n+\tinterval time.Duration\n+\tquiet    time.Duration\n+\tnow      func() time.Time\n+\n+\treleaser streamrelease.Releaser\n+\tlog      filament.Logger\n+\tmx       *telemetry.Set\n+\n+\tslots    chan struct{}\n+\treleases sync.WaitGroup\n+\n+\tmu       sync.Mutex\n+\tfailures map[string]failure // by stream ID\n+\tbusy     map[string]bool    // source connections being released\n+}\n+\n+// failure is one stream's retry state. It is in memory, so a restart retries\n+// every stream at once.\n+type failure struct {\n+\tattempts int\n+\tnext     time.Time\n+}\n+\n+// Option configures a Module.\n+type Option func(*Module)\n+\n+// WithInterval sets the sweep cadence (default 1m).\n+func WithInterval(d time.Duration) Option { return func(m *Module) { m.interval = d } }\n+\n+// WithQuiet sets how long after a stream's last run change it is left alone\n+// (default 1m).\n+func WithQuiet(d time.Duration) Option { return func(m *Module) { m.quiet = d } }\n+\n+// New returns an unmounted janitor.\n+func New(opts ...Option) *Module {\n+\tm := &Module{\n+\t\tinterval: defaultInterval, quiet: defaultQuiet, now: time.Now,\n+\t\tslots: make(chan struct{}, parallel), failures: map[string]failure{}, busy: map[string]bool{},\n+\t}\n+\tfor _, o := range opts {\n+\t\to(m)\n+\t}\n+\treturn m\n+}\n+\n+var _ module.Module = (*Module)(nil)\n+\n+// Name identifies this module.\n+func (m *Module) Name() string { return \"streamjanitor\" }\n+\n+// Subscriptions returns none; the sweep is timer-driven.\n+func (m *Module) Subscriptions() []host.Subscription { return nil }\n+\n+// Mount captures the providers. A datastore without durable replication\n+// streams has nothing to release, so the module then stays idle.\n+func (m *Module) Mount(ctx context.Context, d module.Deps) error {\n+\tstore, ok := d.DataStore.(streamrelease.Store)\n+\tif !ok || d.Worker == nil {\n+\t\treturn nil\n+\t}\n+\tm.releaser = streamrelease.Releaser{Store: store, Worker: d.Worker, Config: resolveConfig(d.Secrets)}\n+\tm.mx = d.Metrics\n+\tm.mx.Started(ctx, telemetry.StreamJanitor)\n+\tif d.Log != nil {\n+\t\tm.log = d.Log.With(filament.Field{Key: \"component\", Value: \"streamjanitor\"})\n+\t}\n+\treturn nil\n+}\n+\n+func resolveConfig(secrets filament.Secrets) func(context.Context, filament.Connection) (map[string]any, error) {\n+\treturn func(ctx context.Context, c filament.Connection) (map[string]any, error) {\n+\t\tspec := filament.RunSpec{\n+\t\t\tTenant: filament.TenantID(c.Tenant),\n+\t\t\tSource: filament.Ref{Connector: c.Connector, Config: c.Config, SecretRefs: c.SecretRefs},\n+\t\t}\n+\t\tif err := runner.ResolveConfigRefs(ctx, secrets, &spec); err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t\treturn spec.Source.Config, nil\n+\t}\n+}\n+\n+// Start sweeps at once and then on every tick until ctx ends.\n+func (m *Module) Start(ctx context.Context) {\n+\tif m.releaser.Store == nil {\n+\t\treturn\n+\t}\n+\tgo func() {\n+\t\tticker := time.NewTicker(m.interval)\n+\t\tdefer ticker.Stop()\n+\t\tfor {\n+\t\t\tif err := m.dispatch(ctx); err != nil && ctx.Err() == nil && m.log != nil {\n+\t\t\t\tm.log.Error(\"replication stream sweep failed\", err,\n+\t\t\t\t\tfilament.Field{Key: \"event.name\", Value: \"streamjanitor.sweep.failed\"})\n+\t\t\t}\n+\t\t\tselect {\n+\t\t\tcase <-ctx.Done():\n+\t\t\t\treturn\n+\t\t\tcase <-ticker.C:\n+\t\t\t}\n+\t\t}\n+\t}()\n+}\n+\n+// Sweep retires the streams no run can continue from, then releases every\n+// retired consumer that is due, and waits for those releases. A release that\n+// fails is logged and retried with backoff, not returned.\n+func (m *Module) Sweep(ctx context.Context) error {\n+\terr := m.dispatch(ctx)\n+\tm.releases.Wait()\n+\treturn err\n+}\n+\n+// dispatch is one pass that does not wait for its releases, so a slow source\n+// never delays the next pass. A source still being released is skipped.\n+func (m *Module) dispatch(ctx context.Context) error {\n+\tif m.releaser.Store == nil {\n+\t\treturn nil\n+\t}\n+\tretired, retireErr := m.releaser.Store.RetireReleasableReplicationStreams(ctx, filament.ReplicationStreamReleaseFilter{Quiet: m.quiet})",
       "path": "internal/modules/streamjanitor/streamjanitor.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "2d4be28b4786c92c04969b9aa5a0b9fee1cd9073",
       "user": {
         "login": "sarang109",
@@ -6470,9 +6600,9 @@
         "user_view_type": "public",
         "site_admin": false
       },
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Stability & Availability** · **Quick win**\n\n**Expire held accumulators without waiting for another unproven reap.**\n\nExpiration runs only when `setHeld(run, true)` creates another hold. If a worker never reports and no further unproven reap occurs, its accumulators remain indefinitely, contrary to the stated one-day retention limit.\n\nTerminal processing also clears the hold without checking its age, so a completion after the deadline can still promote the retained cursor. That promotion is data-safe, but contradicts the documented retention behavior.\n\nRun expiration periodically and check the hold's age before terminal promotion, preserving cursors that have not expired. Add tests for expiration without another unproven reap and for completion after the retention deadline; the existing retention test creates another hold.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:bda4ea3f89fc70c9663e6264 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Stability & Availability** · **Quick win**\n\n**Expire held accumulators without waiting for another unproven reap.**\n\nExpiration runs only when `setHeld(run, true)` creates another hold. If a worker never reports and no further unproven reap occurs, its accumulators remain indefinitely, contrary to the stated one-day retention limit.\n\nTerminal processing also clears the hold without checking its age, so a completion after the deadline can still promote the retained cursor. That promotion is data-safe, but contradicts the documented retention behavior.\n\nRun expiration periodically and check the hold's age before terminal promotion, preserving cursors that have not expired. Add tests for expiration without another unproven reap and for completion after the retention deadline; the existing retention test creates another hold.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:bda4ea3f89fc70c9663e6264 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Addressed in commit 883cf7e",
       "created_at": "2026-12-24T04:45:00Z",
-      "updated_at": "2026-12-24T04:45:00Z",
+      "updated_at": "2026-12-24T18:20:22Z",
       "html_url": "https://github.com/galaxy-io/filament/pull/1000#discussion_r5042086778",
       "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1000",
       "_links": {
@@ -6498,15 +6628,15 @@
         "rocket": 0,
         "eyes": 0
       },
-      "start_line": 699,
+      "start_line": null,
       "original_start_line": 699,
       "start_side": "RIGHT",
-      "line": 700,
+      "line": null,
       "original_line": 700,
       "side": "RIGHT",
       "author_association": "NONE",
       "original_position": 192,
-      "position": 192,
+      "position": 1,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -6519,7 +6649,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLIgjhA",
       "diff_hunk": "@@ -327,13 +338,30 @@ func (a *Server) TailRun(ctx context.Context, req *connect.Request[ingestionv1.T\n \t\t\tif err != nil {\n \t\t\t\tcontinue\n \t\t\t}\n-\t\t\tswitch f.Data.(type) {\n-\t\t\tcase events.RunCompletedEvent, events.RunFailedEvent, events.RunPausedEvent, events.RunCanceledEvent, events.RunPartialEvent:\n+\t\t\tif f.Name == events.RunOutcomeRefused.Name() {\n+\t\t\t\t// The tracker refused a late outcome, which may reach this\n+\t\t\t\t// subscriber after the refusal, and stored the run failed.\n+\t\t\t\tstate, err := a.awaitTerminalPersisted(ctx, tenant, run)\n+\t\t\t\tif err != nil {\n+\t\t\t\t\treturn err\n+\t\t\t\t}\n+\t\t\t\treturn send(tailResponse(runSnapshotEvent(state, false)))\n+\t\t\t}",
       "path": "server/runs.go",
-      "commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
+      "commit_id": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
       "original_commit_id": "be16e2390c502e56e279b4071590315ae73b7425",
       "user": {
         "login": "coderabbitai[bot]",
@@ -6614,9 +6744,9 @@
         "user_view_type": "public",
         "site_admin": false
       },
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Return the stored failure for a same-status stale reap.**\n\nIf the worker reports `\"sink is down\"` before a delayed unproven reap arrives, the tracker skips the reap and preserves that failure (internal/modules/tracker/tracker.go:670-671). Both statuses are `RunFailed`, so this condition is false. The tail instead sends the reaper's `\"reaped: no progress...\"` error and closes, leaving its result inconsistent with `GetRun`.\n\nUse the stored snapshot for unproven reaps even when the statuses match. Add a stored-`RunFailed` case with different worker and reaper errors to `TestTailLive`. This also preserves the existing completed-status case.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:e2af550d1722c56244a04a27 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/amber-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Return the stored failure for a same-status stale reap.**\n\nIf the worker reports `\"sink is down\"` before a delayed unproven reap arrives, the tracker skips the reap and preserves that failure (internal/modules/tracker/tracker.go:670-671). Both statuses are `RunFailed`, so this condition is false. The tail instead sends the reaper's `\"reaped: no progress...\"` error and closes, leaving its result inconsistent with `GetRun`.\n\nUse the stored snapshot for unproven reaps even when the statuses match. Add a stored-`RunFailed` case with different worker and reaper errors to `TestTailLive`. This also preserves the existing completed-status case.\n\n<!-- fingerprinting:phantom:medusa:wombat61 -->\n\n<!-- cr-indicator-types:potential_issue -->\n\n<!-- cr-comment:v1:e2af550d1722c56244a04a27 -->\n\n<!-- This is an auto-generated comment by CodeRabbit -->\n\n✅ Addressed in commit 883cf7e",
       "created_at": "2026-12-24T04:45:00Z",
-      "updated_at": "2026-12-24T04:45:00Z",
+      "updated_at": "2026-12-24T18:20:22Z",
       "html_url": "https://github.com/galaxy-io/filament/pull/1000#discussion_r5042086797",
       "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1000",
       "_links": {
@@ -6645,12 +6775,12 @@
       "start_line": null,
       "original_start_line": null,
       "start_side": null,
-      "line": 360,
+      "line": null,
       "original_line": 360,
       "side": "RIGHT",
       "author_association": "NONE",
       "original_position": 45,
-      "position": 45,
+      "position": 1,
       "subject_type": "line",
       "is_copilot_code_review": false,
       "copilot_code_review_severity": null,
@@ -6686,8 +6816,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-16T22:35:05Z",
-      "updated_at": "2026-12-24T04:45:07Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: be16e2390c502e56e279b4071590315ae73b7425\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>be16e</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `be16e`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"be16e2390c502e56e279b4071590315ae73b7425\",\"coveredCommitId\":\"be16e2390c502e56e279b4071590315ae73b7425\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\nThe cleanup paths now protect active streams and reject late outcomes on retired streams. Remaining issues affect cursor-retention limits and live-tail completion or error reporting, with one earlier concurrency uncertainty still unresolved. The schema and irreversible source-consumer cleanup changes warrant explicit acceptance before merging.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe change adds worker support for replication-consumer cleanup, PostgreSQL rules for stream retirement and checkpoint refusal, and a control-plane janitor that releases eligible consumers. Reaper, runner, tracker, and run-tail paths handle workers that may still report outcomes after a reap or stream retirement.\n\n**Changes: PostgreSQL replication-stream cleanup**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Worker cleanup contract** <br> `protos/worker/v1/*`, `worker.go`, `worker/{handler,local,remote}.go`, `api/.../service.connect.go`, `connectors/postgres/source/*`, `source.go`, `worker/cleanup_test.go`|The worker API and RPC add `CleanupReplicationStream`. Local and remote workers pass stream details to the source cleaner. PostgreSQL cleanup treats a missing slot as success. Tests cover cleanup behavior and older-worker compatibility.|\n|**Stream retirement and run safety** <br> `infra.go`, `datastore/postgres/{queries,sqlcgen}/*`, `datastore/postgres/{replication_streams.go,store.go}`, `datastore/postgres/migrations/*`, `runner/*`, `internal/modules/{reaper,tracker}/*`, `events/catalog.go`, `server/{runs.go,tail_test.go}`, `tests/integration/pipeline/release/postgres_test.go`|The store selects and retires eligible streams, replaces sufficiently old streams without saved positions, and rejects checkpoints on retired streams. Reaper evidence, runner checks, and tracker outcome handling preserve streams needed by workers and refuse affected late outcomes. Tests cover eligibility, outcomes, and races.|\n|**Janitor release orchestration** <br> `internal/streamrelease/release.go`, `internal/modules/streamjanitor/*`, `app/app.go`, `cmd/control-plane/main.go`, `AGENTS.md`, `telemetry/catalog.go`, `docs/pages/{connectors/sources/postgres.mdx,how-to/troubleshooting.mdx,reference/run-lifecycle.mdx,guides/deployment/metrics.mdx}`|The janitor sweeps for eligible streams and releases consumers through the worker. It limits concurrent work, retries failures with backoff, and records release metrics. The control-plane entry points mount and start the module. Documentation describes cleanup conditions and retained-slot troubleshooting.|\n|**Source-connection deletion cleanup** <br> `server/connections.go`, `server/connections_test.go`|Deleting a source connection triggers a bounded, best-effort cleanup attempt before deletion. Tests cover reachable and failing sources, in-use streams, and remaining-consumer warnings.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"be16e2390c502e56e279b4071590315ae73b7425\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  StreamJanitor->>ReleaseStore: Retire eligible streams\n  StreamJanitor->>ReleaseStore: List unreleased streams\n  StreamJanitor->>Releaser: Release each due stream\n  Releaser->>Worker: CleanupReplicationStream\n  Worker-->>Releaser: Return release result\n  Releaser->>ReleaseStore: Mark stream cleaned\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1026](https://github.com/galaxy-io/filament/issues/1026) — The PR releases consumers for streams retired by configuration changes, but does not change the continuity fingerprint behavior described in the issue.\n- [galaxy-io/filament#893](https://github.com/galaxy-io/filament/issues/893) — The PR releases slots for failed or canceled bounded runs without saved positions. It retains slots when a saved position exists, so it addresses part of the reported scope.\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The PR adds control-plane cleanup that releases Postgres replication slots and p… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The PR adds control-plane cleanup that releases Postgres replication slots and publications left by failed or canceled bounded CDC runs, deleted pipelines, and deleted source connections. The title is specific, short, and in one sentence. It omits the run-admission and late-outcome refusal changes, which the title does not need to cover.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->",
+      "updated_at": "2026-12-24T18:28:48Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>883cf</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `883cf`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\",\"coveredCommitId\":\"883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\nThe PR adds automatic cleanup of eligible PostgreSQL replication slots and publications, with safeguards for late worker outcomes. Most identified failure paths are addressed, but concurrency safety during incompatible-generation replacement remains unresolved. Schema changes and irreversible source cleanup warrant explicit acceptance before merging.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe change adds worker support for replication-consumer cleanup, PostgreSQL rules for stream retirement and checkpoint refusal, and a control-plane janitor that releases eligible consumers. Reaper, runner, tracker, and run-tail paths handle workers that may report outcomes after a reap or stream retirement.\n\n**Changes: PostgreSQL replication-stream cleanup**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Worker cleanup contract** <br> `protos/worker/v1/*`, `worker.go`, `worker/{handler,local,remote}.go`, `api/.../service.connect.go`, `connectors/postgres/source/*`, `source.go`, `worker/cleanup_test.go`|The worker API and RPC add `CleanupReplicationStream`. Local and remote workers pass stream details to the source cleaner. PostgreSQL cleanup treats a missing slot as success. Tests cover cleanup behavior and older-worker compatibility.|\n|**Stream retirement and run safety** <br> `infra.go`, `datastore/postgres/{queries,sqlcgen}/*`, `datastore/postgres/{replication_streams.go,store.go}`, `datastore/postgres/migrations/*`, `runner/*`, `internal/modules/{reaper,tracker}/*`, `events/catalog.go`, `server/{runs.go,tail_test.go}`, `run.go`, `datastore/sqlite/*`, `tests/integration/pipeline/release/postgres_test.go`|The store selects and retires eligible streams, replaces sufficiently old streams without saved positions, and rejects checkpoints on retired streams. Reaper evidence, runner checks, and tracker handling preserve streams needed by workers and refuse affected late outcomes. Tests cover eligibility, outcomes, and races.|\n|**Janitor release orchestration** <br> `internal/streamrelease/release.go`, `internal/modules/streamjanitor/*`, `app/app.go`, `cmd/control-plane/main.go`, `AGENTS.md`, `telemetry/catalog.go`, `docs/pages/{connectors/sources/postgres.mdx,how-to/troubleshooting.mdx,guides/deployment/metrics.mdx}`|The janitor sweeps for eligible streams and releases consumers through the worker. It limits concurrent work, retries failures with backoff, and records release metrics. Control-plane entry points mount and start the module. Documentation describes cleanup conditions and retained-slot troubleshooting.|\n|**Source-connection deletion cleanup** <br> `server/connections.go`, `server/connections_test.go`|Deleting a source connection triggers a bounded, best-effort cleanup attempt before deletion. Tests cover reachable and failing sources, in-use streams, and remaining-consumer warnings.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  StreamJanitor->>ReleaseStore: Retire eligible streams\n  StreamJanitor->>ReleaseStore: List unreleased streams\n  StreamJanitor->>Releaser: Release due stream\n  Releaser->>Worker: CleanupReplicationStream\n  Worker-->>Releaser: Return release result\n  Releaser->>ReleaseStore: Mark stream cleaned\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1026](https://github.com/galaxy-io/filament/issues/1026) — The PR releases consumers for streams retired by configuration changes, but does not change the continuity fingerprint behavior requested by the issue.\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The changeset adds control-plane cleanup (streamjanitor, CleanupReplicationStrea… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The changeset adds control-plane cleanup (streamjanitor, CleanupReplicationStream RPC, release store, and release logic) that releases replication slots and publications left by failed or canceled CDC runs and by deleted pipelines or connections. The title is specific and uses a conventional commit prefix. It does not mention the admission change or the worker RPC, but it does not need to cover every detail.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `1bdceb2a-2379-45d6-abd7-8c861416d818`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between be16e2390c502e56e279b4071590315ae73b7425 and 883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 20</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `app/app.go`\n* `cmd/control-plane/main.go`\n* `cmd/control-plane/main_test.go`\n* `datastore/postgres/migrations/00022_run_refused_outcome_seq.sql`\n* `datastore/postgres/queries/runs.sql`\n* `datastore/postgres/sqlcgen/models.go`\n* `datastore/postgres/sqlcgen/runs.sql.go`\n* `datastore/postgres/store.go`\n* `datastore/sqlite/migrations/00016_run_refused_outcome_seq.sql`\n* `datastore/sqlite/queries/runs.sql`\n* `datastore/sqlite/runs.go`\n* `datastore/sqlite/sqlcgen/models.go`\n* `datastore/sqlite/sqlcgen/runs.sql.go`\n* `docs/pages/reference/run-lifecycle.mdx`\n* `internal/modules/tracker/incremental_test.go`\n* `internal/modules/tracker/tracker.go`\n* `run.go`\n* `server/runs.go`\n* `server/tail_test.go`\n* `tests/integration/pipeline/release/postgres_test.go`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files skipped from review as they are similar to previous changes: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* docs/pages/reference/run-lifecycle.mdx\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7788003694/reactions",
@@ -6793,8 +6923,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-16T22:44:00Z",
-      "updated_at": "2026-12-24T04:21:40Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `be16e23`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1000/checks?check_run_id=159183461608)",
+      "updated_at": "2026-12-24T18:20:14Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `883cf7e`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1000/checks?check_run_id=159628856862)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7788210780/reactions",
@@ -7369,6 +7499,98 @@
       },
       "performed_via_github_app": null,
       "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8042474541",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1000#issuecomment-8042474541",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1000",
+      "id": 8042474541,
+      "node_id": "IC_kwDOTJza_M8AAAAB315sLQ",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-24T18:23:46Z",
+      "updated_at": "2026-12-24T18:23:46Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8042474541/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8068646616",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1000#issuecomment-8068646616",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1000",
+      "id": 8068646616,
+      "node_id": "IC_kwDOTJza_M8AAAAB4O3G2A",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-25T14:25:22Z",
+      "updated_at": "2026-12-25T14:25:22Z",
+      "body": "Thanks @sarang109, I'm re-reading the new commits. Three things:\r\n- @jjolma's live table was at 0e8a8cb. Could the kill -9 / reaped path be re-tested on the latest head?\r\n- The description says \"Human reviewed: no\". Please review your own diff and update it.",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8068646616/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null
     }
   ],
   "timeline": [
@@ -7488,8 +7710,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-16T22:35:05Z",
-      "updated_at": "2026-12-24T04:45:07Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: be16e2390c502e56e279b4071590315ae73b7425\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>be16e</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `be16e`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"be16e2390c502e56e279b4071590315ae73b7425\",\"coveredCommitId\":\"be16e2390c502e56e279b4071590315ae73b7425\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\nThe cleanup paths now protect active streams and reject late outcomes on retired streams. Remaining issues affect cursor-retention limits and live-tail completion or error reporting, with one earlier concurrency uncertainty still unresolved. The schema and irreversible source-consumer cleanup changes warrant explicit acceptance before merging.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe change adds worker support for replication-consumer cleanup, PostgreSQL rules for stream retirement and checkpoint refusal, and a control-plane janitor that releases eligible consumers. Reaper, runner, tracker, and run-tail paths handle workers that may still report outcomes after a reap or stream retirement.\n\n**Changes: PostgreSQL replication-stream cleanup**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Worker cleanup contract** <br> `protos/worker/v1/*`, `worker.go`, `worker/{handler,local,remote}.go`, `api/.../service.connect.go`, `connectors/postgres/source/*`, `source.go`, `worker/cleanup_test.go`|The worker API and RPC add `CleanupReplicationStream`. Local and remote workers pass stream details to the source cleaner. PostgreSQL cleanup treats a missing slot as success. Tests cover cleanup behavior and older-worker compatibility.|\n|**Stream retirement and run safety** <br> `infra.go`, `datastore/postgres/{queries,sqlcgen}/*`, `datastore/postgres/{replication_streams.go,store.go}`, `datastore/postgres/migrations/*`, `runner/*`, `internal/modules/{reaper,tracker}/*`, `events/catalog.go`, `server/{runs.go,tail_test.go}`, `tests/integration/pipeline/release/postgres_test.go`|The store selects and retires eligible streams, replaces sufficiently old streams without saved positions, and rejects checkpoints on retired streams. Reaper evidence, runner checks, and tracker outcome handling preserve streams needed by workers and refuse affected late outcomes. Tests cover eligibility, outcomes, and races.|\n|**Janitor release orchestration** <br> `internal/streamrelease/release.go`, `internal/modules/streamjanitor/*`, `app/app.go`, `cmd/control-plane/main.go`, `AGENTS.md`, `telemetry/catalog.go`, `docs/pages/{connectors/sources/postgres.mdx,how-to/troubleshooting.mdx,reference/run-lifecycle.mdx,guides/deployment/metrics.mdx}`|The janitor sweeps for eligible streams and releases consumers through the worker. It limits concurrent work, retries failures with backoff, and records release metrics. The control-plane entry points mount and start the module. Documentation describes cleanup conditions and retained-slot troubleshooting.|\n|**Source-connection deletion cleanup** <br> `server/connections.go`, `server/connections_test.go`|Deleting a source connection triggers a bounded, best-effort cleanup attempt before deletion. Tests cover reachable and failing sources, in-use streams, and remaining-consumer warnings.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"be16e2390c502e56e279b4071590315ae73b7425\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  StreamJanitor->>ReleaseStore: Retire eligible streams\n  StreamJanitor->>ReleaseStore: List unreleased streams\n  StreamJanitor->>Releaser: Release each due stream\n  Releaser->>Worker: CleanupReplicationStream\n  Worker-->>Releaser: Return release result\n  Releaser->>ReleaseStore: Mark stream cleaned\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1026](https://github.com/galaxy-io/filament/issues/1026) — The PR releases consumers for streams retired by configuration changes, but does not change the continuity fingerprint behavior described in the issue.\n- [galaxy-io/filament#893](https://github.com/galaxy-io/filament/issues/893) — The PR releases slots for failed or canceled bounded runs without saved positions. It retains slots when a saved position exists, so it addresses part of the reported scope.\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The PR adds control-plane cleanup that releases Postgres replication slots and p… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The PR adds control-plane cleanup that releases Postgres replication slots and publications left by failed or canceled bounded CDC runs, deleted pipelines, and deleted source connections. The title is specific, short, and in one sentence. It omits the run-admission and late-outcome refusal changes, which the title does not need to cover.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->",
+      "updated_at": "2026-12-24T18:28:48Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · up to <code>883cf</code> · assessed changes only\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `883cf`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\",\"coveredCommitId\":\"883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\",\"kind\":\"reviewed\",\"pathFiltersExcludedFiles\":true} -->\n\nPath filters excluded changed files. This rating applies only to the assessed changes.\n\nThe PR adds automatic cleanup of eligible PostgreSQL replication slots and publications, with safeguards for late worker outcomes. Most identified failure paths are addressed, but concurrency safety during incompatible-generation replacement remains unresolved. Schema changes and irreversible source cleanup warrant explicit acceptance before merging.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1000/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nThe change adds worker support for replication-consumer cleanup, PostgreSQL rules for stream retirement and checkpoint refusal, and a control-plane janitor that releases eligible consumers. Reaper, runner, tracker, and run-tail paths handle workers that may report outcomes after a reap or stream retirement.\n\n**Changes: PostgreSQL replication-stream cleanup**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Worker cleanup contract** <br> `protos/worker/v1/*`, `worker.go`, `worker/{handler,local,remote}.go`, `api/.../service.connect.go`, `connectors/postgres/source/*`, `source.go`, `worker/cleanup_test.go`|The worker API and RPC add `CleanupReplicationStream`. Local and remote workers pass stream details to the source cleaner. PostgreSQL cleanup treats a missing slot as success. Tests cover cleanup behavior and older-worker compatibility.|\n|**Stream retirement and run safety** <br> `infra.go`, `datastore/postgres/{queries,sqlcgen}/*`, `datastore/postgres/{replication_streams.go,store.go}`, `datastore/postgres/migrations/*`, `runner/*`, `internal/modules/{reaper,tracker}/*`, `events/catalog.go`, `server/{runs.go,tail_test.go}`, `run.go`, `datastore/sqlite/*`, `tests/integration/pipeline/release/postgres_test.go`|The store selects and retires eligible streams, replaces sufficiently old streams without saved positions, and rejects checkpoints on retired streams. Reaper evidence, runner checks, and tracker handling preserve streams needed by workers and refuse affected late outcomes. Tests cover eligibility, outcomes, and races.|\n|**Janitor release orchestration** <br> `internal/streamrelease/release.go`, `internal/modules/streamjanitor/*`, `app/app.go`, `cmd/control-plane/main.go`, `AGENTS.md`, `telemetry/catalog.go`, `docs/pages/{connectors/sources/postgres.mdx,how-to/troubleshooting.mdx,guides/deployment/metrics.mdx}`|The janitor sweeps for eligible streams and releases consumers through the worker. It limits concurrent work, retries failures with backoff, and records release metrics. Control-plane entry points mount and start the module. Documentation describes cleanup conditions and retained-slot troubleshooting.|\n|**Source-connection deletion cleanup** <br> `server/connections.go`, `server/connections_test.go`|Deleting a source connection triggers a bounded, best-effort cleanup attempt before deletion. Tests cover reachable and failing sources, in-use streams, and remaining-consumer warnings.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~60 minutes\n\n<!-- change_assessment_commit:\"883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  StreamJanitor->>ReleaseStore: Retire eligible streams\n  StreamJanitor->>ReleaseStore: List unreleased streams\n  StreamJanitor->>Releaser: Release due stream\n  Releaser->>Worker: CleanupReplicationStream\n  Worker-->>Releaser: Return release result\n  Releaser->>ReleaseStore: Mark stream cleaned\n```\n\n**Possibly related issues**\n\n- [galaxy-io/filament#1026](https://github.com/galaxy-io/filament/issues/1026) — The PR releases consumers for streams retired by configuration changes, but does not change the continuity fingerprint behavior requested by the issue.\n\n**Suggested reviewers:** `leonkozlowski`, `atterpac`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The changeset adds control-plane cleanup (streamjanitor, CleanupReplicationStrea… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title \"fix(postgres): release replication slots left by failed runs and deleted pipelines\" matches the main change. The changeset adds control-plane cleanup (streamjanitor, CleanupReplicationStream RPC, release store, and release logic) that releases replication slots and publications left by failed or canceled CDC runs and by deleted pipelines or connections. The title is specific and uses a conventional commit prefix. It does not mention the admission change or the worker RPC, but it does not need to cover every detail.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `1bdceb2a-2379-45d6-abd7-8c861416d818`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between be16e2390c502e56e279b4071590315ae73b7425 and 883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 20</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `app/app.go`\n* `cmd/control-plane/main.go`\n* `cmd/control-plane/main_test.go`\n* `datastore/postgres/migrations/00022_run_refused_outcome_seq.sql`\n* `datastore/postgres/queries/runs.sql`\n* `datastore/postgres/sqlcgen/models.go`\n* `datastore/postgres/sqlcgen/runs.sql.go`\n* `datastore/postgres/store.go`\n* `datastore/sqlite/migrations/00016_run_refused_outcome_seq.sql`\n* `datastore/sqlite/queries/runs.sql`\n* `datastore/sqlite/runs.go`\n* `datastore/sqlite/sqlcgen/models.go`\n* `datastore/sqlite/sqlcgen/runs.sql.go`\n* `docs/pages/reference/run-lifecycle.mdx`\n* `internal/modules/tracker/incremental_test.go`\n* `internal/modules/tracker/tracker.go`\n* `run.go`\n* `server/runs.go`\n* `server/tail_test.go`\n* `tests/integration/pipeline/release/postgres_test.go`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-similar.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files skipped from review as they are similar to previous changes: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* docs/pages/reference/run-lifecycle.mdx\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 1 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7788003694/reactions",
@@ -7617,8 +7839,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-16T22:44:00Z",
-      "updated_at": "2026-12-24T04:21:40Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `be16e23`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1000/checks?check_run_id=159183461608)",
+      "updated_at": "2026-12-24T18:20:14Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `883cf7e`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1000/checks?check_run_id=159628856862)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7788210780/reactions",
@@ -10024,13 +10246,340 @@
       "updated_at": "2026-12-24T04:45:00Z",
       "author_association": "NONE",
       "event": "reviewed"
+    },
+    {
+      "sha": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+      "node_id": "C_kwDOTJza_NoAKDg4M2NmN2VjMWNiMmJkZDZlM2ZjMzkzOWRjZmVmNmE0YWQ1MWU4NWU",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+      "html_url": "https://github.com/galaxy-io/filament/commit/883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+      "author": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-24T18:20:02Z"
+      },
+      "committer": {
+        "name": "Sarang Kulkarni",
+        "email": "sarangkulkarni109@gmail.com",
+        "date": "2026-12-24T18:20:02Z"
+      },
+      "tree": {
+        "sha": "f3ae7a0d073372b33199ffdff53ca7daeace30c2",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/f3ae7a0d073372b33199ffdff53ca7daeace30c2"
+      },
+      "message": "fix(runs): persist refused outcomes and expire reaped cursors",
+      "parents": [
+        {
+          "sha": "be16e2390c502e56e279b4071590315ae73b7425",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/be16e2390c502e56e279b4071590315ae73b7425",
+          "html_url": "https://github.com/galaxy-io/filament/commit/be16e2390c502e56e279b4071590315ae73b7425"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      },
+      "event": "committed"
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8042474541",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1000#issuecomment-8042474541",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1000",
+      "id": 8042474541,
+      "node_id": "IC_kwDOTJza_M8AAAAB315sLQ",
+      "user": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-24T18:23:46Z",
+      "updated_at": "2026-12-24T18:23:46Z",
+      "body": "@coderabbitai review",
+      "author_association": "CONTRIBUTOR",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8042474541/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40611074019,
+      "node_id": "MEE_lADOTJza_M8AAAABpRTNvs8AAAAJdJvP4w",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40611074019",
+      "actor": {
+        "login": "coderabbitai",
+        "id": 132028505,
+        "node_id": "O_kgDOB96YWQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/132028505?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/coderabbitai",
+        "html_url": "https://github.com/coderabbitai",
+        "followers_url": "https://api.github.com/users/coderabbitai/followers",
+        "following_url": "https://api.github.com/users/coderabbitai/following{/other_user}",
+        "gists_url": "https://api.github.com/users/coderabbitai/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/coderabbitai/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/coderabbitai/subscriptions",
+        "organizations_url": "https://api.github.com/users/coderabbitai/orgs",
+        "repos_url": "https://api.github.com/users/coderabbitai/repos",
+        "events_url": "https://api.github.com/users/coderabbitai/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/coderabbitai/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-24T18:23:48Z",
+      "performed_via_github_app": null
+    },
+    {
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8068646616",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1000#issuecomment-8068646616",
+      "issue_url": "https://api.github.com/repos/galaxy-io/filament/issues/1000",
+      "id": 8068646616,
+      "node_id": "IC_kwDOTJza_M8AAAAB4O3G2A",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-12-25T14:25:22Z",
+      "updated_at": "2026-12-25T14:25:22Z",
+      "body": "Thanks @sarang109, I'm re-reading the new commits. Three things:\r\n- @jjolma's live table was at 0e8a8cb. Could the kill -9 / reaped path be re-tested on the latest head?\r\n- The description says \"Human reviewed: no\". Please review your own diff and update it.",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/8068646616/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": null,
+      "minimized": null,
+      "event": "commented",
+      "actor": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    {
+      "id": 40702940775,
+      "node_id": "MEE_lADOTJza_M8AAAABpRTNvs8AAAAJehWWZw",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40702940775",
+      "actor": {
+        "login": "jjolma",
+        "id": 9722,
+        "node_id": "MDQ6VXNlcjk3MjI=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/9722?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/jjolma",
+        "html_url": "https://github.com/jjolma",
+        "followers_url": "https://api.github.com/users/jjolma/followers",
+        "following_url": "https://api.github.com/users/jjolma/following{/other_user}",
+        "gists_url": "https://api.github.com/users/jjolma/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/jjolma/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/jjolma/subscriptions",
+        "organizations_url": "https://api.github.com/users/jjolma/orgs",
+        "repos_url": "https://api.github.com/users/jjolma/repos",
+        "events_url": "https://api.github.com/users/jjolma/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/jjolma/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-25T14:25:24Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40702940938,
+      "node_id": "SE_lADOTJza_M8AAAABpRTNvs8AAAAJehWXCg",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40702940938",
+      "actor": {
+        "login": "jjolma",
+        "id": 9722,
+        "node_id": "MDQ6VXNlcjk3MjI=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/9722?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/jjolma",
+        "html_url": "https://github.com/jjolma",
+        "followers_url": "https://api.github.com/users/jjolma/followers",
+        "following_url": "https://api.github.com/users/jjolma/following{/other_user}",
+        "gists_url": "https://api.github.com/users/jjolma/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/jjolma/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/jjolma/subscriptions",
+        "organizations_url": "https://api.github.com/users/jjolma/orgs",
+        "repos_url": "https://api.github.com/users/jjolma/repos",
+        "events_url": "https://api.github.com/users/jjolma/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/jjolma/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "subscribed",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-25T14:25:24Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40702941004,
+      "node_id": "MEE_lADOTJza_M8AAAABpRTNvs8AAAAJehWXTA",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40702941004",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "mentioned",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-25T14:25:24Z",
+      "performed_via_github_app": null
+    },
+    {
+      "id": 40702941079,
+      "node_id": "SE_lADOTJza_M8AAAABpRTNvs8AAAAJehWXlw",
+      "url": "https://api.github.com/repos/galaxy-io/filament/issues/events/40702941079",
+      "actor": {
+        "login": "sarang109",
+        "id": 51379541,
+        "node_id": "MDQ6VXNlcjUxMzc5NTQx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/51379541?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sarang109",
+        "html_url": "https://github.com/sarang109",
+        "followers_url": "https://api.github.com/users/sarang109/followers",
+        "following_url": "https://api.github.com/users/sarang109/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sarang109/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sarang109/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sarang109/subscriptions",
+        "organizations_url": "https://api.github.com/users/sarang109/orgs",
+        "repos_url": "https://api.github.com/users/sarang109/repos",
+        "events_url": "https://api.github.com/users/sarang109/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sarang109/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "event": "subscribed",
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-25T14:25:24Z",
+      "performed_via_github_app": null
     }
   ],
   "stats": {
-    "my_comments": 9,
+    "my_comments": 10,
     "my_reviews": 17,
     "my_inline_comments": 17,
-    "mentions_of_me": 10,
+    "mentions_of_me": 11,
     "i_am_author": true,
     "participants": [
       "coderabbitai[bot]",

@@ -402,7 +402,7 @@ index 419a04ce1..a30add8ce 100644
 +	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("worker.v1.WorkerService.CleanupReplicationStream is not implemented"))
 +}
 diff --git a/app/app.go b/app/app.go
-index ac63a26d3..7e2fd3863 100644
+index ac63a26d3..594014e93 100644
 --- a/app/app.go
 +++ b/app/app.go
 @@ -42,6 +42,7 @@ import (
@@ -418,10 +418,10 @@ index ac63a26d3..7e2fd3863 100644
  		return nil, nil, nil, fmt.Errorf("datastore %q does not support schedules", cfg.Store.Name())
  	}
 -	sched := scheduler.New(scheduleStore)
-+	timers := timerModules{sched: scheduler.New(scheduleStore), janitor: streamjanitor.New()}
++	timers := timerModules{sched: scheduler.New(scheduleStore), janitor: streamjanitor.New(), tracker: tracker.New()}
  	deps := module.Deps{Bus: cfg.Bus, DataStore: cfg.Store, Secrets: cfg.Secrets, Sources: cfg.Sources, Sinks: cfg.Sinks, Worker: w, Log: cfg.Log, Functions: cfg.functions, FunctionBatch: cfg.functionBatch}
 -	modules := []module.Module{tracker.New(), engine.New(), orch, sched}
-+	modules := []module.Module{tracker.New(), engine.New(), orch, timers.sched, timers.janitor}
++	modules := []module.Module{timers.tracker, engine.New(), orch, timers.sched, timers.janitor}
  	if cfg.notifierEnabled {
  		modules = append(modules, notifier.New())
  	}
@@ -434,7 +434,7 @@ index ac63a26d3..7e2fd3863 100644
  	if receiver != nil {
  		api.StartWebhookReconciler(ctx)
  	}
-@@ -276,9 +277,17 @@ func compose(ctx context.Context, cfg Config) (mux *http.ServeMux, mounted []str
+@@ -276,9 +277,19 @@ func compose(ctx context.Context, cfg Config) (mux *http.ServeMux, mounted []str
  	return mux, h.Mounted(), cleanup, nil
  }
  
@@ -446,17 +446,19 @@ index ac63a26d3..7e2fd3863 100644
 +type timerModules struct {
 +	sched   *scheduler.Module
 +	janitor *streamjanitor.Module
++	tracker *tracker.Module
 +}
 +
 +// start starts the timer-driven modules.
 +func (t timerModules) start(ctx context.Context, cfg Config) {
 +	t.sched.Start(ctx)
 +	t.janitor.Start(ctx)
++	t.tracker.Start(ctx)
  	if cfg.webhookRetention != nil {
  		cfg.webhookRetention.Start(ctx)
  	}
 diff --git a/cmd/control-plane/main.go b/cmd/control-plane/main.go
-index a478b92cb..6c4bba953 100644
+index a478b92cb..c83ad0798 100644
 --- a/cmd/control-plane/main.go
 +++ b/cmd/control-plane/main.go
 @@ -23,6 +23,7 @@ import (
@@ -467,23 +469,89 @@ index a478b92cb..6c4bba953 100644
  	"github.com/galaxy-io/filament/internal/modules/streamsupervisor"
  	"github.com/galaxy-io/filament/internal/modules/tracker"
  	"github.com/galaxy-io/filament/internal/modules/usagedata"
-@@ -95,6 +96,8 @@ func run(ctx context.Context) error {
+@@ -94,7 +95,7 @@ func run(ctx context.Context) error {
+ 		return fmt.Errorf("datastore %q does not support schedules", deps.Store.Name())
  	}
  	sched := scheduler.New(scheduleStore)
- 	mods, reap := controlModules(sched, dispatcher)
-+	janitor := streamjanitor.New()
-+	mods = append(mods, janitor)
+-	mods, reap := controlModules(sched, dispatcher)
++	mods, timers := controlModules(sched, dispatcher)
  	retention, err := webhookRetentionFromEnv()
  	if err != nil {
  		return err
-@@ -125,6 +128,7 @@ func run(ctx context.Context) error {
+@@ -124,7 +125,7 @@ func run(ctx context.Context) error {
+ 		streams.Start(ctx)
  		defer streams.Close()
  	}
- 	startControlModules(ctx, sched, reap, retention, reporter)
-+	janitor.Start(ctx)
+-	startControlModules(ctx, sched, reap, retention, reporter)
++	timers.start(ctx, retention, reporter)
  	healthState.MarkStarted()
  	log.Info("control-plane started",
  		filament.Field{Key: "event.name", Value: "control_plane.started"},
+@@ -146,15 +147,22 @@ func run(ctx context.Context) error {
+ 	}
+ }
+ 
+-func startControlModules(ctx context.Context, sched *scheduler.Module, reap *reaper.Module, retention *webhookretention.Module, reporter *usagedata.Module) {
+-	sched.Start(ctx)
++type controlTimers struct {
++	sched   *scheduler.Module
++	reap    *reaper.Module
++	janitor *streamjanitor.Module
++	tracker *tracker.Module
++}
++
++func (t controlTimers) start(ctx context.Context, retention *webhookretention.Module, reporter *usagedata.Module) {
++	t.sched.Start(ctx)
+ 	reporter.Start(ctx)
+-	if reap != nil {
+-		reap.Start(ctx)
+-	}
++	t.reap.Start(ctx)
+ 	if retention != nil {
+ 		retention.Start(ctx)
+ 	}
++	t.janitor.Start(ctx)
++	t.tracker.Start(ctx)
+ }
+ 
+ func shutdownHealth(srv *http.Server, state *health.State, log filament.Logger) {
+@@ -187,8 +195,9 @@ func healthAddress() string {
+ // with a WorkloadProbe when the dispatcher exposes one (holding live-but-silent
+ // pods and sweeping finished Requested pods), and in staleness-only mode for
+ // Running runs when no workload probe exists (worker dispatch).
+-func controlModules(sched *scheduler.Module, dispatcher module.Module) ([]module.Module, *reaper.Module) {
+-	mods := []module.Module{tracker.New(), sched, notifier.New()}
++func controlModules(sched *scheduler.Module, dispatcher module.Module) ([]module.Module, controlTimers) {
++	timers := controlTimers{sched: sched, janitor: streamjanitor.New(), tracker: tracker.New()}
++	mods := []module.Module{timers.tracker, sched, notifier.New()}
+ 	if dispatcher != nil {
+ 		mods = append(mods, dispatcher)
+ 	}
+@@ -198,8 +207,8 @@ func controlModules(sched *scheduler.Module, dispatcher module.Module) ([]module
+ 	}); ok {
+ 		opts = append(opts, reaper.WithWorkloadProbe(prober.Workload))
+ 	}
+-	reap := reaper.NewFromEnv(opts...)
+-	return append(mods, reap), reap
++	timers.reap = reaper.NewFromEnv(opts...)
++	return append(mods, timers.reap, timers.janitor), timers
+ }
+ 
+ // webhookRetentionFromEnv returns the inbox retention sweep when webhooks
+diff --git a/cmd/control-plane/main_test.go b/cmd/control-plane/main_test.go
+index d2470c816..2402123ff 100644
+--- a/cmd/control-plane/main_test.go
++++ b/cmd/control-plane/main_test.go
+@@ -20,7 +20,8 @@ func TestControlModulesMountsReaperUnderWorkerDispatch(t *testing.T) {
+ 
+ 	store := sqlite.NewMemory()
+ 	sched := scheduler.New(store)
+-	mods, reap := controlModules(sched, nil)
++	mods, timers := controlModules(sched, nil)
++	reap := timers.reap
+ 	if reap == nil {
+ 		t.Fatal("controlModules(sched, nil) returned nil reaper under worker dispatch")
+ 	}
 diff --git a/connectors/postgres/source/cdc.go b/connectors/postgres/source/cdc.go
 index f2f15976b..42b0345f8 100644
 --- a/connectors/postgres/source/cdc.go
@@ -552,6 +620,17 @@ index 000000000..d5cd584f1
 +
 +-- +goose Down
 +ALTER TABLE runs DROP COLUMN reaped_unproven;
+diff --git a/datastore/postgres/migrations/00022_run_refused_outcome_seq.sql b/datastore/postgres/migrations/00022_run_refused_outcome_seq.sql
+new file mode 100644
+index 000000000..e04128650
+--- /dev/null
++++ b/datastore/postgres/migrations/00022_run_refused_outcome_seq.sql
+@@ -0,0 +1,5 @@
++-- +goose Up
++ALTER TABLE runs ADD COLUMN refused_outcome_seq BIGINT NOT NULL DEFAULT 0;
++
++-- +goose Down
++ALTER TABLE runs DROP COLUMN refused_outcome_seq;
 diff --git a/datastore/postgres/queries/pipeline_resource_checkpoints.sql b/datastore/postgres/queries/pipeline_resource_checkpoints.sql
 index 2b2eac2d2..c7482e751 100644
 --- a/datastore/postgres/queries/pipeline_resource_checkpoints.sql
@@ -712,12 +791,40 @@ index 3eb6f4fbb..521a14bef 100644
 +  AND NOT (consumer_config @> '{"_filament_cleanup_complete": true}'::jsonb)
 +ORDER BY pipeline_id, route_key, generation;
 diff --git a/datastore/postgres/queries/runs.sql b/datastore/postgres/queries/runs.sql
-index 7089a5d58..da26e68f5 100644
+index 7089a5d58..95cd8befb 100644
 --- a/datastore/postgres/queries/runs.sql
 +++ b/datastore/postgres/queries/runs.sql
-@@ -92,3 +92,10 @@ DELETE FROM runs WHERE tenant_id = @tenant_id AND schedule_id = @schedule_id AND
+@@ -1,6 +1,6 @@
+ -- name: SaveRun :execrows
+-INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, updated_at)
+-VALUES (@run_id, @tenant_id, nullif(@pipeline_id::text, '')::uuid, nullif(@pipeline_version_id::text, '')::uuid, nullif(@schedule_id::text, '')::uuid, @status, @request, @records, @bytes, @scheduled_at, @requested_at, @started_at, @ended_at, nullif(@error::text, ''), @cpu_seconds, @memory_peak_bytes, now())
++INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, refused_outcome_seq, updated_at)
++VALUES (@run_id, @tenant_id, nullif(@pipeline_id::text, '')::uuid, nullif(@pipeline_version_id::text, '')::uuid, nullif(@schedule_id::text, '')::uuid, @status, @request, @records, @bytes, @scheduled_at, @requested_at, @started_at, @ended_at, nullif(@error::text, ''), @cpu_seconds, @memory_peak_bytes, @refused_outcome_seq, now())
+ ON CONFLICT (id) DO UPDATE SET
+     pipeline_id = EXCLUDED.pipeline_id,
+     pipeline_version_id = EXCLUDED.pipeline_version_id,
+@@ -21,6 +21,7 @@ ON CONFLICT (id) DO UPDATE SET
+     error = EXCLUDED.error,
+     cpu_seconds = EXCLUDED.cpu_seconds,
+     memory_peak_bytes = EXCLUDED.memory_peak_bytes,
++    refused_outcome_seq = EXCLUDED.refused_outcome_seq,
+     updated_at = now()
+ WHERE runs.tenant_id = EXCLUDED.tenant_id;
+ 
+@@ -75,6 +76,7 @@ UPDATE runs SET
+     ended_at = NULL,
+     error = NULL,
+     resume_command_seq = @resume_command_seq,
++    refused_outcome_seq = 0,
+     updated_at = now()
+ WHERE tenant_id = @tenant_id AND id = @run_id;
+ 
+@@ -90,5 +92,12 @@ DELETE FROM runs WHERE tenant_id = @tenant_id AND pipeline_id = @pipeline_id AND
+ DELETE FROM runs WHERE tenant_id = @tenant_id AND schedule_id = @schedule_id AND status = @status;
+ 
  -- name: LoadRun :one
- SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq
+-SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq
++SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq, refused_outcome_seq
  FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
 +
 +-- name: SetRunReapedUnproven :exec
@@ -1472,14 +1579,15 @@ index f00812f47..135a107e8 100644
  	out := make([]filament.ReplicationStreamResource, 0, len(rows))
  	for _, row := range rows {
 diff --git a/datastore/postgres/sqlcgen/models.go b/datastore/postgres/sqlcgen/models.go
-index 0e046f7d2..9b51abd2d 100644
+index 0e046f7d2..f843c769f 100644
 --- a/datastore/postgres/sqlcgen/models.go
 +++ b/datastore/postgres/sqlcgen/models.go
-@@ -255,6 +255,7 @@ type Run struct {
+@@ -255,6 +255,8 @@ type Run struct {
  	UpdatedAt         pgtype.Timestamptz
  	LastCommittedAt   pgtype.Timestamptz
  	ResumeCommandSeq  int64
 +	ReapedUnproven    bool
++	RefusedOutcomeSeq int64
  }
  
  type RunDedupSeen struct {
@@ -1853,10 +1961,112 @@ index 4fa8e3d73..00f0b925a 100644
  UPDATE replication_streams
  SET status = 1, retired_at = now(), error = NULL, updated_at = now()
 diff --git a/datastore/postgres/sqlcgen/runs.sql.go b/datastore/postgres/sqlcgen/runs.sql.go
-index a08a09b23..10f504895 100644
+index a08a09b23..7149944e9 100644
 --- a/datastore/postgres/sqlcgen/runs.sql.go
 +++ b/datastore/postgres/sqlcgen/runs.sql.go
-@@ -309,6 +309,25 @@ func (q *Queries) SaveRun(ctx context.Context, arg SaveRunParams) (int64, error)
+@@ -133,7 +133,7 @@ func (q *Queries) DeleteScheduleScheduledRuns(ctx context.Context, arg DeleteSch
+ }
+ 
+ const loadRun = `-- name: LoadRun :one
+-SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq
++SELECT id, tenant_id, coalesce(schedule_id::text, '')::text AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '')::text AS error, cpu_seconds, memory_peak_bytes, resume_command_seq, refused_outcome_seq
+ FROM runs WHERE tenant_id = $1 AND id = $2
+ `
+ 
+@@ -143,23 +143,24 @@ type LoadRunParams struct {
+ }
+ 
+ type LoadRunRow struct {
+-	ID               string
+-	TenantID         string
+-	ScheduleID       string
+-	Status           int16
+-	Request          []byte
+-	Records          int64
+-	Bytes            int64
+-	CreatedAt        pgtype.Timestamptz
+-	ScheduledAt      pgtype.Timestamptz
+-	RequestedAt      pgtype.Timestamptz
+-	StartedAt        pgtype.Timestamptz
+-	EndedAt          pgtype.Timestamptz
+-	UpdatedAt        pgtype.Timestamptz
+-	Error            string
+-	CpuSeconds       float64
+-	MemoryPeakBytes  int64
+-	ResumeCommandSeq int64
++	ID                string
++	TenantID          string
++	ScheduleID        string
++	Status            int16
++	Request           []byte
++	Records           int64
++	Bytes             int64
++	CreatedAt         pgtype.Timestamptz
++	ScheduledAt       pgtype.Timestamptz
++	RequestedAt       pgtype.Timestamptz
++	StartedAt         pgtype.Timestamptz
++	EndedAt           pgtype.Timestamptz
++	UpdatedAt         pgtype.Timestamptz
++	Error             string
++	CpuSeconds        float64
++	MemoryPeakBytes   int64
++	ResumeCommandSeq  int64
++	RefusedOutcomeSeq int64
+ }
+ 
+ func (q *Queries) LoadRun(ctx context.Context, arg LoadRunParams) (*LoadRunRow, error) {
+@@ -183,6 +184,7 @@ func (q *Queries) LoadRun(ctx context.Context, arg LoadRunParams) (*LoadRunRow,
+ 		&i.CpuSeconds,
+ 		&i.MemoryPeakBytes,
+ 		&i.ResumeCommandSeq,
++		&i.RefusedOutcomeSeq,
+ 	)
+ 	return &i, err
+ }
+@@ -215,6 +217,7 @@ UPDATE runs SET
+     ended_at = NULL,
+     error = NULL,
+     resume_command_seq = $3,
++    refused_outcome_seq = 0,
+     updated_at = now()
+ WHERE tenant_id = $4 AND id = $5
+ `
+@@ -239,8 +242,8 @@ func (q *Queries) ResetRunExecution(ctx context.Context, arg ResetRunExecutionPa
+ }
+ 
+ const saveRun = `-- name: SaveRun :execrows
+-INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, updated_at)
+-VALUES ($1, $2, nullif($3::text, '')::uuid, nullif($4::text, '')::uuid, nullif($5::text, '')::uuid, $6, $7, $8, $9, $10, $11, $12, $13, nullif($14::text, ''), $15, $16, now())
++INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, refused_outcome_seq, updated_at)
++VALUES ($1, $2, nullif($3::text, '')::uuid, nullif($4::text, '')::uuid, nullif($5::text, '')::uuid, $6, $7, $8, $9, $10, $11, $12, $13, nullif($14::text, ''), $15, $16, $17, now())
+ ON CONFLICT (id) DO UPDATE SET
+     pipeline_id = EXCLUDED.pipeline_id,
+     pipeline_version_id = EXCLUDED.pipeline_version_id,
+@@ -261,6 +264,7 @@ ON CONFLICT (id) DO UPDATE SET
+     error = EXCLUDED.error,
+     cpu_seconds = EXCLUDED.cpu_seconds,
+     memory_peak_bytes = EXCLUDED.memory_peak_bytes,
++    refused_outcome_seq = EXCLUDED.refused_outcome_seq,
+     updated_at = now()
+ WHERE runs.tenant_id = EXCLUDED.tenant_id
+ `
+@@ -282,6 +286,7 @@ type SaveRunParams struct {
+ 	Error             string
+ 	CpuSeconds        float64
+ 	MemoryPeakBytes   int64
++	RefusedOutcomeSeq int64
+ }
+ 
+ func (q *Queries) SaveRun(ctx context.Context, arg SaveRunParams) (int64, error) {
+@@ -302,6 +307,7 @@ func (q *Queries) SaveRun(ctx context.Context, arg SaveRunParams) (int64, error)
+ 		arg.Error,
+ 		arg.CpuSeconds,
+ 		arg.MemoryPeakBytes,
++		arg.RefusedOutcomeSeq,
+ 	)
+ 	if err != nil {
+ 		return 0, err
+@@ -309,6 +315,25 @@ func (q *Queries) SaveRun(ctx context.Context, arg SaveRunParams) (int64, error)
  	return result.RowsAffected(), nil
  }
  
@@ -1883,10 +2093,38 @@ index a08a09b23..10f504895 100644
  UPDATE runs SET
      status = $1,
 diff --git a/datastore/postgres/store.go b/datastore/postgres/store.go
-index 22acb2cf5..a3176017f 100644
+index 22acb2cf5..c906c6b74 100644
 --- a/datastore/postgres/store.go
 +++ b/datastore/postgres/store.go
-@@ -691,7 +691,8 @@ func (s *Store) SaveResourceCheckpoint(ctx context.Context, tenant filament.Tena
+@@ -73,6 +73,9 @@ func (s *Store) SaveRun(ctx context.Context, r filament.RunState) error {
+ // SaveRunProgress commits the tracker sequence with all affected rows.
+ // Sequence zero is a regular SaveRun without a deduplication update.
+ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq uint64) error {
++	if r.RefusedOutcomeSeq > 1<<63-1 {
++		return fmt.Errorf("datastore/postgres: refused outcome seq %d is out of range", r.RefusedOutcomeSeq)
++	}
+ 	req, err := json.Marshal(r.Request)
+ 	if err != nil {
+ 		return fmt.Errorf("datastore/postgres: marshal request: %w", err)
+@@ -101,6 +104,7 @@ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq ui
+ 		Error:             r.Error,
+ 		CpuSeconds:        r.CPUSeconds,
+ 		MemoryPeakBytes:   r.MemoryPeakBytes,
++		RefusedOutcomeSeq: int64(r.RefusedOutcomeSeq), //nolint:gosec // bounds checked above
+ 	})
+ 	if err != nil {
+ 		return fmt.Errorf("datastore/postgres: save run: %w", err)
+@@ -346,6 +350,9 @@ func (s *Store) LoadRun(ctx context.Context, tenant filament.TenantID, id filame
+ 	if row.ResumeCommandSeq > 0 {
+ 		r.ResumeCommandSeq = uint64(row.ResumeCommandSeq) //nolint:gosec // positive checked above
+ 	}
++	if row.RefusedOutcomeSeq > 0 {
++		r.RefusedOutcomeSeq = uint64(row.RefusedOutcomeSeq) //nolint:gosec // positive checked above
++	}
+ 
+ 	resources, err := s.ListResources(ctx, tenant, id)
+ 	if err != nil {
+@@ -691,7 +698,8 @@ func (s *Store) SaveResourceCheckpoint(ctx context.Context, tenant filament.Tena
  			Cursor:              cursor, LastRunID: string(state.Run),
  		})
  		if err == nil && rows == 0 {
@@ -1896,7 +2134,7 @@ index 22acb2cf5..a3176017f 100644
  		}
  	} else {
  		rows, err = s.q.SaveResourceCheckpoint(ctx, sqlcgen.SaveResourceCheckpointParams{
-@@ -710,6 +711,20 @@ func (s *Store) SaveResourceCheckpoint(ctx context.Context, tenant filament.Tena
+@@ -710,6 +718,20 @@ func (s *Store) SaveResourceCheckpoint(ctx context.Context, tenant filament.Tena
  	return nil
  }
  
@@ -1917,6 +2155,205 @@ index 22acb2cf5..a3176017f 100644
  // LoadResourceCheckpoint returns durable cross-run progress for one route and
  // resource.
  func (s *Store) LoadResourceCheckpoint(ctx context.Context, tenant filament.TenantID, key filament.ResourceCheckpointKey) (filament.ResourceCheckpointState, error) {
+diff --git a/datastore/sqlite/migrations/00016_run_refused_outcome_seq.sql b/datastore/sqlite/migrations/00016_run_refused_outcome_seq.sql
+new file mode 100644
+index 000000000..d91bfb1ab
+--- /dev/null
++++ b/datastore/sqlite/migrations/00016_run_refused_outcome_seq.sql
+@@ -0,0 +1,5 @@
++-- +goose Up
++ALTER TABLE runs ADD COLUMN refused_outcome_seq INTEGER NOT NULL DEFAULT 0;
++
++-- +goose Down
++ALTER TABLE runs DROP COLUMN refused_outcome_seq;
+diff --git a/datastore/sqlite/queries/runs.sql b/datastore/sqlite/queries/runs.sql
+index 5253ccd35..a888c9f8d 100644
+--- a/datastore/sqlite/queries/runs.sql
++++ b/datastore/sqlite/queries/runs.sql
+@@ -3,8 +3,8 @@
+ -- generated-SQL tripwire in store_test.go enforces this.
+ 
+ -- name: SaveRun :execrows
+-INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, created_at, updated_at)
+-VALUES (@run_id, @tenant_id, nullif(@pipeline_id, ''), nullif(@pipeline_version_id, ''), nullif(@schedule_id, ''), @status, @request, @records, @bytes, @scheduled_at, @requested_at, @started_at, @ended_at, nullif(@error, ''), @cpu_seconds, @memory_peak_bytes, @created_at, @updated_at)
++INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, refused_outcome_seq, created_at, updated_at)
++VALUES (@run_id, @tenant_id, nullif(@pipeline_id, ''), nullif(@pipeline_version_id, ''), nullif(@schedule_id, ''), @status, @request, @records, @bytes, @scheduled_at, @requested_at, @started_at, @ended_at, nullif(@error, ''), @cpu_seconds, @memory_peak_bytes, @refused_outcome_seq, @created_at, @updated_at)
+ ON CONFLICT (id) DO UPDATE SET
+     pipeline_id = excluded.pipeline_id,
+     pipeline_version_id = excluded.pipeline_version_id,
+@@ -23,6 +23,7 @@ ON CONFLICT (id) DO UPDATE SET
+     error = excluded.error,
+     cpu_seconds = excluded.cpu_seconds,
+     memory_peak_bytes = excluded.memory_peak_bytes,
++    refused_outcome_seq = excluded.refused_outcome_seq,
+     updated_at = excluded.updated_at
+ WHERE runs.tenant_id = excluded.tenant_id;
+ 
+@@ -79,6 +80,7 @@ UPDATE runs SET
+     ended_at = NULL,
+     error = NULL,
+     resume_command_seq = @resume_command_seq,
++    refused_outcome_seq = 0,
+     updated_at = @updated_at
+ WHERE tenant_id = @tenant_id AND id = @run_id;
+ 
+@@ -94,5 +96,5 @@ DELETE FROM runs WHERE tenant_id = @tenant_id AND pipeline_id = @pipeline_id AND
+ DELETE FROM runs WHERE tenant_id = @tenant_id AND schedule_id = @schedule_id AND status = @status;
+ 
+ -- name: LoadRun :one
+-SELECT id, tenant_id, coalesce(schedule_id, '') AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '') AS error, cpu_seconds, memory_peak_bytes, resume_command_seq
++SELECT id, tenant_id, coalesce(schedule_id, '') AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '') AS error, cpu_seconds, memory_peak_bytes, resume_command_seq, refused_outcome_seq
+ FROM runs WHERE tenant_id = @tenant_id AND id = @run_id;
+diff --git a/datastore/sqlite/runs.go b/datastore/sqlite/runs.go
+index 5a20832af..833d8fb64 100644
+--- a/datastore/sqlite/runs.go
++++ b/datastore/sqlite/runs.go
+@@ -22,6 +22,9 @@ func (s *Store) SaveRun(ctx context.Context, r filament.RunState) error {
+ // SaveRunProgress commits the tracker sequence with all affected rows.
+ // Sequence zero is a regular SaveRun without a deduplication update.
+ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq uint64) error {
++	if r.RefusedOutcomeSeq > 1<<63-1 {
++		return fmt.Errorf("datastore/sqlite: refused outcome seq %d is out of range", r.RefusedOutcomeSeq)
++	}
+ 	req, err := json.Marshal(r.Request)
+ 	if err != nil {
+ 		return fmt.Errorf("datastore/sqlite: marshal request: %w", err)
+@@ -50,6 +53,7 @@ func (s *Store) SaveRunProgress(ctx context.Context, r filament.RunState, seq ui
+ 		Error:             r.Error,
+ 		CpuSeconds:        r.CPUSeconds,
+ 		MemoryPeakBytes:   r.MemoryPeakBytes,
++		RefusedOutcomeSeq: int64(r.RefusedOutcomeSeq), //nolint:gosec // bounds checked above
+ 		CreatedAt:         nowMillis(),
+ 		UpdatedAt:         nowMillis(),
+ 	})
+@@ -251,6 +255,9 @@ func (s *Store) LoadRun(ctx context.Context, tenant filament.TenantID, id filame
+ 	if row.ResumeCommandSeq > 0 {
+ 		r.ResumeCommandSeq = uint64(row.ResumeCommandSeq) //nolint:gosec // positive checked above
+ 	}
++	if row.RefusedOutcomeSeq > 0 {
++		r.RefusedOutcomeSeq = uint64(row.RefusedOutcomeSeq) //nolint:gosec // positive checked above
++	}
+ 	r.Resources, err = s.ListResources(ctx, tenant, id)
+ 	if err != nil {
+ 		return filament.RunState{}, err
+diff --git a/datastore/sqlite/sqlcgen/models.go b/datastore/sqlite/sqlcgen/models.go
+index d3bdc5794..fb89553e9 100644
+--- a/datastore/sqlite/sqlcgen/models.go
++++ b/datastore/sqlite/sqlcgen/models.go
+@@ -163,6 +163,7 @@ type Run struct {
+ 	CreatedAt         int64
+ 	UpdatedAt         int64
+ 	ResumeCommandSeq  int64
++	RefusedOutcomeSeq int64
+ }
+ 
+ type RunDedupSeen struct {
+diff --git a/datastore/sqlite/sqlcgen/runs.sql.go b/datastore/sqlite/sqlcgen/runs.sql.go
+index 21a17213a..1a4505800 100644
+--- a/datastore/sqlite/sqlcgen/runs.sql.go
++++ b/datastore/sqlite/sqlcgen/runs.sql.go
+@@ -130,7 +130,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (int64, er
+ }
+ 
+ const loadRun = `-- name: LoadRun :one
+-SELECT id, tenant_id, coalesce(schedule_id, '') AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '') AS error, cpu_seconds, memory_peak_bytes, resume_command_seq
++SELECT id, tenant_id, coalesce(schedule_id, '') AS schedule_id, status, request, records, bytes, created_at, scheduled_at, requested_at, started_at, ended_at, updated_at, coalesce(error, '') AS error, cpu_seconds, memory_peak_bytes, resume_command_seq, refused_outcome_seq
+ FROM runs WHERE tenant_id = ?1 AND id = ?2
+ `
+ 
+@@ -140,23 +140,24 @@ type LoadRunParams struct {
+ }
+ 
+ type LoadRunRow struct {
+-	ID               string
+-	TenantID         string
+-	ScheduleID       string
+-	Status           int64
+-	Request          string
+-	Records          int64
+-	Bytes            int64
+-	CreatedAt        int64
+-	ScheduledAt      sql.NullInt64
+-	RequestedAt      sql.NullInt64
+-	StartedAt        sql.NullInt64
+-	EndedAt          sql.NullInt64
+-	UpdatedAt        int64
+-	Error            string
+-	CpuSeconds       float64
+-	MemoryPeakBytes  int64
+-	ResumeCommandSeq int64
++	ID                string
++	TenantID          string
++	ScheduleID        string
++	Status            int64
++	Request           string
++	Records           int64
++	Bytes             int64
++	CreatedAt         int64
++	ScheduledAt       sql.NullInt64
++	RequestedAt       sql.NullInt64
++	StartedAt         sql.NullInt64
++	EndedAt           sql.NullInt64
++	UpdatedAt         int64
++	Error             string
++	CpuSeconds        float64
++	MemoryPeakBytes   int64
++	ResumeCommandSeq  int64
++	RefusedOutcomeSeq int64
+ }
+ 
+ func (q *Queries) LoadRun(ctx context.Context, arg LoadRunParams) (*LoadRunRow, error) {
+@@ -180,6 +181,7 @@ func (q *Queries) LoadRun(ctx context.Context, arg LoadRunParams) (*LoadRunRow,
+ 		&i.CpuSeconds,
+ 		&i.MemoryPeakBytes,
+ 		&i.ResumeCommandSeq,
++		&i.RefusedOutcomeSeq,
+ 	)
+ 	return &i, err
+ }
+@@ -267,6 +269,7 @@ UPDATE runs SET
+     ended_at = NULL,
+     error = NULL,
+     resume_command_seq = ?4,
++    refused_outcome_seq = 0,
+     updated_at = ?5
+ WHERE tenant_id = ?6 AND id = ?7
+ `
+@@ -296,8 +299,8 @@ func (q *Queries) ResetRunExecution(ctx context.Context, arg ResetRunExecutionPa
+ 
+ const saveRun = `-- name: SaveRun :execrows
+ 
+-INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, created_at, updated_at)
+-VALUES (?1, ?2, nullif(?3, ''), nullif(?4, ''), nullif(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, nullif(?14, ''), ?15, ?16, ?17, ?18)
++INSERT INTO runs (id, tenant_id, pipeline_id, pipeline_version_id, schedule_id, status, request, records, bytes, scheduled_at, requested_at, started_at, ended_at, error, cpu_seconds, memory_peak_bytes, refused_outcome_seq, created_at, updated_at)
++VALUES (?1, ?2, nullif(?3, ''), nullif(?4, ''), nullif(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, nullif(?14, ''), ?15, ?16, ?17, ?18, ?19)
+ ON CONFLICT (id) DO UPDATE SET
+     pipeline_id = excluded.pipeline_id,
+     pipeline_version_id = excluded.pipeline_version_id,
+@@ -316,6 +319,7 @@ ON CONFLICT (id) DO UPDATE SET
+     error = excluded.error,
+     cpu_seconds = excluded.cpu_seconds,
+     memory_peak_bytes = excluded.memory_peak_bytes,
++    refused_outcome_seq = excluded.refused_outcome_seq,
+     updated_at = excluded.updated_at
+ WHERE runs.tenant_id = excluded.tenant_id
+ `
+@@ -337,6 +341,7 @@ type SaveRunParams struct {
+ 	Error             interface{}
+ 	CpuSeconds        float64
+ 	MemoryPeakBytes   int64
++	RefusedOutcomeSeq int64
+ 	CreatedAt         int64
+ 	UpdatedAt         int64
+ }
+@@ -362,6 +367,7 @@ func (q *Queries) SaveRun(ctx context.Context, arg SaveRunParams) (int64, error)
+ 		arg.Error,
+ 		arg.CpuSeconds,
+ 		arg.MemoryPeakBytes,
++		arg.RefusedOutcomeSeq,
+ 		arg.CreatedAt,
+ 		arg.UpdatedAt,
+ 	)
 diff --git a/docs/pages/connectors/sources/postgres.mdx b/docs/pages/connectors/sources/postgres.mdx
 index c69e3ddc8..c65196304 100644
 --- a/docs/pages/connectors/sources/postgres.mdx
@@ -2034,7 +2471,7 @@ index c4a7664a8..7addd5652 100644
  </AccordionGroup>
  
 diff --git a/docs/pages/reference/run-lifecycle.mdx b/docs/pages/reference/run-lifecycle.mdx
-index c3389b878..ee022e494 100644
+index c3389b878..8f6ff7a53 100644
 --- a/docs/pages/reference/run-lifecycle.mdx
 +++ b/docs/pages/reference/run-lifecycle.mdx
 @@ -128,8 +128,11 @@ Other resources keep their progress. Continuous pipelines handle resync through
@@ -2046,7 +2483,7 @@ index c3389b878..ee022e494 100644
 +- Workers emit heartbeats and the reaper fails stale running runs. Partial runs are exempt, because they are waiting for a resume request.
 +- Under Kubernetes dispatch the reaper fails a run only on evidence that its worker stopped. A running run needs a Job that has finished or is gone. A requested run needs a Job that has finished.
 +- Under `DISPATCH_MODE=worker` the reaper decides on staleness alone, so the worker may still be executing. Such a run keeps its replication stream until it reports its own outcome, and a completion it reports then stands.
-+- A completion or committed pause that reaches a run whose replication stream was retired leaves the run failed, because no later run resumes from its position. The tracker publishes `run.outcome_refused`.
++- A completion or committed pause that reaches a run whose replication stream was retired leaves the run failed, because no later run resumes from its position. The tracker stores the refusal with the failure and publishes `run.outcome_refused`. A client tailing the run can read the stored failure even if the notification fails.
 +- The standalone engine runs work in its own process and doesn't use the reaper.
  
  ## Progress events
@@ -2824,16 +3261,17 @@ index 000000000..d0572c733
 +	sweep(t, m)
 +}
 diff --git a/internal/modules/tracker/incremental_test.go b/internal/modules/tracker/incremental_test.go
-index d07b759e1..7505f25ce 100644
+index d07b759e1..6d5018988 100644
 --- a/internal/modules/tracker/incremental_test.go
 +++ b/internal/modules/tracker/incremental_test.go
-@@ -4,12 +4,18 @@ import (
+@@ -4,12 +4,19 @@ import (
  	"context"
  	"errors"
  	"fmt"
 +	"slices"
 +	"strings"
  	"testing"
++	"testing/synctest"
 +	"time"
  
  	"github.com/galaxy-io/filament"
@@ -2846,7 +3284,7 @@ index d07b759e1..7505f25ce 100644
  )
  
  type failOnceCheckpointStore struct {
-@@ -59,14 +65,14 @@ func TestIncrementalCheckpointBecomesDurableOnlyAfterCommit(t *testing.T) {
+@@ -59,14 +66,14 @@ func TestIncrementalCheckpointBecomesDurableOnlyAfterCommit(t *testing.T) {
  		t.Fatal(err)
  	}
  	m.cp[ckKey{run: "run-a", resource: "users"}] = cp
@@ -2863,7 +3301,7 @@ index d07b759e1..7505f25ce 100644
  		t.Fatal(err)
  	}
  	stored, err := store.LoadResourceCheckpoint(ctx, "tenant", key)
-@@ -168,14 +174,14 @@ func TestCDCCheckpointBecomesDurableOnlyAfterCommit(t *testing.T) {
+@@ -168,14 +175,14 @@ func TestCDCCheckpointBecomesDurableOnlyAfterCommit(t *testing.T) {
  	m.ds = store
  	cp := checkpoint.NewStreamDelta("users", "0/16B6C50", 8)
  	m.cp[ckKey{run: "run-a", resource: "users"}] = cp
@@ -2880,7 +3318,7 @@ index d07b759e1..7505f25ce 100644
  		t.Fatal(err)
  	}
  	stored, err := store.LoadResourceCheckpoint(ctx, "tenant", key)
-@@ -219,7 +225,7 @@ func TestCompletedBackfillPromotesInitialWatermarkAfterRunCommit(t *testing.T) {
+@@ -219,7 +226,7 @@ func TestCompletedBackfillPromotesInitialWatermarkAfterRunCommit(t *testing.T) {
  	if !ok || beforePlan.Mode != checkpoint.ModeIncrementalBackfill {
  		t.Fatalf("resource completion promoted checkpoint before commit: %#v", beforeCommit.Checkpoint.Raw())
  	}
@@ -2889,7 +3327,7 @@ index d07b759e1..7505f25ce 100644
  		t.Fatal(err)
  	}
  	stored, err := store.LoadResourceCheckpoint(ctx, "tenant", key)
-@@ -252,7 +258,7 @@ func TestOpaqueTerminalTokenRequiresSuccessfulCommit(t *testing.T) {
+@@ -252,7 +259,7 @@ func TestOpaqueTerminalTokenRequiresSuccessfulCommit(t *testing.T) {
  			if err := m.apply(ctx, events.NewFact(events.BatchWritten, events.Envelope{Tenant: "tenant", Run: "run", Resource: "jobs"}, events.BatchWrittenEvent{Checkpoint: checkpoint.NewShardDelta("jobs", 0, []string{"new"}), CheckpointPolicy: filament.CheckpointAfterCommit})); err != nil {
  				t.Fatal(err)
  			}
@@ -2898,7 +3336,7 @@ index d07b759e1..7505f25ce 100644
  				t.Fatal(err)
  			}
  			stored, err := store.LoadResourceCheckpoint(ctx, "tenant", key)
-@@ -263,7 +269,7 @@ func TestOpaqueTerminalTokenRequiresSuccessfulCommit(t *testing.T) {
+@@ -263,7 +270,7 @@ func TestOpaqueTerminalTokenRequiresSuccessfulCommit(t *testing.T) {
  			if cp.Shards[0].Key[0] != "old" {
  				t.Fatal("checkpoint advanced before commit")
  			}
@@ -2907,7 +3345,7 @@ index d07b759e1..7505f25ce 100644
  				t.Fatal(err)
  			}
  			stored, err = store.LoadResourceCheckpoint(ctx, "tenant", key)
-@@ -308,7 +314,7 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
+@@ -308,7 +315,7 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
  		t.Fatal(err)
  	}
  	m.cp[slot] = active
@@ -2916,7 +3354,7 @@ index d07b759e1..7505f25ce 100644
  		t.Fatal(err)
  	}
  	got, err := store.LoadCheckpoint(ctx, "tenant", "run", "items")
-@@ -333,7 +339,7 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
+@@ -333,7 +340,7 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
  	if ks.Shards[0].Key[0] != "active-job" {
  		t.Fatal("restart lost job identity")
  	}
@@ -2925,7 +3363,7 @@ index d07b759e1..7505f25ce 100644
  		t.Fatal(err)
  	}
  	durable, err = store.LoadResourceCheckpoint(ctx, "tenant", key)
-@@ -345,3 +351,323 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
+@@ -345,3 +352,381 @@ func TestReplayableJobStatePersistsPerRunBeforeCommit(t *testing.T) {
  		t.Fatal("commit did not promote state")
  	}
  }
@@ -2969,7 +3407,8 @@ index d07b759e1..7505f25ce 100644
 +		want   filament.RunStatus
 +		// counted is the run's filament.runs increment, or empty when the
 +		// reap's fold already counted it.
-+		counted string
++		counted      string
++		publishFails bool
 +	}{
 +		{
 +			name: "completed while running", status: filament.RunRunning, stream: filament.ReplicationStreamRetired, cursor: true,
@@ -2978,6 +3417,10 @@ index d07b759e1..7505f25ce 100644
 +		{
 +			name: "completed after the reap", status: filament.RunFailed, ended: &reapedAt, stream: filament.ReplicationStreamRetired, cursor: true,
 +			fact: completed, want: filament.RunFailed,
++		},
++		{
++			name: "refusal publish fails", status: filament.RunFailed, ended: &reapedAt, stream: filament.ReplicationStreamRetired, cursor: true,
++			fact: completed, want: filament.RunFailed, publishFails: true,
 +		},
 +		{
 +			name: "completed after the reap dropped its cursors", status: filament.RunFailed, ended: &reapedAt, stream: filament.ReplicationStreamRetired,
@@ -3019,12 +3462,18 @@ index d07b759e1..7505f25ce 100644
 +			defer func() { _ = refusals.Close() }()
 +			m := New()
 +			m.ds, m.bus = store, bus
++			var publishErr error
++			if tt.publishFails {
++				publishErr = errors.New("bus unavailable")
++				m.bus = failingRefusalBus{Bus: bus, err: publishErr}
++			}
 +			m.mx = telemetry.New(runs)
 +			if tt.cursor {
 +				m.cp[ckKey{run: "run-a", resource: "users"}] = checkpoint.NewStreamDelta("users", "0/16B6C50", 8)
 +			}
-+			if err := m.apply(ctx, tt.fact); err != nil {
-+				t.Fatal(err)
++			const outcomeSeq = 41
++			if err := m.applyWithSeq(ctx, tt.fact, outcomeSeq); !errors.Is(err, publishErr) {
++				t.Fatalf("fold returned %v, want %v", err, publishErr)
 +			}
 +			state, err := store.LoadRun(ctx, "tenant", "run-a")
 +			if err != nil {
@@ -3036,6 +3485,13 @@ index d07b759e1..7505f25ce 100644
 +			if tt.want == filament.RunFailed && !strings.Contains(state.Error, "replication stream retired") {
 +				t.Fatalf("error %q does not name the retired stream", state.Error)
 +			}
++			var wantRefusalSeq uint64
++			if tt.want == filament.RunFailed {
++				wantRefusalSeq = outcomeSeq
++			}
++			if state.RefusedOutcomeSeq != wantRefusalSeq {
++				t.Fatalf("refused outcome seq = %d, want %d", state.RefusedOutcomeSeq, wantRefusalSeq)
++			}
 +			if tt.ended != nil && !state.EndedAt.Equal(*tt.ended) {
 +				t.Fatalf("ended at %v, want the reap's %v kept", state.EndedAt, *tt.ended)
 +			}
@@ -3046,6 +3502,13 @@ index d07b759e1..7505f25ce 100644
 +			}
 +			if want := []string{tt.counted}; tt.counted == "" && len(runs.ended) != 0 || tt.counted != "" && !slices.Equal(runs.ended, want) {
 +				t.Fatalf("runs counted %q, want %q", runs.ended, tt.counted)
++			}
++			if tt.publishFails {
++				// Redelivery after the bus recovers republishes the stored decision.
++				m.bus = bus
++				if err := m.applyWithSeq(ctx, tt.fact, outcomeSeq); err != nil {
++					t.Fatal(err)
++				}
 +			}
 +			select {
 +			case msg := <-refusals.C():
@@ -3064,6 +3527,18 @@ index d07b759e1..7505f25ce 100644
 +			}
 +		})
 +	}
++}
++
++type failingRefusalBus struct {
++	eventbus.Bus
++	err error
++}
++
++func (b failingRefusalBus) Publish(ctx context.Context, subject string, payload any) error {
++	if f, ok := payload.(events.Fact); ok && f.Name == events.RunOutcomeRefused.Name() {
++		return b.err
++	}
++	return b.Bus.Publish(ctx, subject, payload)
 +}
 +
 +// runCounter records each filament.runs increment as status/error.type.
@@ -3135,6 +3610,7 @@ index d07b759e1..7505f25ce 100644
 +		status filament.RunStatus
 +		error  string
 +		writes []string
++		age    time.Duration
 +	}{
 +		{name: "unproven reap", facts: []events.Fact{unproven}, held: true, status: filament.RunFailed, error: "reaped"},
 +		{
@@ -3166,6 +3642,13 @@ index d07b759e1..7505f25ce 100644
 +			writes: []string{"hold=true", "position", "hold=false"},
 +		},
 +		{
++			name:         "the run completes after the retention deadline before the next sweep",
++			cursorBefore: events.RunFailed.Name(),
++			facts:        []events.Fact{unproven, completed},
++			status:       filament.RunCompleted, error: "reaped",
++			writes: []string{"hold=true", "hold=false"}, age: heldRetention,
++		},
++		{
 +			name: "a reap that reaches a run its worker failed",
 +			facts: []events.Fact{
 +				events.NewFact(events.RunFailed, envelope, events.RunFailedEvent{Error: "sink is down"}),
@@ -3193,7 +3676,12 @@ index d07b759e1..7505f25ce 100644
 +			}
 +			m := New()
 +			m.ds = store
++			now := time.Now()
++			m.now = func() time.Time { return now }
 +			for _, f := range tt.facts {
++				if f.Name == events.RunCompleted.Name() {
++					now = now.Add(tt.age)
++				}
 +				if f.Name == tt.cursorBefore {
 +					m.cp[ckKey{run: "run-a", resource: "users"}] = checkpoint.NewStreamDelta("users", "0/16B6C50", 8)
 +				}
@@ -3224,33 +3712,41 @@ index d07b759e1..7505f25ce 100644
 +// The accumulators of a run reaped without proof wait a bounded time for its
 +// worker, so runs whose workers never report do not accumulate.
 +func TestHeldAccumulatorsExpire(t *testing.T) {
-+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-+	m := New()
-+	m.now = func() time.Time { return now }
-+	cursor := checkpoint.NewStreamDelta("users", "0/16B6C50", 8)
-+	m.cp[ckKey{run: "run-a", resource: "users"}] = cursor
-+	m.setHeld("run-a", true)
-+	m.evictRun("run-a")
-+	now = now.Add(heldRetention)
-+	m.cp[ckKey{run: "run-b", resource: "users"}] = cursor
-+	m.setHeld("run-b", true)
-+	if _, ok := m.cp[ckKey{run: "run-a", resource: "users"}]; !ok {
-+		t.Fatal("run-a's cursor dropped within the retention")
-+	}
-+	now = now.Add(time.Second)
-+	m.setHeld("run-c", true)
-+	if _, ok := m.cp[ckKey{run: "run-a", resource: "users"}]; ok {
-+		t.Fatal("run-a's cursor kept past the retention")
-+	}
-+	if _, ok := m.held["run-a"]; ok {
-+		t.Fatal("run-a still held past the retention")
-+	}
-+	if _, ok := m.cp[ckKey{run: "run-b", resource: "users"}]; !ok {
-+		t.Fatal("run-b's cursor dropped within the retention")
-+	}
++	synctest.Test(t, func(t *testing.T) {
++		ctx, cancel := context.WithCancel(context.Background())
++		defer cancel()
++		m := New()
++		key := ckKey{run: "run-a", resource: "users"}
++		m.cp[key] = checkpoint.NewStreamDelta("users", "0/16B6C50", 8)
++		m.held[key.run] = time.Now()
++		m.Start(ctx)
++		synctest.Wait()
++
++		time.Sleep(heldRetention - time.Second)
++		synctest.Wait()
++		m.mu.Lock()
++		_, retained := m.cp[key]
++		m.mu.Unlock()
++		if !retained {
++			t.Fatal("cursor dropped within the retention")
++		}
++
++		time.Sleep(time.Second)
++		synctest.Wait()
++		m.mu.Lock()
++		_, retained = m.cp[key]
++		_, held := m.held[key.run]
++		m.mu.Unlock()
++		if retained {
++			t.Fatal("cursor kept past the retention")
++		}
++		if held {
++			t.Fatal("run still held past the retention")
++		}
++	})
 +}
 diff --git a/internal/modules/tracker/tracker.go b/internal/modules/tracker/tracker.go
-index d4943dd77..07c02f638 100644
+index d4943dd77..3d16bec36 100644
 --- a/internal/modules/tracker/tracker.go
 +++ b/internal/modules/tracker/tracker.go
 @@ -6,6 +6,7 @@ import (
@@ -3261,7 +3757,18 @@ index d4943dd77..07c02f638 100644
  	"sync"
  	"time"
  
-@@ -40,7 +41,14 @@ type Module struct {
+@@ -25,6 +26,10 @@ type Module struct {
+ 	log filament.Logger
+ 	mx  *telemetry.Set
+ 
++	// Keep the expiry sweep between fact folds so it cannot clear a cursor's
++	// durability boundary while a fold is deciding whether to persist it.
++	foldMu sync.Mutex
++
+ 	// Resumable-checkpoint accumulators, keyed by (run, resource). A single durable
+ 	// consumer folds facts serially, but the maps are mutex-guarded in case the host
+ 	// delivers concurrently. cp holds the live merged cursor; since counts written
+@@ -40,7 +45,14 @@ type Module struct {
  	boundary map[ckKey]filament.CheckpointPolicy
  	// folds holds each bounded run's dedup mark and unsaved batch totals.
  	folds map[runKey]*runFold
@@ -3277,7 +3784,7 @@ index d4943dd77..07c02f638 100644
  }
  
  func (m *Module) schemaFact(ctx context.Context, f events.Fact, seq uint64) (bool, error) {
-@@ -86,6 +94,7 @@ func New() *Module {
+@@ -86,6 +98,7 @@ func New() *Module {
  	return &Module{
  		cp: map[ckKey]filament.Checkpoint{}, since: map[ckKey]int{}, every: map[filament.RunID]int{},
  		bm: map[ckKey]*bmAccount{}, boundary: map[ckKey]filament.CheckpointPolicy{},
@@ -3285,19 +3792,71 @@ index d4943dd77..07c02f638 100644
  	}
  }
  
-@@ -343,10 +352,17 @@ func (m *Module) apply(ctx context.Context, f events.Fact) error {
+@@ -118,6 +131,22 @@ func (m *Module) Mount(ctx context.Context, d module.Deps) error {
+ 	return nil
+ }
+ 
++// Start periodically expires the in-memory checkpoint holds until ctx is canceled.
++func (m *Module) Start(ctx context.Context) {
++	go func() {
++		ticker := time.NewTicker(time.Minute)
++		defer ticker.Stop()
++		for {
++			select {
++			case <-ctx.Done():
++				return
++			case <-ticker.C:
++				m.expireHeld()
++			}
++		}
++	}()
++}
++
+ func (m *Module) confirmSchema(ctx context.Context, f events.Fact, seq uint64) error {
+ 	store, ok := m.ds.(filament.SchemaProposalStore)
+ 	if !ok {
+@@ -138,18 +167,18 @@ func (m *Module) recordCheck(ctx context.Context, f events.Fact, check events.Sc
+ 	return events.Emit(ctx, m.bus, events.SchemaReview, f.Envelope, events.SchemaReviewEvent{Outcome: check.Review.Revision.Outcome, PipelineID: check.PipelineID})
+ }
+ 
+-func (m *Module) applyCompleted(ctx context.Context, env events.Envelope, d events.RunCompletedEvent) error {
++func (m *Module) applyCompleted(ctx context.Context, f events.Fact, seq uint64, d events.RunCompletedEvent) error {
+ 	// A run that isolated resource failures committed only its healthy
+ 	// resources. A failed resource's cursor is promoted only when its
+ 	// writes were durable on Apply; commit-gated progress was aborted.
+-	skip := m.uncommittedFailures(env.Run, d.FailedResources)
++	skip := m.uncommittedFailures(f.Run, d.FailedResources)
+ 	for _, name := range slices.Concat(d.PendingResources, d.RejectedResources) {
+ 		if skip == nil {
+ 			skip = map[string]bool{}
+ 		}
+ 		skip[name] = true
+ 	}
+-	return m.terminalExcept(ctx, env, "completed", "", true, skip, d.Resources, func(r *filament.RunState) {
++	return m.terminalExcept(ctx, f, seq, "completed", "", true, skip, d.Resources, func(r *filament.RunState) {
+ 		r.Status = filament.RunCompleted
+ 		// The terminal fact carries the engine's authoritative totals.
+ 		r.Records = d.Records
+@@ -225,6 +254,9 @@ func (m *Module) onFact(ctx context.Context, msg eventbus.Message) error {
+ 	if !folds(f.Data) {
+ 		return nil
+ 	}
++	m.foldMu.Lock()
++	defer m.foldMu.Unlock()
++
+ 	// Continuous lifecycle and progress are owned by runtime persistence.
+ 	mode, err := m.executionMode(ctx, f.Tenant, f.Run)
+ 	if err != nil {
+@@ -343,39 +375,43 @@ func (m *Module) apply(ctx context.Context, f events.Fact) error {
  }
  
  func (m *Module) applyWithSeq(ctx context.Context, f events.Fact, seq uint64) error {
 -	env := f.Envelope
 -	if stale, err := m.staleOutcome(ctx, f); err != nil || stale {
 +	if skip, err := m.beforeFold(ctx, f); err != nil || skip {
-+		return err
-+	}
-+	if err := m.applyFact(ctx, f, seq); err != nil {
  		return err
  	}
-+	return m.afterFold(ctx, f)
++	return m.applyFact(ctx, f, seq)
 +}
 +
 +func (m *Module) applyFact(ctx context.Context, f events.Fact, seq uint64) error {
@@ -3305,7 +3864,71 @@ index d4943dd77..07c02f638 100644
  	switch d := f.Data.(type) {
  	case events.RunStartedEvent:
  		return m.applyStarted(ctx, env)
-@@ -537,13 +553,30 @@ func (m *Module) terminalExcept(
+ 
+ 	case events.RunCompletedEvent:
+-		return m.applyCompleted(ctx, env, d)
++		return m.applyCompleted(ctx, f, seq, d)
+ 
+ 	case events.RunFailedEvent:
+-		return m.terminalExcept(ctx, env, "failed", d.ErrorType, false, nil, d.Resources, func(r *filament.RunState) {
++		return m.terminalExcept(ctx, f, seq, "failed", d.ErrorType, false, nil, d.Resources, func(r *filament.RunState) {
+ 			r.Status = filament.RunFailed
+ 			r.Error = d.Error
+ 			raiseTotals(r, d.Records, d.Bytes, d.Resources)
+ 		})
+ 
+ 	case events.RunPartialEvent:
+-		return m.terminal(ctx, env, "partial", false, d.Resources, func(r *filament.RunState) {
++		return m.terminal(ctx, f, seq, "partial", false, d.Resources, func(r *filament.RunState) {
+ 			r.Status = filament.RunPartial
+ 			r.Error = d.Error
+ 			raiseTotals(r, d.Records, d.Bytes, d.Resources)
+ 		})
+ 
+ 	case events.RunCanceledEvent:
+-		return m.terminal(ctx, env, "canceled", false, d.Resources, func(r *filament.RunState) {
++		return m.terminal(ctx, f, seq, "canceled", false, d.Resources, func(r *filament.RunState) {
+ 			r.Status = filament.RunCanceled
+ 			raiseTotals(r, d.Records, d.Bytes, d.Resources)
+ 		})
+ 
+ 	case events.RunPausedEvent:
+-		return m.terminal(ctx, env, "paused", d.Committed, d.Resources, func(r *filament.RunState) {
++		return m.terminal(ctx, f, seq, "paused", d.Committed, d.Resources, func(r *filament.RunState) {
+ 			r.Status = filament.RunPaused
+ 		})
+ 
+@@ -513,13 +549,14 @@ func (m *Module) applyConformed(ctx context.Context, env events.Envelope, d even
+ // apply the status mutation, stamp the finish time, and record run metrics.
+ func (m *Module) terminal(
+ 	ctx context.Context,
+-	env events.Envelope,
++	f events.Fact,
++	seq uint64,
+ 	status string,
+ 	promoteCommitGated bool,
+ 	totals []events.ResourceTotal,
+ 	fn func(*filament.RunState),
+ ) error {
+-	return m.terminalExcept(ctx, env, status, "", promoteCommitGated, nil, totals, fn)
++	return m.terminalExcept(ctx, f, seq, status, "", promoteCommitGated, nil, totals, fn)
+ }
+ 
+ // terminalExcept is terminal that discards, rather than persists, the
+@@ -527,23 +564,51 @@ func (m *Module) terminal(
+ // run's failure.
+ func (m *Module) terminalExcept(
+ 	ctx context.Context,
+-	env events.Envelope,
++	f events.Fact,
++	seq uint64,
+ 	status, errorType string,
+ 	promoteCommitGated bool,
+ 	skip map[string]bool,
+ 	totals []events.ResourceTotal,
+ 	fn func(*filament.RunState),
+ ) error {
++	env := f.Envelope
  	for resource := range skip {
  		m.discardResource(env.Run, resource)
  	}
@@ -3329,24 +3952,29 @@ index d4943dd77..07c02f638 100644
 +	var refusal string
  	if err := m.mutate(ctx, env, func(r *filament.RunState) {
 +		alreadyFailed = r.Status == filament.RunFailed
++		if alreadyFailed && seq != 0 && r.RefusedOutcomeSeq == seq {
++			// Redelivery republishes the stored decision and its original error.
++			retired = true
++			refusal = r.Error
++			return
++		}
  		fn(r)
 +		if retired {
 +			refuseOutcome(r, refused)
++			r.RefusedOutcomeSeq = seq
 +			refusal = r.Error
++		} else {
++			r.RefusedOutcomeSeq = 0
 +		}
  		for _, total := range totals {
  			if len(total.Conformed) == 0 {
  				continue
-@@ -561,16 +594,206 @@ func (m *Module) terminalExcept(
+@@ -561,16 +626,222 @@ func (m *Module) terminalExcept(
  			m.mx.ValuesConformed(ctx, labels.pipeline, total.Resource, a.Rule, a.Action, a.Values)
  		}
  	}
 -	m.observeRun(ctx, env, status, errorType, labels)
-+	if retired {
-+		if err := m.publishRefusal(ctx, env, status, refusal); err != nil {
-+			return err
-+		}
-+	}
+-	m.evictRun(env.Run)
 +	switch {
 +	case !retired:
 +		m.observeRun(ctx, env, status, errorType, labels)
@@ -3355,10 +3983,19 @@ index d4943dd77..07c02f638 100644
 +	default:
 +		// The run's first terminal fold, the reap, already counted it failed.
 +	}
- 	m.evictRun(env.Run)
- 	return nil
- }
- 
++	keepHold := unprovenReap(f.Data)
++	m.evictRun(env.Run, keepHold)
++	if !keepHold {
++		if err := m.clearReapHold(ctx, env); err != nil {
++			return err
++		}
++	}
++	if retired {
++		return m.publishRefusal(ctx, f, refusal)
++	}
++	return nil
++}
++
 +// reapedOnRetiredStream reports whether a run that already failed, as a reaped
 +// run has, reads a replication stream that has since been retired. A
 +// run that ended any other way keeps its outcome: a completion redelivered
@@ -3401,7 +4038,7 @@ index d4943dd77..07c02f638 100644
 +	if !unprovenReap(f.Data) {
 +		if _, terminal := terminalFactStatus(f.Data); terminal {
 +			// The run's own outcome folds its accumulators and evicts them.
-+			m.setHeld(f.Run, false)
++			m.expireRunHold(f.Run)
 +		}
 +		return false, nil
 +	}
@@ -3425,47 +4062,52 @@ index d4943dd77..07c02f638 100644
 +	}
 +	// A CDC cursor is saved only when the run commits, so the reap's fold
 +	// saves none. Keep it for the worker's outcome to promote.
-+	m.setHeld(f.Run, true)
++	m.mu.Lock()
++	m.held[f.Run] = m.clock()
++	m.mu.Unlock()
 +	return false, nil
 +}
 +
 +// heldRetention bounds how long the accumulators of a run reaped without proof
-+// wait for its worker to report. A worker silent that long has stopped.
++// wait for its worker to report. The stored hold on the stream lasts until the
++// worker reports its outcome, regardless of the in-memory checkpoint retention.
 +const heldRetention = 24 * time.Hour
 +
-+// setHeld marks or clears an unproven reap's hold on the run's accumulators.
-+// Marking one also drops the holds that outlived heldRetention, so runs whose
-+// workers never report do not accumulate.
-+func (m *Module) setHeld(run filament.RunID, held bool) {
++// expireRunHold checks the deadline before a terminal fold can use the cursors.
++func (m *Module) expireRunHold(run filament.RunID) {
 +	m.mu.Lock()
 +	defer m.mu.Unlock()
-+	if !held {
-+		delete(m.held, run)
-+		return
-+	}
-+	now := m.clock()
-+	for other, since := range m.held {
-+		if now.Sub(since) > heldRetention {
-+			delete(m.held, other)
-+			m.evictLocked(other)
-+		}
-+	}
-+	m.held[run] = now
++	m.expireHoldLocked(run, m.clock())
 +}
 +
-+// afterFold ends an unproven reap's hold on the run's stream once the run's
++func (m *Module) expireHeld() {
++	m.foldMu.Lock()
++	defer m.foldMu.Unlock()
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	now := m.clock()
++	for run := range m.held {
++		m.expireHoldLocked(run, now)
++	}
++}
++
++func (m *Module) expireHoldLocked(run filament.RunID, now time.Time) {
++	if since, ok := m.held[run]; ok && now.Sub(since) >= heldRetention {
++		delete(m.held, run)
++		m.evictCheckpointsLocked(run)
++	}
++}
++
++// clearReapHold ends an unproven reap's hold on the run's stream once the run's
 +// own outcome has folded, checkpoint promotion included. The worker that
 +// sends one has finished the run, and any position it saved is durable before
 +// the stream can be given up.
-+func (m *Module) afterFold(ctx context.Context, f events.Fact) error {
-+	if _, terminal := terminalFactStatus(f.Data); !terminal || unprovenReap(f.Data) {
-+		return nil
-+	}
++func (m *Module) clearReapHold(ctx context.Context, env events.Envelope) error {
 +	store, ok := m.ds.(filament.RunReapEvidenceStore)
 +	if !ok {
 +		return nil
 +	}
-+	return store.SetRunReapedUnproven(ctx, f.Tenant, f.Run, false)
++	return store.SetRunReapedUnproven(ctx, env.Tenant, env.Run, false)
 +}
 +
 +// unprovenReap reports whether data is the reaper's failure of a run whose
@@ -3489,20 +4131,16 @@ index d4943dd77..07c02f638 100644
 +// publishRefusal tells a client tailing the run that the tracker folded its
 +// late outcome as failed. It reuses the outcome's envelope, so a fold
 +// redelivered after the publish repeats the same message.
-+func (m *Module) publishRefusal(ctx context.Context, env events.Envelope, status, refusal string) error {
++func (m *Module) publishRefusal(ctx context.Context, outcome events.Fact, refusal string) error {
 +	if m.bus == nil {
 +		return nil
 +	}
-+	outcome := events.RunCompleted.Name()
-+	if status == "paused" {
-+		outcome = events.RunPaused.Name()
++	if err := events.Emit(ctx, m.bus, events.RunOutcomeRefused, outcome.Envelope, events.RunOutcomeRefusedEvent{Outcome: outcome.Name, Error: refusal}); err != nil {
++		return fmt.Errorf("tracker: publish %s for run %q: %w", events.RunOutcomeRefused.Name(), outcome.Run, err)
 +	}
-+	if err := events.Emit(ctx, m.bus, events.RunOutcomeRefused, env, events.RunOutcomeRefusedEvent{Outcome: outcome, Error: refusal}); err != nil {
-+		return fmt.Errorf("tracker: publish %s for run %q: %w", events.RunOutcomeRefused.Name(), env.Run, err)
-+	}
-+	return nil
-+}
-+
+ 	return nil
+ }
+ 
 +// streamLoader is the part of filament.ReplicationStreamStore the tracker reads.
 +type streamLoader interface {
 +	LoadReplicationStream(ctx context.Context, id string) (filament.ReplicationStream, error)
@@ -3531,21 +4169,50 @@ index d4943dd77..07c02f638 100644
 +
  // evictRun drops the run's accumulator entries once it is terminal, so the
  // maps don't grow with every run the process ever tracked.
- func (m *Module) evictRun(run filament.RunID) {
+-func (m *Module) evictRun(run filament.RunID) {
++func (m *Module) evictRun(run filament.RunID, keepHold bool) {
  	m.mu.Lock()
  	defer m.mu.Unlock()
-+	if _, held := m.held[run]; held {
-+		return
++	if !keepHold {
++		delete(m.held, run)
++		m.evictCheckpointsLocked(run)
 +	}
-+	m.evictLocked(run)
++	for key := range m.modes {
++		if key.run == run {
++			delete(m.modes, key)
++		}
++	}
++	for key := range m.folds {
++		if key.run == run {
++			delete(m.folds, key)
++		}
++	}
 +}
 +
-+// evictLocked is evictRun with m.mu held.
-+func (m *Module) evictLocked(run filament.RunID) {
++// evictCheckpointsLocked drops cursors and checkpoint bookkeeping under m.mu.
++// The periodic sweep leaves any newer pending batch totals to the fact pump.
++func (m *Module) evictCheckpointsLocked(run filament.RunID) {
  	for key := range m.cp {
  		if key.run == run {
  			delete(m.cp, key)
-@@ -790,8 +1013,10 @@ func (m *Module) flushResource(ctx context.Context, tenant filament.TenantID, ru
+@@ -592,16 +863,6 @@ func (m *Module) evictRun(run filament.RunID) {
+ 		}
+ 	}
+ 	delete(m.every, run)
+-	for key := range m.modes {
+-		if key.run == run {
+-			delete(m.modes, key)
+-		}
+-	}
+-	for key := range m.folds {
+-		if key.run == run {
+-			delete(m.folds, key)
+-		}
+-	}
+ }
+ 
+ // discardResource drops a resource's tentative progress after its sink writes
+@@ -790,8 +1051,10 @@ func (m *Module) flushResource(ctx context.Context, tenant filament.TenantID, ru
  // flushRunFor persists every accumulated cursor for the run. Incremental and CDC
  // cursors become durable only after a terminal fact proves the worker reached a
  // committed pause/completion boundary; other cursor modes retain their existing
@@ -3558,7 +4225,7 @@ index d4943dd77..07c02f638 100644
  	m.mu.Lock()
  	pending := make(map[string]filament.Checkpoint)
  	for key, cp := range m.cp {
-@@ -806,8 +1031,20 @@ func (m *Module) flushRunFor(ctx context.Context, tenant filament.TenantID, run
+@@ -806,8 +1069,20 @@ func (m *Module) flushRunFor(ctx context.Context, tenant filament.TenantID, run
  	persisted := 0
  	failed := 0
  	var failures []error
@@ -3579,7 +4246,7 @@ index d4943dd77..07c02f638 100644
  		if err != nil {
  			failed++
  			failures = append(failures, fmt.Errorf("persist checkpoint for resource %q (%s): %w", resource, reason, err))
-@@ -824,11 +1061,13 @@ func (m *Module) flushRunFor(ctx context.Context, tenant filament.TenantID, run
+@@ -824,11 +1099,13 @@ func (m *Module) flushRunFor(ctx context.Context, tenant filament.TenantID, run
  			filament.Field{Key: "promote_commit_gated", Value: promoteCommitGated},
  			filament.Field{Key: "pending_checkpoints", Value: len(pending)},
  			filament.Field{Key: "persisted_checkpoints", Value: persisted},
@@ -3716,6 +4383,20 @@ index ec23ae252..d11b01c92 100644
 +  // source that keeps no consumer, or one already gone, succeeds.
 +  rpc CleanupReplicationStream(CleanupReplicationStreamRequest) returns (CleanupReplicationStreamResponse);
  }
+diff --git a/run.go b/run.go
+index 758cc6faa..3ea2ea07c 100644
+--- a/run.go
++++ b/run.go
+@@ -400,6 +400,9 @@ type RunState struct {
+ 	// ResumeCommandSeq is the bus stream sequence of the run.resume_commanded
+ 	// fact that last reset this run to RunRequested, or 0 when unset.
+ 	ResumeCommandSeq uint64
++	// RefusedOutcomeSeq identifies the bus message whose outcome the tracker
++	// stored as failed, or 0 when the current outcome was not refused.
++	RefusedOutcomeSeq uint64
+ }
+ 
+ // RunStatus is the lifecycle state of a run or resource.
 diff --git a/runner/ack.go b/runner/ack.go
 index e2111fff3..4cc57dd49 100644
 --- a/runner/ack.go
@@ -4347,7 +5028,7 @@ index 7f76da444..07b3b6523 100644
 +	}
 +}
 diff --git a/server/runs.go b/server/runs.go
-index 75cb84562..23a9d2617 100644
+index 75cb84562..84ff40427 100644
 --- a/server/runs.go
 +++ b/server/runs.go
 @@ -302,7 +302,18 @@ func (a *Server) TailRun(ctx context.Context, req *connect.Request[ingestionv1.T
@@ -4393,9 +5074,9 @@ index 75cb84562..23a9d2617 100644
  					return err
  				}
 +				if state.Status != want && commitOutcome(f.Data) {
-+					return a.tailLateOutcome(ctx, tenant, run, f, want, sub, send)
++					return a.tailLateOutcome(ctx, f, msg.Seq(), want, sub, send)
 +				}
-+				if state.Status != want && unprovenReap(f.Data) {
++				if unprovenReap(f.Data) {
 +					// The tracker skips a reap that reaches a run its worker
 +					// already ended, so the run keeps the stored outcome.
 +					return send(tailResponse(runSnapshotEvent(state, false)))
@@ -4403,7 +5084,7 @@ index 75cb84562..23a9d2617 100644
  				return send(tailResponse(eventToProto(f, false)))
  			}
  			if err := send(tailResponse(eventToProto(f, false))); err != nil {
-@@ -343,25 +371,108 @@ func (a *Server) TailRun(ctx context.Context, req *connect.Request[ingestionv1.T
+@@ -343,25 +371,116 @@ func (a *Server) TailRun(ctx context.Context, req *connect.Request[ingestionv1.T
  	}
  }
  
@@ -4431,46 +5112,54 @@ index 75cb84562..23a9d2617 100644
 +
 +// tailLateOutcome answers a completion or committed pause that reached a run
 +// already stored with another outcome, as a reaped run's own outcome does. The
-+// tracker either accepts it, and the run is stored with it, or folds it as
-+// failed and publishes run.outcome_refused. The client gets whichever the
-+// tracker decided.
++// tracker either stores the requested status or records the refused message's
++// sequence alongside the failed status. The stored decision is sufficient
++// even when delivery of run.outcome_refused fails.
 +func (a *Server) tailLateOutcome(
 +	ctx context.Context,
-+	tenant filament.TenantID,
-+	run filament.RunID,
 +	outcome events.Fact,
++	seq uint64,
 +	want filament.RunStatus,
 +	sub eventbus.Subscription,
 +	send func(*ingestionv1.TailRunResponse) error,
 +) error {
 +	ticker := time.NewTicker(10 * time.Millisecond)
 +	defer ticker.Stop()
++	messages := sub.C()
 +	for {
  		select {
  		case <-ctx.Done():
  			return nil
  		case <-ticker.C:
-+			state, ok, err := a.loadRunSnapshot(ctx, tenant, run)
++			state, ok, err := a.loadRunSnapshot(ctx, outcome.Tenant, outcome.Run)
 +			if err != nil {
 +				return connect.NewError(connect.CodeInternal, err)
 +			}
 +			if ok && state.Status == want {
 +				return send(tailResponse(eventToProto(outcome, false)))
 +			}
-+		case msg, ok := <-sub.C():
++			if ok && state.Status == filament.RunFailed && seq != 0 && state.RefusedOutcomeSeq == seq {
++				return send(tailResponse(runSnapshotEvent(state, false)))
++			}
++		case msg, ok := <-messages:
 +			if !ok {
-+				return nil
++				messages = nil
++				continue
 +			}
 +			f, err := events.Decode(msg)
 +			_ = msg.Ack()
-+			if err != nil || f.Name != events.RunOutcomeRefused.Name() {
++			refusal, refused := f.Data.(events.RunOutcomeRefusedEvent)
++			if err != nil || !refused || refusal.Outcome != outcome.Name || f.Seq != outcome.Seq || !f.At.Equal(outcome.At) {
 +				continue
 +			}
-+			state, _, err := a.loadRunSnapshot(ctx, tenant, run)
++			// An older tracker announces its decision on the bus without a stored sequence.
++			state, ok, err := a.loadRunSnapshot(ctx, outcome.Tenant, outcome.Run)
 +			if err != nil {
 +				return connect.NewError(connect.CodeInternal, err)
 +			}
-+			return send(tailResponse(runSnapshotEvent(state, false)))
++			if ok && state.Status == filament.RunFailed && (state.RefusedOutcomeSeq == 0 || state.RefusedOutcomeSeq == seq) {
++				return send(tailResponse(runSnapshotEvent(state, false)))
++			}
  		}
  	}
  }
@@ -4517,10 +5206,10 @@ index 75cb84562..23a9d2617 100644
  	if err != nil {
 diff --git a/server/tail_test.go b/server/tail_test.go
 new file mode 100644
-index 000000000..9641f59e1
+index 000000000..d204588f2
 --- /dev/null
 +++ b/server/tail_test.go
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,160 @@
 +package server
 +
 +import (
@@ -4541,18 +5230,22 @@ index 000000000..9641f59e1
 +// when it is accepted, the stored failure when it is refused.
 +func TestTailLateOutcome(t *testing.T) {
 +	for _, tt := range []struct {
-+		name    string
-+		refused bool
-+		want    string
++		name      string
++		refused   bool
++		notify    bool
++		want      string
++		wantError string
 +	}{
 +		{name: "accepted", want: events.RunCompleted.Name()},
-+		{name: "refused", refused: true, want: events.RunFailed.Name()},
++		{name: "refused with only a notification", refused: true, notify: true, want: events.RunFailed.Name(), wantError: "replication stream retired"},
++		{name: "refused without a notification", refused: true, want: events.RunFailed.Name(), wantError: "replication stream retired"},
 +	} {
 +		t.Run(tt.name, func(t *testing.T) {
 +			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 +			defer cancel()
 +			store := sqlite.NewMemory()
-+			reaped := filament.RunState{Run: "run-a", Tenant: "tenant", Status: filament.RunFailed, Error: "reaped"}
++			const outcomeSeq = 41
++			reaped := filament.RunState{Run: "run-a", Tenant: "tenant", Status: filament.RunFailed, Error: "earlier failure", RefusedOutcomeSeq: outcomeSeq - 1}
 +			if err := store.SaveRun(ctx, reaped); err != nil {
 +				t.Fatal(err)
 +			}
@@ -4572,11 +5265,18 @@ index 000000000..9641f59e1
 +				if !tt.refused {
 +					state := reaped
 +					state.Status = filament.RunCompleted
++					state.RefusedOutcomeSeq = 0
 +					folded <- store.SaveRun(ctx, state)
 +					return
 +				}
 +				state := reaped
-+				state.Error = "replication stream retired"
++				state.Error = tt.wantError
++				if !tt.notify {
++					state.RefusedOutcomeSeq = outcomeSeq
++					folded <- store.SaveRun(ctx, state)
++					return
++				}
++				state.RefusedOutcomeSeq = 0
 +				if err := store.SaveRun(ctx, state); err != nil {
 +					folded <- err
 +					return
@@ -4588,14 +5288,14 @@ index 000000000..9641f59e1
 +			var sent []*ingestionv1.TailRunResponse
 +			send := func(r *ingestionv1.TailRunResponse) error { sent = append(sent, r); return nil }
 +			api := New(nil, store, nil, bus)
-+			if err := api.tailLateOutcome(ctx, "tenant", "run-a", completion, filament.RunCompleted, sub, send); err != nil {
++			if err := api.tailLateOutcome(ctx, completion, outcomeSeq, filament.RunCompleted, sub, send); err != nil {
 +				t.Fatal(err)
 +			}
 +			if err := <-folded; err != nil {
 +				t.Fatal(err)
 +			}
-+			if len(sent) != 1 || sent[0].GetEvent().GetEventType() != tt.want {
-+				t.Fatalf("sent %v, want one %s", sent, tt.want)
++			if len(sent) != 1 || sent[0].GetEvent().GetEventType() != tt.want || sent[0].GetEvent().GetFields().GetError() != tt.wantError {
++				t.Fatalf("sent %v, want one %s with error %q", sent, tt.want, tt.wantError)
 +			}
 +		})
 +	}
@@ -4607,10 +5307,11 @@ index 000000000..9641f59e1
 +	envelope := events.Envelope{Tenant: "tenant", Run: "run-a", At: time.Now()}
 +	completion := events.NewFact(events.RunCompleted, envelope, events.RunCompletedEvent{})
 +	for _, tt := range []struct {
-+		name   string
-+		stored filament.RunState
-+		facts  []events.Fact
-+		want   string
++		name      string
++		stored    filament.RunState
++		facts     []events.Fact
++		want      string
++		wantError string
 +	}{
 +		{
 +			// The bus delivers the refusal before the completion it refused.
@@ -4620,7 +5321,7 @@ index 000000000..9641f59e1
 +				events.NewFact(events.RunOutcomeRefused, envelope, events.RunOutcomeRefusedEvent{Outcome: completion.Name, Error: "replication stream retired"}),
 +				completion,
 +			},
-+			want: events.RunFailed.Name(),
++			want: events.RunFailed.Name(), wantError: "replication stream retired",
 +		},
 +		{
 +			// The tracker skips a reap that reaches a run its worker ended.
@@ -4628,6 +5329,12 @@ index 000000000..9641f59e1
 +			stored: filament.RunState{Run: "run-a", Tenant: "tenant", Status: filament.RunCompleted},
 +			facts:  []events.Fact{events.NewFact(events.RunFailed, envelope, events.RunFailedEvent{Error: "reaped", Unproven: true})},
 +			want:   events.RunCompleted.Name(),
++		},
++		{
++			name:   "stale unproven reap after the worker failed",
++			stored: filament.RunState{Run: "run-a", Tenant: "tenant", Status: filament.RunFailed, Error: "sink is down"},
++			facts:  []events.Fact{events.NewFact(events.RunFailed, envelope, events.RunFailedEvent{Error: "reaped", Unproven: true})},
++			want:   events.RunFailed.Name(), wantError: "sink is down",
 +		},
 +	} {
 +		t.Run(tt.name, func(t *testing.T) {
@@ -4656,6 +5363,9 @@ index 000000000..9641f59e1
 +			// A live answer, not the snapshot the ticker sends.
 +			if len(sent) != 1 || sent[0].GetEvent().GetEventType() != tt.want || sent[0].GetEvent().GetIsReplay() {
 +				t.Fatalf("sent %v, want one live %s", sent, tt.want)
++			}
++			if got := sent[0].GetEvent().GetFields().GetError(); got != tt.wantError {
++				t.Fatalf("error = %q, want %q", got, tt.wantError)
 +			}
 +		})
 +	}
@@ -4764,10 +5474,10 @@ index bd0d47464..8cf99e6ea 100644
  func (s *Set) RunStarted(ctx context.Context, pipeline string, waited time.Duration) {
 diff --git a/tests/integration/pipeline/release/postgres_test.go b/tests/integration/pipeline/release/postgres_test.go
 new file mode 100644
-index 000000000..86a68f360
+index 000000000..c1058f731
 --- /dev/null
 +++ b/tests/integration/pipeline/release/postgres_test.go
-@@ -0,0 +1,629 @@
+@@ -0,0 +1,632 @@
 +//go:build integration
 +
 +package release_test
@@ -5268,6 +5978,9 @@ index 000000000..86a68f360
 +	state := h.outcome(t, ctx, run)
 +	if state.Status != filament.RunFailed || !strings.Contains(state.Error, "replication stream retired") {
 +		t.Fatalf("the run that committed after its stream retired ended as %v (error %q)", state.Status, state.Error)
++	}
++	if state.RefusedOutcomeSeq == 0 {
++		t.Fatal("the refusal was not stored with the failed outcome")
 +	}
 +	if saved := h.positions(t, ctx, pipelineID); saved != 0 {
 +		t.Fatalf("%d position(s) saved on a retired stream", saved)

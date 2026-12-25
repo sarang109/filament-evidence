@@ -15,7 +15,7 @@
     "review_comments_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044/comments",
     "review_comment_url": "https://api.github.com/repos/galaxy-io/filament/pulls/comments{/number}",
     "comments_url": "https://api.github.com/repos/galaxy-io/filament/issues/1044/comments",
-    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/5e373031ed5f330e9f7374823bba5062e45101c7",
+    "statuses_url": "https://api.github.com/repos/galaxy-io/filament/statuses/c735741798d9dfdb98e98535844309357d9434e8",
     "number": 1044,
     "state": "open",
     "locked": false,
@@ -46,10 +46,10 @@
     "milestone": null,
     "active_lock_reason": null,
     "created_at": "2026-12-20T20:50:31Z",
-    "updated_at": "2026-12-24T02:18:50Z",
+    "updated_at": "2026-12-25T14:22:27Z",
     "closed_at": null,
     "merged_at": null,
-    "merge_commit_sha": "a42ee24c6c2985ced4754ac187af555c459e59de",
+    "merge_commit_sha": "fc15309d45846e291a424940684c073a253d212b",
     "assignee": null,
     "assignees": [],
     "requested_reviewers": [],
@@ -100,7 +100,7 @@
         "watchers": 0,
         "open_issues_count": 0,
         "open_issues": 0,
-        "size": 31430,
+        "size": 31563,
         "default_branch": "main",
         "has_issues": false,
         "has_projects": true,
@@ -109,7 +109,7 @@
         "has_downloads": false,
         "has_discussions": false,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-24T04:21:34Z",
+        "pushed_at": "2026-12-25T14:21:24Z",
         "created_at": "2026-12-15T17:21:43Z",
         "updated_at": "2026-12-15T18:56:52Z",
         "allow_forking": true,
@@ -166,7 +166,7 @@
         "hooks_url": "https://api.github.com/repos/sarang109/filament/hooks",
         "svn_url": "https://github.com/sarang109/filament"
       },
-      "sha": "5e373031ed5f330e9f7374823bba5062e45101c7",
+      "sha": "c735741798d9dfdb98e98535844309357d9434e8",
       "user": {
         "login": "sarang109",
         "id": 51379541,
@@ -248,8 +248,8 @@
         "stargazers_count": 385,
         "watchers_count": 385,
         "watchers": 385,
-        "open_issues_count": 92,
-        "open_issues": 92,
+        "open_issues_count": 91,
+        "open_issues": 91,
         "size": 31612,
         "default_branch": "main",
         "has_issues": true,
@@ -259,9 +259,9 @@
         "has_downloads": false,
         "has_discussions": true,
         "has_pull_requests": true,
-        "pushed_at": "2026-12-23T22:32:03Z",
+        "pushed_at": "2026-12-25T14:45:04Z",
         "created_at": "2026-06-30T18:01:23Z",
-        "updated_at": "2026-12-24T01:40:23Z",
+        "updated_at": "2026-12-24T17:13:36Z",
         "allow_forking": true,
         "web_commit_signoff_required": false,
         "pull_request_creation_policy": "all",
@@ -316,7 +316,7 @@
         "hooks_url": "https://api.github.com/repos/galaxy-io/filament/hooks",
         "svn_url": "https://github.com/galaxy-io/filament"
       },
-      "sha": "5f40ab50a012b494b91280ce70ab8e0105364218",
+      "sha": "376fb1ad113df263a6a276fcad6ec1d748d48362",
       "user": {
         "login": "galaxy-io",
         "id": 185579460,
@@ -347,7 +347,7 @@
         "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044/commits"
       },
       "statuses": {
-        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/5e373031ed5f330e9f7374823bba5062e45101c7"
+        "href": "https://api.github.com/repos/galaxy-io/filament/statuses/c735741798d9dfdb98e98535844309357d9434e8"
       },
       "html": {
         "href": "https://github.com/galaxy-io/filament/pull/1044"
@@ -376,7 +376,7 @@
     "comments": 15,
     "review_comments": 17,
     "maintainer_can_modify": true,
-    "commits": 13,
+    "commits": 14,
     "additions": 1427,
     "deletions": 73,
     "changed_files": 13
@@ -1452,6 +1452,93 @@
           "html_url": "https://github.com/galaxy-io/filament/commit/295879181da11207e05bb9bdbcfa702078db81ca"
         }
       ]
+    },
+    {
+      "sha": "c735741798d9dfdb98e98535844309357d9434e8",
+      "node_id": "C_kwDOWUuD89oAKGM3MzU3NDE3OThkOWRmZGI5OGU5ODUzNTg0NDMwOTM1N2Q5NDM0ZTg",
+      "commit": {
+        "author": {
+          "name": "Saloni Gupta",
+          "email": "sgnl264@gmail.com",
+          "date": "2026-12-25T14:21:24Z"
+        },
+        "committer": {
+          "name": "GitHub",
+          "email": "noreply@github.com",
+          "date": "2026-12-25T14:21:24Z"
+        },
+        "message": "Merge branch 'main' into fix/postgres-cdc-replica-identity-index",
+        "tree": {
+          "sha": "4fe2b7e075f1eee9c4b569e5091a2c1a049be79d",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/4fe2b7e075f1eee9c4b569e5091a2c1a049be79d"
+        },
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/c735741798d9dfdb98e98535844309357d9434e8",
+        "comment_count": 0,
+        "verification": {
+          "verified": true,
+          "reason": "valid",
+          "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrLnvkCRC1aQ7uu5UhlAAAmnAQAIzVWPnddBAlwaTgXL5kQFrp\npPh1wgAZsnKoGw5NGvgLc3d5Wzhl++BEhcOjRPotyen4UmgVYMjtSmvzCPoc8gZX\njPbc+doRJ8r0x650bdhEeYcZWLxHLqlY0s38o952BYIBWCCJSQgB2AEd0jPgkN90\nS6/sSfIMgNctJMNbEfjRSnhOC4EMKXpte9eiGGvovHK1IjxrY5rsVAveOvNbmwrx\njqBQzjQ368sNX+SDpuHl99trawIOVM86YCVGehZjZ4Lu5p4Zf7zipHOMGveBivoU\nhfcgsODH4wxDVraztRfxUrPJoy2n29xTNG5Faor6uQME12WyN+FLxGcqzntXaE6m\npCY9HqeLGWwVuY90SUqm4qzKbarFKhUMK6Q09Mi07BRFCxC5uesEoLeaDGGloV06\n29ZVP2eSE2uNYU3ssDQbECI2ym77PinVboLOXBnnmu38VZlEv746+X4ORjUe40N4\nsTWpd3HZn18NvRBb3ztDAnjc8IY3GJge56KWldSQSFoeYlsdFlo/RJ4lwMNW7Lyr\nZ1oTIVm/UQg1RJsLRfJd/SFG/tQjCtIrQ2Ej7xrQZubUO54m2++cuqRT5wNYdqDK\nvhEqE5fuJr3g7S5zvdZs2Xq0nfJ62Fr2ogC2yEZvHgC8ZGfY6+Vso6NdU8wrePO1\nHy8PGKRtnHV0Jjg+jsX2\n=ex4J\n-----END PGP SIGNATURE-----\n",
+          "payload": "tree 4fe2b7e075f1eee9c4b569e5091a2c1a049be79d\nparent 5e373031ed5f330e9f7374823bba5062e45101c7\nparent 376fb1ad113df263a6a276fcad6ec1d748d48362\nauthor Saloni Gupta <sgnl264@gmail.com> 1798208484 +0100\ncommitter GitHub <noreply@github.com> 1798208484 +0100\n\nMerge branch 'main' into fix/postgres-cdc-replica-identity-index",
+          "verified_at": "2026-12-25T14:21:25Z"
+        }
+      },
+      "url": "https://api.github.com/repos/galaxy-io/filament/commits/c735741798d9dfdb98e98535844309357d9434e8",
+      "html_url": "https://github.com/galaxy-io/filament/commit/c735741798d9dfdb98e98535844309357d9434e8",
+      "comments_url": "https://api.github.com/repos/galaxy-io/filament/commits/c735741798d9dfdb98e98535844309357d9434e8/comments",
+      "author": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "web-flow",
+        "id": 19864447,
+        "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+        "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/web-flow",
+        "html_url": "https://github.com/web-flow",
+        "followers_url": "https://api.github.com/users/web-flow/followers",
+        "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+        "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+        "organizations_url": "https://api.github.com/users/web-flow/orgs",
+        "repos_url": "https://api.github.com/users/web-flow/repos",
+        "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/web-flow/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "5e373031ed5f330e9f7374823bba5062e45101c7",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/5e373031ed5f330e9f7374823bba5062e45101c7",
+          "html_url": "https://github.com/galaxy-io/filament/commit/5e373031ed5f330e9f7374823bba5062e45101c7"
+        },
+        {
+          "sha": "376fb1ad113df263a6a276fcad6ec1d748d48362",
+          "url": "https://api.github.com/repos/galaxy-io/filament/commits/376fb1ad113df263a6a276fcad6ec1d748d48362",
+          "html_url": "https://github.com/galaxy-io/filament/commit/376fb1ad113df263a6a276fcad6ec1d748d48362"
+        }
+      ]
     }
   ],
   "files": [
@@ -2290,6 +2377,48 @@
       },
       "submitted_at": "2026-12-24T02:07:45Z",
       "commit_id": "295879181da11207e05bb9bdbcfa702078db81ca"
+    },
+    {
+      "id": 6508382012,
+      "node_id": "PRR_kwDOTJza_M8AAAABg-4HPA",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "Thanks @sarang109, both of my questions are answered, looks good. Ive merged main to check for conflicts and the CI",
+      "state": "APPROVED",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6508382012",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "author_association": "MEMBER",
+      "is_copilot_code_review": false,
+      "copilot_code_review_effort": null,
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6508382012"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-25T14:22:27Z",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8"
     }
   ],
   "review_comments": [
@@ -2444,7 +2573,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABKbl2bg",
       "diff_hunk": "@@ -602,36 +609,107 @@ func (s *Source) publicationColumnLists(ctx context.Context, resources []string)\n // itself, or each leaf partition, whose own identity applies even when the\n // stream publishes through the partitioned root.\n func (s *Source) identityCovered(ctx context.Context, resource string, selected []string) (bool, error) {\n-\trows, err := s.pool.Query(ctx, `SELECT l.relreplident::text, COALESCE((\n-\t\tSELECT array_agg(a.attname ORDER BY k.ord)\n-\t\tFROM pg_index i\n-\t\tJOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true\n-\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n-\t\tWHERE i.indrelid = l.oid AND i.indisreplident), '{}')::text[]\n+\tidentities, err := s.replicaIdentities(ctx, resource)\n+\tif err != nil {\n+\t\treturn false, err\n+\t}\n+\tfor _, id := range identities {\n+\t\tif id.partitioned {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif id.kind == \"f\" || (id.kind == \"i\" && !subsetOf(id.columns, selected)) {\n+\t\t\treturn false, nil\n+\t\t}\n+\t}\n+\treturn true, nil\n+}\n+\n+// identityFix is how to give a table a replica identity that logs its key.\n+const identityFix = \"set REPLICA IDENTITY DEFAULT, FULL, or USING INDEX on a unique index that includes the primary key\"\n+\n+// checkReplicaIdentities refuses a table whose replica identity index leaves\n+// out a primary-key column. Postgres logs the old row of an update or delete as\n+// the identity columns alone, so a delete would reach the stream with no key to\n+// delete by, and a key change that keeps the identity would log no old key.\n+// Each leaf partition's identity is checked, and so is the partitioned table's,\n+// whose identity names the key columns the stream is told about.\n+func (s *Source) checkReplicaIdentities(ctx context.Context, resources []string) error {\n+\tfor _, resource := range resources {\n+\t\tpks, err := s.lookupPrimaryKey(ctx, s.schema, resource)\n+\t\tif err != nil {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: primary key of %s: %w\", resource, err)\n+\t\t}\n+\t\tif len(pks) == 0 {\n+\t\t\tcontinue\n+\t\t}\n+\t\tidentities, err := s.replicaIdentities(ctx, resource)\n+\t\tif err != nil {\n+\t\t\treturn err\n+\t\t}\n+\t\tfor _, id := range identities {\n+\t\t\tif id.kind != \"i\" {\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t\tfor _, pk := range pks {\n+\t\t\t\tif slices.Contains(id.columns, pk.name) {\n+\t\t\t\t\tcontinue\n+\t\t\t\t}\n+\t\t\t\ttable := s.schema + \".\" + resource\n+\t\t\t\tif id.relation != resource {\n+\t\t\t\t\ttable = \"partition \" + s.schema + \".\" + id.relation + \" of \" + table\n+\t\t\t\t}\n+\t\t\t\treturn fmt.Errorf(\"postgres cdc: replica identity index %q of %s leaves out primary-key column %q, so a delete would reach the stream without its key; %s\", id.index, table, pk.name, identityFix)\n+\t\t\t}\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// replicaIdentity is the replica identity of one relation a table's changes\n+// come from.\n+type replicaIdentity struct {\n+\trelation string\n+\t// partitioned marks a partitioned table, which stores no rows. Its leaf\n+\t// partitions log their changes under their own identities.\n+\tpartitioned bool\n+\t// kind is relreplident: d (primary key), n (nothing), f (full) or i (index).\n+\tkind string\n+\t// index and columns name the identity index of kind i, columns in order.\n+\tindex   string\n+\tcolumns []string\n+}\n+\n+// replicaIdentities returns the replica identity of the table and, when it is\n+// partitioned, of each leaf partition.\n+func (s *Source) replicaIdentities(ctx context.Context, resource string) ([]replicaIdentity, error) {\n+\trows, err := s.pool.Query(ctx, `SELECT l.relname, l.relkind = 'p', l.relreplident::text, COALESCE(ri.relname, ''), ARRAY(\n+\t\t\tSELECT a.attname\n+\t\t\tFROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)\n+\t\t\tJOIN pg_attribute a ON a.attrelid = l.oid AND a.attnum = k.attnum\n+\t\t\tORDER BY k.ord)::text[]",
       "path": "connectors/postgres/source/cdc.go",
-      "commit_id": "5e373031ed5f330e9f7374823bba5062e45101c7",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8",
       "original_commit_id": "b3077218043831ba71dcf3da471f128a49361e0f",
       "user": {
         "login": "coderabbitai[bot]",
@@ -2879,7 +3008,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLCNz0A",
       "diff_hunk": "@@ -1216,6 +1325,43 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {\n \treturn nil\n }\n \n+// identityOmitsKey reports a replica identity index that leaves out a key\n+// column, which the relation's key flags show: an ALTER TABLE after the stream\n+// started. A table published through its partitioned root is flagged by the\n+// root's identity, so a leaf's is caught by the null key in its old rows.\n+func (rel *cdcRelation) identityOmitsKey() error {\n+\tif rel.message.ReplicaIdentity != 'i' {\n+\t\treturn nil\n+\t}\n+\tfor _, i := range rel.keys {\n+\t\tif rel.message.Columns[i].Flags&1 == 0 {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: replica identity of %s.%s leaves out primary-key column %q, so a delete would reach the stream without its key; %s\", rel.message.Namespace, rel.message.RelationName, rel.message.Columns[i].Name, identityFix)\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// missingKey returns the tuple column of the first key column an old row\n+// lacks, or -1. A missing row, or one of the wrong width, is left for complete\n+// to report.\n+func (rel *cdcRelation) missingKey(tuple *pglogrepl.TupleData) int {\n+\tif tuple == nil || len(tuple.Columns) != len(rel.message.Columns) {\n+\t\treturn -1\n+\t}",
       "path": "connectors/postgres/source/cdc.go",
-      "commit_id": "5e373031ed5f330e9f7374823bba5062e45101c7",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8",
       "original_commit_id": "65c51b1106da6141c6cff70204e431d589bf3ef1",
       "user": {
         "login": "coderabbitai[bot]",
@@ -2951,7 +3080,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLDQzjA",
       "diff_hunk": "@@ -1216,6 +1355,67 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {\n \treturn nil\n }\n \n+// identityOmitsKey reports a replica identity index that leaves out a key\n+// column, which the relation's key flags show: an ALTER TABLE after the stream\n+// started. A table published through its partitioned root is flagged by the\n+// root's identity, so a leaf's is caught by the null key in its old rows.\n+func (rel *cdcRelation) identityOmitsKey() error {\n+\tif rel.message.ReplicaIdentity != 'i' {\n+\t\treturn nil\n+\t}\n+\tfor _, i := range rel.keys {\n+\t\tif rel.message.Columns[i].Flags&1 == 0 {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: replica identity of %s.%s leaves out primary-key column %q, so a delete would reach the stream without its key; %s\", rel.message.Namespace, rel.message.RelationName, rel.message.Columns[i].Name, identityFix)\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// checkLeaves reads the catalog identities of each table a RELATION message\n+// named since the last call. Through a partitioned root the message carries\n+// the root's identity, but pgoutput sends it again after a leaf's identity\n+// changes. A leaf whose identity index leaves out the key logs no old row for\n+// an update that changes only the key, so the update would reach the stream\n+// without the delete of its old key. Like identityOmitsKey, a refused identity\n+// fails the first change a baseline does not replace. Call it after each\n+// message is processed and before the next, which a RELATION message precedes.\n+func (r *pgCDCRun) checkLeaves(ctx context.Context, refusal func(context.Context, string) (error, error)) error {\n+\tpending := r.unchecked\n+\tr.unchecked = nil\n+\tfor _, rel := range pending {\n+\t\tif rel.identity != nil {\n+\t\t\tcontinue\n+\t\t}\n+\t\trefused, err := refusal(ctx, rel.message.RelationName)",
       "path": "connectors/postgres/source/cdc.go",
-      "commit_id": "5e373031ed5f330e9f7374823bba5062e45101c7",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8",
       "original_commit_id": "912fc6b109c442e36c2a1873d7a9dbb54505eab3",
       "user": {
         "login": "coderabbitai[bot]",
@@ -3095,7 +3224,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLDdDTg",
       "diff_hunk": "@@ -1216,6 +1355,67 @@ func (rel *cdcRelation) complete(tuple *pglogrepl.TupleData) error {\n \treturn nil\n }\n \n+// identityOmitsKey reports a replica identity index that leaves out a key\n+// column, which the relation's key flags show: an ALTER TABLE after the stream\n+// started. A table published through its partitioned root is flagged by the\n+// root's identity, so a leaf's is caught by the null key in its old rows.\n+func (rel *cdcRelation) identityOmitsKey() error {\n+\tif rel.message.ReplicaIdentity != 'i' {\n+\t\treturn nil\n+\t}\n+\tfor _, i := range rel.keys {\n+\t\tif rel.message.Columns[i].Flags&1 == 0 {\n+\t\t\treturn fmt.Errorf(\"postgres cdc: replica identity of %s.%s leaves out primary-key column %q, so a delete would reach the stream without its key; %s\", rel.message.Namespace, rel.message.RelationName, rel.message.Columns[i].Name, identityFix)\n+\t\t}\n+\t}\n+\treturn nil\n+}\n+\n+// checkLeaves reads the catalog identities of each table a RELATION message\n+// named since the last call. Through a partitioned root the message carries\n+// the root's identity, but pgoutput sends it again after a leaf's identity\n+// changes. A leaf whose identity index leaves out the key logs no old row for\n+// an update that changes only the key, so the update would reach the stream\n+// without the delete of its old key. Like identityOmitsKey, a refused identity\n+// fails the first change a baseline does not replace. Call it after each\n+// message is processed and before the next, which a RELATION message precedes.\n+func (r *pgCDCRun) checkLeaves(ctx context.Context, refusal func(context.Context, string) (error, error)) error {\n+\tpending := r.unchecked\n+\tr.unchecked = nil\n+\tfor _, rel := range pending {\n+\t\tif rel.identity != nil {\n+\t\t\tcontinue\n+\t\t}\n+\t\trefused, err := refusal(ctx, rel.message.RelationName)",
       "path": "connectors/postgres/source/cdc.go",
-      "commit_id": "5e373031ed5f330e9f7374823bba5062e45101c7",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8",
       "original_commit_id": "912fc6b109c442e36c2a1873d7a9dbb54505eab3",
       "user": {
         "login": "sarang109",
@@ -3459,7 +3588,7 @@
       "node_id": "PRRC_kwDOTJza_M8AAAABLEye9Q",
       "diff_hunk": "@@ -1123,15 +1297,20 @@ func (r *pgCDCRun) push(rel *cdcRelation, tuple, fallback *pglogrepl.TupleData,\n \tif rel.drift != nil {\n \t\treturn rel.drift\n \t}\n+\tif rel.identity != nil {\n+\t\treturn rel.identity",
       "path": "connectors/postgres/source/cdc.go",
-      "commit_id": "5e373031ed5f330e9f7374823bba5062e45101c7",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8",
       "original_commit_id": "107a832beab945be214ef39154887dc99cc3fffc",
       "user": {
         "login": "coderabbitai[bot]",
@@ -3554,8 +3683,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:50:35Z",
-      "updated_at": "2026-12-24T02:13:23Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `5e37303`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1044/checks?check_run_id=159121344141)",
+      "updated_at": "2026-12-25T14:21:29Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `c735741`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1044/checks?check_run_id=160137210957)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894312456/reactions",
@@ -3653,8 +3782,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:50:51Z",
-      "updated_at": "2026-12-24T02:18:50Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 5e373031ed5f330e9f7374823bba5062e45101c7\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `5e373`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"coveredCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"kind\":\"reviewed\"} -->\n\nThe change prevents unsupported PostgreSQL replica identities from silently producing invalid changes, but existing PostgreSQL destinations created with INCLUDE columns in their keys require manual migration before resuming. Affected pipelines can otherwise stop on writes, so merge readiness depends on explicitly accepting and preparing for that upgrade requirement.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now validates replica identity coverage during setup and streaming. It reports changes without primary-key values and skips eligible changes below the table’s floor. Primary-key discovery excludes `INCLUDE` columns, and checkpoint planning normalizes applicable saved checkpoints.\n\n**Changes: PostgreSQL CDC identity handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Separate index keys from INCLUDE columns and normalize checkpoints** <br> `connectors/postgres/source/schema.go`, `connectors/postgres/source/discover.go`, `connectors/postgres/source/keyset.go`, `connectors/postgres/source/incremental.go`, `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sinks/postgres.mdx`|Primary-key lookup now excludes `INCLUDE` columns. Checkpoint planning removes applicable legacy `INCLUDE` columns. Tests cover key ordering and resumed progress. PostgreSQL sink documentation describes destination key migration steps.|\n|**Validate replica identity before publication** <br> `connectors/postgres/source/cdc.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `tests/integration/connectors/postgres/cdc/columns_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The source checks replica identities on selected tables and leaf partitions before publication setup. Tests cover identity validation and column selection. Source documentation describes identity requirements and recovery behavior.|\n|**Handle missing keys during streaming** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`, `connectors/postgres/source/continuous.go`, `connectors/postgres/source/toast.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The decoder reports affected changes that lack key values and skips applicable below-floor changes. Catalog checks use a separate connection during TOAST repair. Tests cover missing-key changes, baseline handling, and partitioned tables.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~45 minutes\n\n<!-- change_assessment_commit:\"5e373031ed5f330e9f7374823bba5062e45101c7\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  CDCSource->>ensurePublication: Check selected resources\n  ensurePublication->>replicaIdentities: Read table and leaf identity metadata\n  replicaIdentities->>PostgreSQL: Query identity index key columns\n  PostgreSQL-->>replicaIdentities: Return identity metadata\n  replicaIdentities-->>ensurePublication: Return identity coverage\n  ensurePublication->>PostgreSQL: Set up publication if validation passes\n```\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#640](https://github.com/galaxy-io/filament/pull/640): Created identityCovered and its per-leaf replica identity query, which this PR extends into a refusal check for leaf partitions.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refu… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refusal logic in the connector, its schema and incremental/resume key handling, tests, and docs. The title is specific, short, and follows the conventional type(scope) format.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `30eae553-5b2a-4d67-9a5a-08bc5af8f9a0`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 295879181da11207e05bb9bdbcfa702078db81ca and 5e373031ed5f330e9f7374823bba5062e45101c7.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-25T14:21:34Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 5e373031ed5f330e9f7374823bba5062e45101c7\n> - Latest commit, not reviewed: c735741798d9dfdb98e98535844309357d9434e8\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · previous review <code>5e373</code>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `5e373`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"coveredCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"kind\":\"reviewed\"} -->\n\nThe change prevents unsupported PostgreSQL replica identities from silently producing invalid changes, but existing PostgreSQL destinations created with INCLUDE columns in their keys require manual migration before resuming. Affected pipelines can otherwise stop on writes, so merge readiness depends on explicitly accepting and preparing for that upgrade requirement.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now validates replica identity coverage during setup and streaming. It reports changes without primary-key values and skips eligible changes below the table’s floor. Primary-key discovery excludes `INCLUDE` columns, and checkpoint planning normalizes applicable saved checkpoints.\n\n**Changes: PostgreSQL CDC identity handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Separate index keys from INCLUDE columns and normalize checkpoints** <br> `connectors/postgres/source/schema.go`, `connectors/postgres/source/discover.go`, `connectors/postgres/source/keyset.go`, `connectors/postgres/source/incremental.go`, `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sinks/postgres.mdx`|Primary-key lookup now excludes `INCLUDE` columns. Checkpoint planning removes applicable legacy `INCLUDE` columns. Tests cover key ordering and resumed progress. PostgreSQL sink documentation describes destination key migration steps.|\n|**Validate replica identity before publication** <br> `connectors/postgres/source/cdc.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `tests/integration/connectors/postgres/cdc/columns_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The source checks replica identities on selected tables and leaf partitions before publication setup. Tests cover identity validation and column selection. Source documentation describes identity requirements and recovery behavior.|\n|**Handle missing keys during streaming** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`, `connectors/postgres/source/continuous.go`, `connectors/postgres/source/toast.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The decoder reports affected changes that lack key values and skips applicable below-floor changes. Catalog checks use a separate connection during TOAST repair. Tests cover missing-key changes, baseline handling, and partitioned tables.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 4 (Complex) | ~45 minutes\n\n<!-- change_assessment_commit:\"5e373031ed5f330e9f7374823bba5062e45101c7\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  CDCSource->>ensurePublication: Check selected resources\n  ensurePublication->>replicaIdentities: Read table and leaf identity metadata\n  replicaIdentities->>PostgreSQL: Query identity index key columns\n  PostgreSQL-->>replicaIdentities: Return identity metadata\n  replicaIdentities-->>ensurePublication: Return identity coverage\n  ensurePublication->>PostgreSQL: Set up publication if validation passes\n```\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#640](https://github.com/galaxy-io/filament/pull/640): Created identityCovered and its per-leaf replica identity query, which this PR extends into a refusal check for leaf partitions.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refu… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refusal logic in the connector, its schema and incremental/resume key handling, tests, and docs. The title is specific, short, and follows the conventional type(scope) format.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `30eae553-5b2a-4d67-9a5a-08bc5af8f9a0`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 295879181da11207e05bb9bdbcfa702078db81ca and 5e373031ed5f330e9f7374823bba5062e45101c7.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894316465/reactions",
@@ -4642,8 +4771,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:50:35Z",
-      "updated_at": "2026-12-24T02:13:23Z",
-      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `5e37303`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1044/checks?check_run_id=159121344141)",
+      "updated_at": "2026-12-25T14:21:29Z",
+      "body": "<!-- mintlify-fork-preview-approval -->\n### Preview approval required\n\nThis pull request comes from a fork, so Mintlify won't build a preview until someone with write access approves commit `c735741`.\n\n[Approve preview](https://github.com/galaxy-io/filament/pull/1044/checks?check_run_id=160137210957)",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894312456/reactions",
@@ -4763,8 +4892,8 @@
         "site_admin": false
       },
       "created_at": "2026-12-20T20:50:51Z",
-      "updated_at": "2026-12-24T02:18:50Z",
-      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 5e373031ed5f330e9f7374823bba5062e45101c7\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-finding-badges-v1/risk-v1/3.svg\" width=\"300\" alt=\"Moderate merge risk · Level 3 of 5\"></picture>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `5e373`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"coveredCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"kind\":\"reviewed\"} -->\n\nThe change prevents unsupported PostgreSQL replica identities from silently producing invalid changes, but existing PostgreSQL destinations created with INCLUDE columns in their keys require manual migration before resuming. Affected pipelines can otherwise stop on writes, so merge readiness depends on explicitly accepting and preparing for that upgrade requirement.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now validates replica identity coverage during setup and streaming. It reports changes without primary-key values and skips eligible changes below the table’s floor. Primary-key discovery excludes `INCLUDE` columns, and checkpoint planning normalizes applicable saved checkpoints.\n\n**Changes: PostgreSQL CDC identity handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Separate index keys from INCLUDE columns and normalize checkpoints** <br> `connectors/postgres/source/schema.go`, `connectors/postgres/source/discover.go`, `connectors/postgres/source/keyset.go`, `connectors/postgres/source/incremental.go`, `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sinks/postgres.mdx`|Primary-key lookup now excludes `INCLUDE` columns. Checkpoint planning removes applicable legacy `INCLUDE` columns. Tests cover key ordering and resumed progress. PostgreSQL sink documentation describes destination key migration steps.|\n|**Validate replica identity before publication** <br> `connectors/postgres/source/cdc.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `tests/integration/connectors/postgres/cdc/columns_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The source checks replica identities on selected tables and leaf partitions before publication setup. Tests cover identity validation and column selection. Source documentation describes identity requirements and recovery behavior.|\n|**Handle missing keys during streaming** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`, `connectors/postgres/source/continuous.go`, `connectors/postgres/source/toast.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The decoder reports affected changes that lack key values and skips applicable below-floor changes. Catalog checks use a separate connection during TOAST repair. Tests cover missing-key changes, baseline handling, and partitioned tables.|\n\n<!-- change_assessment_start -->\n**Estimated code review effort:** 4 (Complex) | ~45 minutes\n\n<!-- change_assessment_commit:\"5e373031ed5f330e9f7374823bba5062e45101c7\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  CDCSource->>ensurePublication: Check selected resources\n  ensurePublication->>replicaIdentities: Read table and leaf identity metadata\n  replicaIdentities->>PostgreSQL: Query identity index key columns\n  PostgreSQL-->>replicaIdentities: Return identity metadata\n  replicaIdentities-->>ensurePublication: Return identity coverage\n  ensurePublication->>PostgreSQL: Set up publication if validation passes\n```\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#640](https://github.com/galaxy-io/filament/pull/640): Created identityCovered and its per-leaf replica identity query, which this PR extends into a refusal check for leaf partitions.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refu… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refusal logic in the connector, its schema and incremental/resume key handling, tests, and docs. The title is specific, short, and follows the conventional type(scope) format.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `30eae553-5b2a-4d67-9a5a-08bc5af8f9a0`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 295879181da11207e05bb9bdbcfa702078db81ca and 5e373031ed5f330e9f7374823bba5062e45101c7.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
+      "updated_at": "2026-12-25T14:21:34Z",
+      "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA&amp;cs_source=review_comment\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review paused by coderabbit.ai -->\n\n> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments due to an influx of new commits, CodeRabbit has automatically paused this review. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> - Last reviewed commit: 5e373031ed5f330e9f7374823bba5062e45101c7\n> - Latest commit, not reviewed: c735741798d9dfdb98e98535844309357d9434e8\n> \n> Use the following commands to manage reviews:\n> - `@coderabbitai resume` to resume automatic reviews.\n> - `@coderabbitai review` to trigger a single review.\n> \n> Use the checkboxes below for quick actions:\n> - [ ] <!-- {\"checkboxId\":\"7f6cc2e2-2e4e-497a-8c31-c9e4573e93d1\"} --> Resume reviews\n> - [ ] <!-- {\"checkboxId\":\"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe\"} --> Trigger review\n\n<!-- end of auto-generated comment: review paused by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<strong>Merge Risk:</strong> <strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/risk-normal-16.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Moderate</strong> · previous review <code>5e373</code>\n\n<!-- final_review_risk_start -->\n<!-- final_review_risk_label\n**Merge Risk:** **🟡 Moderate** · up to `5e373`\n-->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"coveredCommitId\":\"5e373031ed5f330e9f7374823bba5062e45101c7\",\"kind\":\"reviewed\"} -->\n\nThe change prevents unsupported PostgreSQL replica identities from silently producing invalid changes, but existing PostgreSQL destinations created with INCLUDE columns in their keys require manual migration before resuming. Affected pipelines can otherwise stop on writes, so merge readiness depends on explicitly accepting and preparing for that upgrade requirement.\n\n[View Merge Risk details in Change Stack](https://app.coderabbit.ai/change-stack/galaxy-io/filament/pull/1044/overview?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA)\n<!-- final_review_risk_end -->\n<!-- walkthrough_start -->\n\n<details>\n<summary><strong>Walkthrough</strong></summary>\n<dl>\n<dd>\n<br>\n\nPostgreSQL CDC now validates replica identity coverage during setup and streaming. It reports changes without primary-key values and skips eligible changes below the table’s floor. Primary-key discovery excludes `INCLUDE` columns, and checkpoint planning normalizes applicable saved checkpoints.\n\n**Changes: PostgreSQL CDC identity handling**\n\n|Layer / File(s)|Summary|\n|:---|:---|\n|**Separate index keys from INCLUDE columns and normalize checkpoints** <br> `connectors/postgres/source/schema.go`, `connectors/postgres/source/discover.go`, `connectors/postgres/source/keyset.go`, `connectors/postgres/source/incremental.go`, `tests/integration/connectors/postgres/snapshot/legacy_key_test.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sinks/postgres.mdx`|Primary-key lookup now excludes `INCLUDE` columns. Checkpoint planning removes applicable legacy `INCLUDE` columns. Tests cover key ordering and resumed progress. PostgreSQL sink documentation describes destination key migration steps.|\n|**Validate replica identity before publication** <br> `connectors/postgres/source/cdc.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `tests/integration/connectors/postgres/cdc/columns_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The source checks replica identities on selected tables and leaf partitions before publication setup. Tests cover identity validation and column selection. Source documentation describes identity requirements and recovery behavior.|\n|**Handle missing keys during streaming** <br> `connectors/postgres/source/cdc.go`, `connectors/postgres/source/cdc_test.go`, `connectors/postgres/source/continuous.go`, `connectors/postgres/source/toast.go`, `tests/integration/connectors/postgres/cdc/identity_test.go`, `docs/pages/connectors/sources/postgres.mdx`|The decoder reports affected changes that lack key values and skips applicable below-floor changes. Catalog checks use a separate connection during TOAST repair. Tests cover missing-key changes, baseline handling, and partitioned tables.|\n\n<!-- change_assessment_start -->\n\n\n**Estimated code review effort:** 4 (Complex) | ~45 minutes\n\n<!-- change_assessment_commit:\"5e373031ed5f330e9f7374823bba5062e45101c7\" -->\n<!-- change_assessment_priority:{\"version\":1,\"urgency\":\"p2\",\"manual\":false} -->\n**Change:** Bug fix · **Severity of issue fixed:** Medium\n<!-- change_assessment_end -->\n\n### Sequence Diagram(s)\n\n```mermaid\nsequenceDiagram\n  CDCSource->>ensurePublication: Check selected resources\n  ensurePublication->>replicaIdentities: Read table and leaf identity metadata\n  replicaIdentities->>PostgreSQL: Query identity index key columns\n  PostgreSQL-->>replicaIdentities: Return identity metadata\n  replicaIdentities-->>ensurePublication: Return identity coverage\n  ensurePublication->>PostgreSQL: Set up publication if validation passes\n```\n\n<!-- This is an auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Possibly related PRs**\n\n- [galaxy-io/filament#640](https://github.com/galaxy-io/filament/pull/640): Created identityCovered and its per-leaf replica identity query, which this PR extends into a refusal check for leaf partitions.\n\n<!-- end of auto-generated comment: fix attribution related PRs by coderabbit.ai -->\n\n**Suggested reviewers:** `atterpac`, `leonkozlowski`\n\n</dd>\n</dl>\n</details>\n\n<!-- walkthrough_end -->\n<!-- pre_merge_checks_walkthrough_start -->\n\n<details>\n<summary><strong>Pre-merge checks: <sup><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-counter-passed-14-v2.svg\" width=\"14\" height=\"14\" align=\"middle\" alt=\"Passed\" title=\"Passed\"></picture></sup> 4</strong></summary>\n<dl>\n<dd>\n<br>\n\n| Check | Explanation |\n| :- | :- |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Description Check | Check skipped - CodeRabbit’s high-level summary is enabled. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Title check | The title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refu… |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Linked Issues check | Check skipped because no linked issues were found for this pull request. |\n| ![Passed](https://storage.googleapis.com/coderabbit_public_assets/pre-merge-checks-passed.svg)&nbsp;Out of Scope Changes check | Check skipped because no linked issues were found for this pull request. |\n\n<details>\n<summary><strong>Full details: Title check</strong></summary>\n<dl>\n<dd>\n<br>\n\n**Explanation**\n\nThe title names the main change: the PostgreSQL CDC source now refuses a REPLICA IDENTITY USING INDEX whose index omits a primary-key column. The raw summary and PR objectives both center on this refusal logic in the connector, its schema and incremental/resume key handling, tests, and docs. The title is specific, short, and follows the conventional type(scope) format.\n\n</dd>\n</dl>\n</details>\n\n</dd>\n</dl>\n</details>\n\n<!-- pre_merge_checks_walkthrough_end -->\n\n<!-- verify_invitation_start -->\n<details>\n<summary><strong>CodeRabbit Verify</strong></summary>\n\n- [ ] <!-- {\"checkboxId\":\"run-qa-agent\"} --> Set up Verify and test this PR\n\n</details>\n<!-- verify_invitation_end -->\n\n<!-- recent_review_start -->\n\n<h6>\n<details>\n<summary><strong><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/info.svg\" width=\"12\" height=\"12\" align=\"absmiddle\" alt=\"\"></picture> Recent review info</strong></summary>\n<dl>\n<dd>\n<br>\n\n<!-- review_info_content -->\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/cog.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Run configuration</strong></summary>\n<dl>\n<dd>\n<br>\n\n- **Source mode**: Auto\n- **Repository**: Unavailable\n- **Branch**: Unavailable\n- **File**: No configuration file from this repository applied\n- **Commit**: Unavailable\n- **Layers**: Repository UI\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `30eae553-5b2a-4d67-9a5a-08bc5af8f9a0`\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/git-commit-horizontal.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Commits</strong></summary>\n<dl>\n<dd>\n<br>\n\nReviewing files that changed from the base of the PR and between 295879181da11207e05bb9bdbcfa702078db81ca and 5e373031ed5f330e9f7374823bba5062e45101c7.\n\n</dd>\n</dl>\n</details>\n\n<details>\n<summary><strong><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner-dark.svg\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-comment-icons-v1/file-plus-corner.svg\" width=\"16\" height=\"16\" align=\"absmiddle\" alt=\"\"></picture> Files selected for processing: 1</strong></summary>\n<dl>\n<dd>\n<br>\n\n* `connectors/postgres/source/cdc_test.go`\n\n</dd>\n</dl>\n</details>\n\n**Included review availability:** This review used your included allowance. Your plan provides up to 2 included reviews per hour; 0 remain after this review.\n\n</dd>\n</dl>\n</details>\n</h6>\n\n<!-- recent_review_end -->",
       "author_association": "NONE",
       "reactions": {
         "url": "https://api.github.com/repos/galaxy-io/filament/issues/comments/7894316465/reactions",
@@ -5167,9 +5296,9 @@
           "locked": false,
           "assignees": [],
           "milestone": null,
-          "comments": 9,
+          "comments": 10,
           "created_at": "2026-12-20T20:33:40Z",
-          "updated_at": "2026-12-23T16:21:54Z",
+          "updated_at": "2026-12-25T14:20:40Z",
           "closed_at": null,
           "assignee": null,
           "author_association": "CONTRIBUTOR",
@@ -5245,8 +5374,8 @@
             "releases_url": "https://api.github.com/repos/galaxy-io/filament/releases{/id}",
             "deployments_url": "https://api.github.com/repos/galaxy-io/filament/deployments",
             "created_at": "2026-06-30T18:01:23Z",
-            "updated_at": "2026-12-24T01:40:23Z",
-            "pushed_at": "2026-12-23T22:32:03Z",
+            "updated_at": "2026-12-24T17:13:36Z",
+            "pushed_at": "2026-12-25T14:45:04Z",
             "git_url": "git://github.com/galaxy-io/filament.git",
             "ssh_url": "git@github.com:galaxy-io/filament.git",
             "clone_url": "https://github.com/galaxy-io/filament.git",
@@ -5266,7 +5395,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 92,
+            "open_issues_count": 91,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -5297,7 +5426,7 @@
             ],
             "visibility": "public",
             "forks": 69,
-            "open_issues": 92,
+            "open_issues": 91,
             "watchers": 385,
             "default_branch": "main",
             "permissions": {
@@ -7454,13 +7583,96 @@
       "commit_url": null,
       "created_at": "2026-12-24T02:16:16Z",
       "performed_via_github_app": null
+    },
+    {
+      "sha": "c735741798d9dfdb98e98535844309357d9434e8",
+      "node_id": "C_kwDOTJza_NoAKGM3MzU3NDE3OThkOWRmZGI5OGU5ODUzNTg0NDMwOTM1N2Q5NDM0ZTg",
+      "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/c735741798d9dfdb98e98535844309357d9434e8",
+      "html_url": "https://github.com/galaxy-io/filament/commit/c735741798d9dfdb98e98535844309357d9434e8",
+      "author": {
+        "name": "Saloni Gupta",
+        "email": "sgnl264@gmail.com",
+        "date": "2026-12-25T14:21:24Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-25T14:21:24Z"
+      },
+      "tree": {
+        "sha": "4fe2b7e075f1eee9c4b569e5091a2c1a049be79d",
+        "url": "https://api.github.com/repos/galaxy-io/filament/git/trees/4fe2b7e075f1eee9c4b569e5091a2c1a049be79d"
+      },
+      "message": "Merge branch 'main' into fix/postgres-cdc-replica-identity-index",
+      "parents": [
+        {
+          "sha": "5e373031ed5f330e9f7374823bba5062e45101c7",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/5e373031ed5f330e9f7374823bba5062e45101c7",
+          "html_url": "https://github.com/galaxy-io/filament/commit/5e373031ed5f330e9f7374823bba5062e45101c7"
+        },
+        {
+          "sha": "376fb1ad113df263a6a276fcad6ec1d748d48362",
+          "url": "https://api.github.com/repos/galaxy-io/filament/git/commits/376fb1ad113df263a6a276fcad6ec1d748d48362",
+          "html_url": "https://github.com/galaxy-io/filament/commit/376fb1ad113df263a6a276fcad6ec1d748d48362"
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrLnvkCRC1aQ7uu5UhlAAAmnAQAIzVWPnddBAlwaTgXL5kQFrp\npPh1wgAZsnKoGw5NGvgLc3d5Wzhl++BEhcOjRPotyen4UmgVYMjtSmvzCPoc8gZX\njPbc+doRJ8r0x650bdhEeYcZWLxHLqlY0s38o952BYIBWCCJSQgB2AEd0jPgkN90\nS6/sSfIMgNctJMNbEfjRSnhOC4EMKXpte9eiGGvovHK1IjxrY5rsVAveOvNbmwrx\njqBQzjQ368sNX+SDpuHl99trawIOVM86YCVGehZjZ4Lu5p4Zf7zipHOMGveBivoU\nhfcgsODH4wxDVraztRfxUrPJoy2n29xTNG5Faor6uQME12WyN+FLxGcqzntXaE6m\npCY9HqeLGWwVuY90SUqm4qzKbarFKhUMK6Q09Mi07BRFCxC5uesEoLeaDGGloV06\n29ZVP2eSE2uNYU3ssDQbECI2ym77PinVboLOXBnnmu38VZlEv746+X4ORjUe40N4\nsTWpd3HZn18NvRBb3ztDAnjc8IY3GJge56KWldSQSFoeYlsdFlo/RJ4lwMNW7Lyr\nZ1oTIVm/UQg1RJsLRfJd/SFG/tQjCtIrQ2Ej7xrQZubUO54m2++cuqRT5wNYdqDK\nvhEqE5fuJr3g7S5zvdZs2Xq0nfJ62Fr2ogC2yEZvHgC8ZGfY6+Vso6NdU8wrePO1\nHy8PGKRtnHV0Jjg+jsX2\n=ex4J\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree 4fe2b7e075f1eee9c4b569e5091a2c1a049be79d\nparent 5e373031ed5f330e9f7374823bba5062e45101c7\nparent 376fb1ad113df263a6a276fcad6ec1d748d48362\nauthor Saloni Gupta <sgnl264@gmail.com> 1798208484 +0100\ncommitter GitHub <noreply@github.com> 1798208484 +0100\n\nMerge branch 'main' into fix/postgres-cdc-replica-identity-index",
+        "verified_at": "2026-12-25T14:21:25Z"
+      },
+      "event": "committed"
+    },
+    {
+      "id": 6508382012,
+      "node_id": "PRR_kwDOTJza_M8AAAABg-4HPA",
+      "user": {
+        "login": "saloni-eng",
+        "id": 192965994,
+        "node_id": "U_kgDOC4Btag",
+        "avatar_url": "https://avatars.githubusercontent.com/u/192965994?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/saloni-eng",
+        "html_url": "https://github.com/saloni-eng",
+        "followers_url": "https://api.github.com/users/saloni-eng/followers",
+        "following_url": "https://api.github.com/users/saloni-eng/following{/other_user}",
+        "gists_url": "https://api.github.com/users/saloni-eng/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/saloni-eng/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/saloni-eng/subscriptions",
+        "organizations_url": "https://api.github.com/users/saloni-eng/orgs",
+        "repos_url": "https://api.github.com/users/saloni-eng/repos",
+        "events_url": "https://api.github.com/users/saloni-eng/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/saloni-eng/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "body": "Thanks @sarang109, both of my questions are answered, looks good. Ive merged main to check for conflicts and the CI",
+      "commit_id": "c735741798d9dfdb98e98535844309357d9434e8",
+      "state": "approved",
+      "html_url": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6508382012",
+      "pull_request_url": "https://api.github.com/repos/galaxy-io/filament/pulls/1044",
+      "_links": {
+        "html": {
+          "href": "https://github.com/galaxy-io/filament/pull/1044#pullrequestreview-6508382012"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/galaxy-io/filament/pulls/1044"
+        }
+      },
+      "submitted_at": "2026-12-25T14:22:27Z",
+      "updated_at": "2026-12-25T14:22:27Z",
+      "author_association": "MEMBER",
+      "event": "reviewed"
     }
   ],
   "stats": {
     "my_comments": 9,
     "my_reviews": 5,
     "my_inline_comments": 5,
-    "mentions_of_me": 10,
+    "mentions_of_me": 11,
     "i_am_author": true,
     "participants": [
       "Shahzeb-DataEngineer",

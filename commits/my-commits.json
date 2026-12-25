@@ -1205,5 +1205,33 @@
     ],
     "on_default_branch": false,
     "first_release_tag": ""
+  },
+  {
+    "sha": "883cf7ec1cb2bdd6e3fc3939dcfef6a4ad51e85e",
+    "short": "883cf7ec",
+    "date": "2026-12-24T12:20:02-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(runs): persist refused outcomes and expire reaped cursors",
+    "prs": [
+      1000
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "07de11ff32d133a33a22358a7e8aa664f4e16cd9",
+    "short": "07de11ff",
+    "date": "2026-12-24T12:41:09-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge upstream/main into feat/row-quarantine-980",
+    "prs": [
+      1037
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
   }
 ]
