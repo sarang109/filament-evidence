@@ -109,63 +109,15 @@ index 86fc83350..b7dbb9a80 100644
  
  		cfg := mysql.NewConfig()
 diff --git a/connectors/mysql/internal/connection/driver.go b/connectors/mysql/internal/connection/driver.go
-index e77e80792..c8ddd480d 100644
+index e77e80792..b96c32dc7 100644
 --- a/connectors/mysql/internal/connection/driver.go
 +++ b/connectors/mysql/internal/connection/driver.go
-@@ -3,6 +3,8 @@ package connection
- import (
- 	"context"
- 	"database/sql"
-+	"database/sql/driver"
-+	"errors"
- 	"fmt"
- 
- 	"github.com/go-sql-driver/mysql"
-@@ -11,19 +13,45 @@ import (
- // Open constructs a database handle from a resolved MySQL driver config. The
- // driver establishes the network connection lazily on the first operation.
- func Open(_ context.Context, resolved Resolved) (*sql.DB, error) {
--	if resolved.DriverConfig.DialFunc == nil {
--		return sql.Open("mysql", resolved.DriverConfig.FormatDSN())
-+	config := resolved.DriverConfig
-+	// A DSN cannot carry the tunnel's dial function. Without one, the config
-+	// goes through its DSN, which normalizes it.
-+	if config.DialFunc == nil {
-+		parsed, err := mysql.ParseDSN(config.FormatDSN())
-+		if err != nil {
-+			return nil, err
-+		}
-+		config = parsed
- 	}
--	// A DSN cannot carry the tunnel's dial function.
--	connector, err := mysql.NewConnector(resolved.DriverConfig)
-+	connector, err := mysql.NewConnector(config)
- 	if err != nil {
- 		return nil, err
- 	}
--	return sql.OpenDB(connector), nil
-+	return sql.OpenDB(signInRetrier{connector}), nil
+@@ -22,8 +22,11 @@ func Open(_ context.Context, resolved Resolved) (*sql.DB, error) {
+ 	return sql.OpenDB(connector), nil
  }
  
 -// Test opens, pings, and closes a short-lived database handle.
 -func Test(ctx context.Context, resolved Resolved) error {
-+// signInAttempts bounds how often one connection signs in again.
-+const signInAttempts = 4
-+
-+// signInRetrier signs in again after a malformed packet. go-sql-driver/mysql
-+// before 1.11 drops a trailing zero byte from the server's login challenge, and
-+// then refuses the short ed25519 challenge as malformed. About one in 256 ends
-+// that way, and a new connection gets a new one.
-+type signInRetrier struct{ driver.Connector }
-+
-+func (r signInRetrier) Connect(ctx context.Context) (driver.Conn, error) {
-+	conn, err := r.Connector.Connect(ctx)
-+	for attempt := 1; attempt < signInAttempts && errors.Is(err, mysql.ErrMalformPkt); attempt++ {
-+		conn, err = r.Connector.Connect(ctx)
-+	}
-+	return conn, err
-+}
-+
 +// Check is a test a server must pass beyond answering a ping.
 +type Check func(context.Context, *sql.DB) error
 +
@@ -174,7 +126,7 @@ index e77e80792..c8ddd480d 100644
  	defer func() { _ = resolved.Tunnel.Close() }()
  	db, err := Open(ctx, resolved)
  	if err != nil {
-@@ -33,5 +61,10 @@ func Test(ctx context.Context, resolved Resolved) error {
+@@ -33,5 +36,10 @@ func Test(ctx context.Context, resolved Resolved) error {
  	if err := db.PingContext(ctx); err != nil {
  		return fmt.Errorf("ping: %w", err)
  	}
@@ -187,10 +139,10 @@ index e77e80792..c8ddd480d 100644
  }
 diff --git a/connectors/mysql/internal/mariadb/mariadb.go b/connectors/mysql/internal/mariadb/mariadb.go
 new file mode 100644
-index 000000000..2c9245f4c
+index 000000000..2b6668fe3
 --- /dev/null
 +++ b/connectors/mysql/internal/mariadb/mariadb.go
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,86 @@
 +// Package mariadb holds what the MariaDB source and sink both need to know about
 +// the server, apart from what MariaDB shares with MySQL.
 +package mariadb
@@ -205,6 +157,9 @@ index 000000000..2c9245f4c
 +
 +// Name is the MariaDB connector's name and the engine of the schemas it reports.
 +const Name = "mariadb"
++
++// ConstraintFailed is ER_CONSTRAINT_FAILED, the error of a violated CHECK.
++const ConstraintFailed = 4025
 +
 +// Require fails unless db is a MariaDB server.
 +func Require(ctx context.Context, db *sql.DB) error {
@@ -614,6 +569,86 @@ index 000000000..be46b63ec
 +		t.Fatalf("mysql spec changed: %s %s %s", spec.Name, spec.DisplayName, spec.Version)
 +	}
 +}
+diff --git a/connectors/mysql/sink/isolation.go b/connectors/mysql/sink/isolation.go
+index b289fbec7..e64dc0368 100644
+--- a/connectors/mysql/sink/isolation.go
++++ b/connectors/mysql/sink/isolation.go
+@@ -8,6 +8,7 @@ import (
+ 	mysqldriver "github.com/go-sql-driver/mysql"
+ 
+ 	"github.com/galaxy-io/filament"
++	"github.com/galaxy-io/filament/connectors/mysql/internal/mariadb"
+ 	"github.com/galaxy-io/filament/internal/sinkstate"
+ 	"github.com/galaxy-io/filament/schema"
+ )
+@@ -61,6 +62,13 @@ var tableScopedWriteErrors = map[uint16]bool{
+ 	3819: true, // ER_CHECK_CONSTRAINT_VIOLATED
+ }
+ 
++// tableScopedWriteError reports whether a server error or load warning is
++// confined to the table being written. MariaDB reports a violated CHECK, which
++// is also how it rejects invalid JSON, with a number of its own.
++func (f flavor) tableScopedWriteError(number uint16) bool {
++	return tableScopedWriteErrors[number] || f == flavorMariaDB && number == mariadb.ConstraintFailed
++}
++
+ // loadWarning is the first warning a LOAD DATA statement left on its session.
+ // LOCAL INFILE implies IGNORE, so a rejected value or row surfaces here rather
+ // than as a statement error.
+@@ -80,7 +88,7 @@ func (e *rowsSkipped) Error() string { return e.msg }
+ 
+ // tableScopedWrite reports whether a failed write concerns only its table.
+ // An unrecognized error is not table-scoped.
+-func tableScopedWrite(err error) bool {
++func (f flavor) tableScopedWrite(err error) bool {
+ 	var block *schema.BlockError
+ 	if errors.As(err, &block) {
+ 		return true
+@@ -91,10 +99,10 @@ func tableScopedWrite(err error) bool {
+ 	}
+ 	var warning *loadWarning
+ 	if errors.As(err, &warning) {
+-		return tableScopedWriteErrors[warning.code]
++		return f.tableScopedWriteError(warning.code)
+ 	}
+ 	var server *mysqldriver.MySQLError
+-	return errors.As(err, &server) && tableScopedWriteErrors[server.Number]
++	return errors.As(err, &server) && f.tableScopedWriteError(server.Number)
+ }
+ 
+ // settleApply records a failed Apply on an isolating session. A table-scoped
+@@ -105,7 +113,7 @@ func (t *Sink) settleApply(resource string, err error) error {
+ 		return nil
+ 	}
+ 	var scoped *filament.ResourceError
+-	if errors.As(err, &scoped) || tableScopedWrite(err) {
++	if errors.As(err, &scoped) || t.flavor.tableScopedWrite(err) {
+ 		return t.lifecycle.FailResource(resource, err)
+ 	}
+ 	t.lifecycle.Fail(err)
+diff --git a/connectors/mysql/sink/isolation_test.go b/connectors/mysql/sink/isolation_test.go
+index 03d83ab3c..6097f9490 100644
+--- a/connectors/mysql/sink/isolation_test.go
++++ b/connectors/mysql/sink/isolation_test.go
+@@ -28,8 +28,16 @@ func TestTableScopedWrite(t *testing.T) {
+ 		{"local infile off", &mysqldriver.MySQLError{Number: 3948}, false},
+ 		{"conn", mysqldriver.ErrInvalidConn, false},
+ 	} {
+-		if got := tableScopedWrite(tc.err); got != tc.want {
+-			t.Errorf("%s: tableScopedWrite = %v, want %v", tc.name, got, tc.want)
++		for _, f := range []flavor{flavorMySQL, flavorMariaDB} {
++			if got := f.tableScopedWrite(tc.err); got != tc.want {
++				t.Errorf("%s %s: tableScopedWrite = %v, want %v", f.name(), tc.name, got, tc.want)
++			}
++		}
++	}
++	// The number of a violated CHECK is MariaDB's alone.
++	for _, err := range []error{&mysqldriver.MySQLError{Number: 4025}, &loadWarning{level: "warning", code: 4025}} {
++		if !flavorMariaDB.tableScopedWrite(err) || flavorMySQL.tableScopedWrite(err) {
++			t.Errorf("%v: want table-scoped for mariadb only", err)
+ 		}
+ 	}
+ }
 diff --git a/connectors/mysql/sink/load.go b/connectors/mysql/sink/load.go
 index ffc9d2442..c90147361 100644
 --- a/connectors/mysql/sink/load.go
@@ -782,10 +817,10 @@ index 2a9e97bce..abe5949b0 100644
  		if _, err := t.db.ExecContext(ctx, "ALTER TABLE "+qualified+" ADD COLUMN "+def); err != nil {
  			return fmt.Errorf("add column on %s: %w", qualified, err)
 diff --git a/connectors/mysql/sink/sink.go b/connectors/mysql/sink/sink.go
-index 4a22aa8a1..d1f5b8eeb 100644
+index 5561ef2a5..24e31f2cd 100644
 --- a/connectors/mysql/sink/sink.go
 +++ b/connectors/mysql/sink/sink.go
-@@ -12,12 +12,13 @@ import (
+@@ -12,19 +12,22 @@ import (
  	"github.com/galaxy-io/filament"
  	"github.com/galaxy-io/filament/connectors/internal/tunnel"
  	mysqlconnection "github.com/galaxy-io/filament/connectors/mysql/internal/connection"
@@ -796,19 +831,25 @@ index 4a22aa8a1..d1f5b8eeb 100644
  )
  
 -// Sink loads each resource into its own typed table with native columns. The engine
-+// Sink writes a MySQL or MariaDB database. It loads each resource into its own typed table with native columns. The engine
- // calls EnsureSchema(resource, schema) up front, Sink builds one typed table per
- // resource, then each batch is streamed straight into it with LOAD DATA LOCAL
- // INFILE (REPLACE for upsert; merge stages through a per-connection temp
-@@ -25,6 +26,7 @@ import (
- // filament.Schematized; the engine only runs schema discovery for sinks that do.
+-// calls EnsureSchema(resource, schema) up front, Sink builds one typed table per
+-// resource, then each batch is streamed straight into it with LOAD DATA LOCAL
+-// INFILE (REPLACE for upsert; merge stages through a per-connection temp
+-// table). The server must allow local_infile. It implements
+-// filament.Schematized; the engine only runs schema discovery for sinks that do.
++// Sink writes a MySQL or MariaDB database. It loads each resource into its own
++// typed table with native columns. The engine calls EnsureSchema(resource,
++// schema) up front, Sink builds one typed table per resource, then each batch is
++// streamed straight into it with LOAD DATA LOCAL INFILE (REPLACE for upsert;
++// merge stages through a per-connection temp table). The server must allow
++// local_infile. It implements filament.Schematized; the engine only runs schema
++// discovery for sinks that do.
  type Sink struct {
  	sinkstate.SingleWrite
 +	flavor            flavor
  	evolution         schema.Policy
  	db                *sql.DB
  	tunnel            *tunnel.Tunnel
-@@ -43,6 +45,7 @@ type Sink struct {
+@@ -48,6 +51,7 @@ type Sink struct {
  // renderer, and the merge path's temp table and fold. resumable marks a
  // table whose writes are idempotent by key, so a resume must preserve its rows.
  type table struct {
@@ -816,7 +857,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  	model              rowmodel.Schema
  	input              *arrow.Schema
  	qualified          string
-@@ -51,14 +54,14 @@ type table struct {
+@@ -56,14 +60,14 @@ type table struct {
  	replacementPending bool
  	resumable          bool
  	rows               *loader // LOAD DATA renderer over every column
@@ -835,7 +876,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  	mergeDeleteSQL, mergeUpsertSQL string
  	directDeleteSQL                string
  	exactKeys                      bool
-@@ -82,6 +85,32 @@ func (t *Sink) modeFor(resource string) filament.WriteMode {
+@@ -87,6 +91,32 @@ func (t *Sink) modeFor(resource string) filament.WriteMode {
  // New returns an unconfigured sink. Open wires it to the database.
  func New() *Sink { return &Sink{} }
  
@@ -868,7 +909,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  var (
  	_ filament.Sink              = (*Sink)(nil)
  	_ filament.ConfigValidatable = (*Sink)(nil)
-@@ -90,7 +119,7 @@ var (
+@@ -95,7 +125,7 @@ var (
  )
  
  // Name identifies this sink implementation.
@@ -877,7 +918,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  
  // Validate checks connection syntax without opening a network connection.
  func (t *Sink) Validate(cfg filament.Config) error {
-@@ -98,22 +127,22 @@ func (t *Sink) Validate(cfg filament.Config) error {
+@@ -103,22 +133,22 @@ func (t *Sink) Validate(cfg filament.Config) error {
  		return err
  	}
  	if _, err := mysqlconnection.Resolve(cfg, t.reverseTunnelHost); err != nil {
@@ -905,7 +946,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  	}
  	return nil
  }
-@@ -139,7 +168,7 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
+@@ -144,7 +174,7 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
  	t.evolution = policy
  	resolved, err := mysqlconnection.Resolve(cfg, t.reverseTunnelHost)
  	if err != nil {
@@ -914,7 +955,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  	}
  	mc := resolved.DriverConfig
  	t.database = mc.DBName
-@@ -147,7 +176,7 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
+@@ -152,7 +182,7 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
  		t.database = v
  	}
  	if t.database == "" {
@@ -923,7 +964,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  	}
  	t.tunnel = resolved.Tunnel
  	t.run = run.Run
-@@ -160,13 +189,18 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
+@@ -167,13 +197,18 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
  		bootstrap.DBName = ""
  		bdb, err := mysqlconnection.Open(ctx, mysqlconnection.Resolved{DriverConfig: &bootstrap})
  		if err != nil {
@@ -944,7 +985,7 @@ index 4a22aa8a1..d1f5b8eeb 100644
  		}
  		mc.DBName = t.database
  	} else {
-@@ -181,7 +215,14 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
+@@ -188,7 +223,14 @@ func (t *Sink) open(ctx context.Context, run filament.RunSpec, create bool) erro
  	mc.Params["time_zone"] = "'+00:00'"
  	db, err := mysqlconnection.Open(ctx, resolved)
  	if err != nil {
@@ -1024,7 +1065,7 @@ index 7fbdca722..0072035e5 100644
  			{Name: "mode", Type: filament.FieldEnum, Default: "typed", Enum: []filament.EnumOption{{Value: "typed", Label: "Typed"}}, Scope: filament.ScopePipeline, Help: "Destination table mode"},
  			{Name: "schema_evolution", PreservesContinuity: true, Type: filament.FieldEnum, Default: "disabled", Scope: filament.ScopePipeline, Enum: []filament.EnumOption{{Value: "disabled", Label: "Disabled"}, {Value: "strict", Label: "Block schema changes"}, {Value: "nullable_add", Label: "Allow backward compatible additions"}, {Value: "safe_widen", Label: "Allow nullable additions and safe widening"}}, Help: "Compare complete source schemas with destination tables before writing. Other changes block the run."},
 diff --git a/connectors/mysql/sink/types.go b/connectors/mysql/sink/types.go
-index 7793c9bc0..8e4f63170 100644
+index 216804dc7..27385556e 100644
 --- a/connectors/mysql/sink/types.go
 +++ b/connectors/mysql/sink/types.go
 @@ -20,9 +20,6 @@ import (
@@ -1091,12 +1132,12 @@ index 7793c9bc0..8e4f63170 100644
  	if sameEngine && f.Native != "" {
  		return f.Native
 diff --git a/connectors/mysql/sink/write.go b/connectors/mysql/sink/write.go
-index 583b1ff4a..e36dc51ff 100644
+index 109887a87..6a620545e 100644
 --- a/connectors/mysql/sink/write.go
 +++ b/connectors/mysql/sink/write.go
-@@ -19,37 +19,37 @@ import (
- // applies the change stream in order.
- func (t *Sink) Apply(ctx context.Context, b *arrowbatch.Batch, opts filament.ApplyOptions) (filament.WriteReceipt, error) {
+@@ -33,11 +33,11 @@ func (t *Sink) Apply(ctx context.Context, b *arrowbatch.Batch, opts filament.App
+ 
+ func (t *Sink) apply(ctx context.Context, b *arrowbatch.Batch, opts filament.ApplyOptions) (filament.WriteReceipt, error) {
  	if t.db == nil {
 -		return filament.WriteReceipt{}, fmt.Errorf("mysql sink: write before open")
 +		return filament.WriteReceipt{}, t.errorf("write before open")
@@ -1107,30 +1148,8 @@ index 583b1ff4a..e36dc51ff 100644
 +		return filament.WriteReceipt{}, t.errorf("no schema ensured for resource %q", b.Resource)
  	}
  	switch opts.Policy.Capability.Mode {
- 	case filament.WriteReplace:
- 		policy := opts.Policy
- 		policy.Capability.AcceptsOps = []filament.Operation{filament.OpInsert}
- 		if err := policy.ValidateBatch(b.Resource, b); err != nil {
--			return filament.WriteReceipt{}, fmt.Errorf("mysql sink: %w", err)
-+			return filament.WriteReceipt{}, t.errorf("%w", err)
- 		}
- 		return t.write(ctx, tbl, b, false)
- 	case filament.WriteAppend:
- 		if err := opts.Policy.ValidateBatch(b.Resource, b); err != nil {
--			return filament.WriteReceipt{}, fmt.Errorf("mysql sink: %w", err)
-+			return filament.WriteReceipt{}, t.errorf("%w", err)
- 		}
- 		return t.write(ctx, tbl, b, false)
- 	case filament.WriteUpsert:
- 		if err := opts.Policy.ValidateBatch(b.Resource, b); err != nil {
--			return filament.WriteReceipt{}, fmt.Errorf("mysql sink: %w", err)
-+			return filament.WriteReceipt{}, t.errorf("%w", err)
- 		}
- 		return t.write(ctx, tbl, b, true)
- 	case filament.WriteMerge:
- 		if err := opts.Policy.ValidateBatch(b.Resource, b); err != nil {
--			return filament.WriteReceipt{}, fmt.Errorf("mysql sink: %w", err)
-+			return filament.WriteReceipt{}, t.errorf("%w", err)
+ 	case filament.WriteReplace, filament.WriteAppend:
+@@ -56,7 +56,7 @@ func (t *Sink) apply(ctx context.Context, b *arrowbatch.Batch, opts filament.App
  		}
  		return t.writeMerge(ctx, tbl, b)
  	default:
@@ -1139,7 +1158,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  }
  
-@@ -70,12 +70,12 @@ type execer interface {
+@@ -77,12 +77,12 @@ type execer interface {
  func (tbl *table) load(ctx context.Context, x execer, b *arrowbatch.Batch, sel []int, replace, staged bool, integrity *writeIntegrity) (int, int64, error) {
  	rows := b.Rows()
  	if int(rows.NumCols()) != len(tbl.idents) {
@@ -1155,7 +1174,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	n := b.NumRows()
  	if sel != nil {
-@@ -94,19 +94,19 @@ func (tbl *table) load(ctx context.Context, x execer, b *arrowbatch.Batch, sel [
+@@ -101,19 +101,19 @@ func (tbl *table) load(ctx context.Context, x execer, b *arrowbatch.Batch, sel [
  	name, done := register(payload)
  	defer done()
  	if err := verifyLoadChecksum(payload, expectedCRC); err != nil {
@@ -1170,8 +1189,8 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	if !replace { // with REPLACE a duplicate is the point and counts twice
  		if landed, err := res.RowsAffected(); err == nil && landed != int64(n) {
--			return 0, 0, fmt.Errorf("mysql sink: load %s seq %d: %d of %d rows landed (duplicate keys?)", b.Resource, b.Seq, landed, n)
-+			return 0, 0, tbl.flavor.sinkErrorf("load %s seq %d: %d of %d rows landed (duplicate keys?)", b.Resource, b.Seq, landed, n)
+-			return 0, 0, &rowsSkipped{fmt.Sprintf("mysql sink: load %s seq %d: %d of %d rows landed (duplicate keys?)", b.Resource, b.Seq, landed, n)}
++			return 0, 0, &rowsSkipped{fmt.Sprintf("%s sink: load %s seq %d: %d of %d rows landed (duplicate keys?)", tbl.flavor.name(), b.Resource, b.Seq, landed, n)}
  		}
  	}
  	if err := firstWarning(ctx, x); err != nil {
@@ -1180,7 +1199,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	return n, int64(len(payload)), nil
  }
-@@ -138,7 +138,7 @@ func (t *Sink) write(ctx context.Context, tbl *table, b *arrowbatch.Batch, repla
+@@ -145,7 +145,7 @@ func (t *Sink) write(ctx context.Context, tbl *table, b *arrowbatch.Batch, repla
  	}
  	conn, err := t.db.Conn(ctx)
  	if err != nil {
@@ -1189,7 +1208,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	defer func() { _ = conn.Close() }()
  	var integrity writeIntegrity
-@@ -155,16 +155,16 @@ func (t *Sink) write(ctx context.Context, tbl *table, b *arrowbatch.Batch, repla
+@@ -162,16 +162,16 @@ func (t *Sink) write(ctx context.Context, tbl *table, b *arrowbatch.Batch, repla
  // makes the batch atomic. Applying the rows in order gives the same table.
  func (t *Sink) writeMerge(ctx context.Context, tbl *table, b *arrowbatch.Batch) (filament.WriteReceipt, error) {
  	if tbl.mergeDeleteSQL == "" {
@@ -1209,7 +1228,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	defer func() { _ = tx.Rollback() }()
  	if err := t.validateTable(ctx, tx, tbl, b); err != nil {
-@@ -181,7 +181,7 @@ func (t *Sink) writeMerge(ctx context.Context, tbl *table, b *arrowbatch.Batch)
+@@ -188,7 +188,7 @@ func (t *Sink) writeMerge(ctx context.Context, tbl *table, b *arrowbatch.Batch)
  		return filament.WriteReceipt{}, err
  	}
  	if err := tx.Commit(); err != nil {
@@ -1218,7 +1237,16 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	rows := b.NumRows()
  	t.written.Add(int64(rows))
-@@ -276,10 +276,10 @@ func (tbl *table) mergeFold(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch
+@@ -259,7 +259,7 @@ func (tbl *table) mergeFold(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch
+ 			return 0, err
+ 		}
+ 		if invalid != 0 {
+-			return 0, fmt.Errorf("mysql %s: %w", b.Resource, sqlfold.ErrBase)
++			return 0, fmt.Errorf("%s %s: %w", tbl.flavor.name(), b.Resource, sqlfold.ErrBase)
+ 		}
+ 		resolved := *tbl
+ 		resolved.mergeTemp = folded
+@@ -283,10 +283,10 @@ func (tbl *table) mergeFold(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch
  // stage creates the session's merge temp table when missing and empties it.
  func (tbl *table) stage(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch) error {
  	if _, err := tx.ExecContext(ctx, tbl.mergeTempSQL); err != nil {
@@ -1231,7 +1259,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	return nil
  }
-@@ -287,10 +287,10 @@ func (tbl *table) stage(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch) er
+@@ -294,10 +294,10 @@ func (tbl *table) stage(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch) er
  // exec runs one merge statement and fails on any warning it raised.
  func (tbl *table) exec(ctx context.Context, tx *sql.Tx, b *arrowbatch.Batch, step, query string) error {
  	if _, err := tx.ExecContext(ctx, query); err != nil {
@@ -1244,7 +1272,7 @@ index 583b1ff4a..e36dc51ff 100644
  	}
  	return nil
  }
-@@ -302,7 +302,7 @@ type writeIntegrity struct {
+@@ -309,7 +309,7 @@ type writeIntegrity struct {
  
  func (t *Sink) receipt(b *arrowbatch.Batch, rows int, nbytes int64, integrity writeIntegrity) filament.WriteReceipt {
  	return filament.WriteReceipt{
@@ -1254,7 +1282,7 @@ index 583b1ff4a..e36dc51ff 100644
  		Rows:       rows,
  		WriteCRC:   integrity.arrow,
 diff --git a/connectors/mysql/source/cdc.go b/connectors/mysql/source/cdc.go
-index 648d8c409..86bdb1c68 100644
+index 648d8c409..f0165dbe6 100644
 --- a/connectors/mysql/source/cdc.go
 +++ b/connectors/mysql/source/cdc.go
 @@ -29,7 +29,6 @@ package mysql
@@ -1353,16 +1381,21 @@ index 648d8c409..86bdb1c68 100644
  	sink      arrowbatch.Inlet
  	resources []string
  	tracked   map[string]bool
-@@ -225,7 +248,7 @@ func (r *cdcRun) clearSchema() {
+@@ -223,9 +246,10 @@ func (r *cdcRun) clearSchema() {
+ 
+ // statement reads a statement event. An XA transaction's changes are marked
  // so a streamed table's among them are refused, a TRUNCATE or partition
- // statement that moves a streamed table's rows is refused, and any other statement may be DDL: the schema cache is dropped
- // so the next row event reads column lists that may have changed.
+-// statement that moves a streamed table's rows is refused, and any other statement may be DDL: the schema cache is dropped
+-// so the next row event reads column lists that may have changed.
 -func (r *cdcRun) statement(ctx context.Context, s *Source, e *replication.QueryEvent) error {
++// statement that moves a streamed table's rows is refused, and any other
++// statement may be DDL: the schema cache is dropped so the next row event reads
++// column lists that may have changed.
 +func (r *cdcRun) statement(s *Source, e *replication.QueryEvent) error {
  	switch xaKindOf(string(e.Query)) {
  	case xaOpen:
  		r.xa = true
-@@ -246,13 +269,46 @@ func (r *cdcRun) statement(ctx context.Context, s *Source, e *replication.QueryE
+@@ -246,13 +270,46 @@ func (r *cdcRun) statement(ctx context.Context, s *Source, e *replication.QueryE
  			}
  		}
  	}
@@ -1410,7 +1443,7 @@ index 648d8c409..86bdb1c68 100644
  // txnControl reports a statement that begins, ends or marks a transaction,
  // which changes no table.
  func txnControl(query string) bool {
-@@ -261,18 +317,18 @@ func txnControl(query string) bool {
+@@ -261,18 +318,18 @@ func txnControl(query string) bool {
  }
  
  func (r *cdcRun) pushRowsEvent(ctx context.Context, s *Source, typ replication.EventType, e *replication.RowsEvent, cursor string) (bool, error) {
@@ -1434,7 +1467,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	t, err := r.table(ctx, s, table, len(e.Table.ColumnType))
  	if err != nil {
-@@ -297,9 +353,12 @@ func (r *cdcRun) pushEvents(ctx context.Context, s *Source, ev *replication.Binl
+@@ -297,9 +354,12 @@ func (r *cdcRun) pushEvents(ctx context.Context, s *Source, ev *replication.Binl
  		}
  		switch e := ev.Event.(type) {
  		case *replication.QueryEvent:
@@ -1448,7 +1481,7 @@ index 648d8c409..86bdb1c68 100644
  		case *replication.RowsEvent:
  			full, err := r.pushRowsEvent(ctx, s, ev.Header.EventType, e, cursor)
  			if err != nil {
-@@ -342,7 +401,7 @@ func (r *cdcRun) pushRows(t *cdcTable, typ replication.EventType, table string,
+@@ -342,7 +402,7 @@ func (r *cdcRun) pushRows(t *cdcTable, typ replication.EventType, table string,
  	t.dec.unsign(rows)
  	push := func(op rowmodel.Operation, row []any) error {
  		if err := t.dec.appendBinlogRow(t.writer, row); err != nil {
@@ -1457,7 +1490,7 @@ index 648d8c409..86bdb1c68 100644
  		}
  		r.seq++
  		return t.writer.EndRow(rowmodel.Meta{Op: op, LSN: cursor, Seq: r.seq})
-@@ -382,20 +441,27 @@ func (r *cdcRun) pushRows(t *cdcTable, typ replication.EventType, table string,
+@@ -382,20 +442,27 @@ func (r *cdcRun) pushRows(t *cdcTable, typ replication.EventType, table string,
  			}
  			n += 2
  		}
@@ -1488,7 +1521,7 @@ index 648d8c409..86bdb1c68 100644
  }
  
  // isPartialUpdate reports an update logged with binlog_row_value_options set to
-@@ -417,8 +483,8 @@ func partialImage(e *replication.RowsEvent) bool {
+@@ -417,8 +484,8 @@ func partialImage(e *replication.RowsEvent) bool {
  	return false
  }
  
@@ -1499,7 +1532,7 @@ index 648d8c409..86bdb1c68 100644
  }
  
  // xaKind says what an XA statement does to the transaction being read. A
-@@ -458,57 +524,61 @@ func isXAPrepare(ev *replication.BinlogEvent) bool {
+@@ -458,57 +525,61 @@ func isXAPrepare(ev *replication.BinlogEvent) bool {
  	return ev.Header.EventType == replication.XA_PREPARE_LOG_EVENT
  }
  
@@ -1584,7 +1617,7 @@ index 648d8c409..86bdb1c68 100644
  }
  
  // binlogEvents returns the events a compressed transaction carries, or ev.
-@@ -524,20 +594,20 @@ func binlogEvents(ev *replication.BinlogEvent) []*replication.BinlogEvent {
+@@ -524,20 +595,20 @@ func binlogEvents(ev *replication.BinlogEvent) []*replication.BinlogEvent {
  func (s *Source) checkRowValueOptions(ctx context.Context) error {
  	rows, err := s.db.QueryContext(ctx, "SHOW GLOBAL VARIABLES LIKE 'binlog_row_value_options'")
  	if err != nil {
@@ -1609,7 +1642,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	return nil
  }
-@@ -557,12 +627,17 @@ func (r *cdcRun) table(ctx context.Context, s *Source, table string, want int) (
+@@ -557,12 +628,17 @@ func (r *cdcRun) table(ctx context.Context, s *Source, table string, want int) (
  	if t.dec == nil {
  		dec, err := s.decoderFor(ctx, table)
  		if err != nil {
@@ -1629,7 +1662,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	if t.writer == nil {
  		w, err := r.sink.Builder(table, 0, t.dec.schema)
-@@ -711,7 +786,7 @@ func resourcesWithoutCheckpoints(resources []string, cps map[string]filament.Che
+@@ -711,7 +787,7 @@ func resourcesWithoutCheckpoints(resources []string, cps map[string]filament.Che
  // usable with max_conns=1 while the snapshot transaction is held.
  func (r *cdcRun) prepare(ctx context.Context, s *Source, resources []string) error {
  	if s.snapshotMode != filament.SnapshotNone {
@@ -1638,7 +1671,7 @@ index 648d8c409..86bdb1c68 100644
  			return err
  		}
  	}
-@@ -727,13 +802,19 @@ func (r *cdcRun) prepare(ctx context.Context, s *Source, resources []string) err
+@@ -727,13 +803,19 @@ func (r *cdcRun) prepare(ctx context.Context, s *Source, resources []string) err
  // A consistent snapshot pins a point in time only for InnoDB; a MyISAM table
  // keeps changing under the scan, so its baseline could not be paired with the
  // stream floor.
@@ -1661,7 +1694,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	defer func() { _ = rows.Close() }()
  	engines := make(map[string]string)
-@@ -741,16 +822,17 @@ func (s *Source) requireInnoDB(ctx context.Context, resources []string) error {
+@@ -741,16 +823,17 @@ func (s *Source) requireInnoDB(ctx context.Context, resources []string) error {
  		var name string
  		var eng sql.NullString
  		if err := rows.Scan(&name, &eng); err != nil {
@@ -1683,7 +1716,7 @@ index 648d8c409..86bdb1c68 100644
  		}
  	}
  	return nil
-@@ -803,7 +885,7 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
+@@ -803,7 +886,7 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
  				}
  			}
  			if err != nil {
@@ -1692,7 +1725,7 @@ index 648d8c409..86bdb1c68 100644
  			}
  		}
  		return nil
-@@ -818,13 +900,13 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
+@@ -818,13 +901,13 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
  func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error) {
  	lockDB, err := mysqlconnection.Open(ctx, s.conn)
  	if err != nil {
@@ -1708,7 +1741,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	var once sync.Once
  	unlock := func() {
-@@ -836,7 +918,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
+@@ -836,7 +919,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
  	}
  	if _, err := conn.ExecContext(ctx, fmt.Sprintf("SET SESSION lock_wait_timeout = %d", int(lockWait.Seconds()))); err != nil {
  		unlock()
@@ -1717,7 +1750,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	locks := make([]string, len(tables))
  	for i, table := range tables {
-@@ -844,7 +926,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
+@@ -844,7 +927,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
  	}
  	if _, err := conn.ExecContext(ctx, "LOCK TABLES "+strings.Join(locks, ", ")); err != nil {
  		unlock()
@@ -1726,7 +1759,7 @@ index 648d8c409..86bdb1c68 100644
  	}
  	return unlock, nil
  }
-@@ -859,7 +941,7 @@ func (w snapshotWriter) EndRow(rowmodel.Meta) error { return w.RowWriter.EndRow(
+@@ -859,7 +942,7 @@ func (w snapshotWriter) EndRow(rowmodel.Meta) error { return w.RowWriter.EndRow(
  // positionFloors decodes each resource's checkpointed file:pos cursor. A
  // resource's floor is where its stream resumes; events at or below it were
  // delivered by an earlier cycle.
@@ -1735,7 +1768,7 @@ index 648d8c409..86bdb1c68 100644
  	floors := make(map[string]gomysql.Position, len(cps))
  	for resource, cp := range cps {
  		if cp == nil {
-@@ -867,11 +949,11 @@ func positionFloors(cps map[string]filament.Checkpoint) (map[string]gomysql.Posi
+@@ -867,11 +950,11 @@ func positionFloors(cps map[string]filament.Checkpoint) (map[string]gomysql.Posi
  		}
  		cursor, _, ok := checkpoint.ParseStream(cp)
  		if !ok {
@@ -1749,7 +1782,7 @@ index 648d8c409..86bdb1c68 100644
  		}
  		floors[resource] = pos
  	}
-@@ -937,7 +1019,7 @@ func posCmp(a, b gomysql.Position) int {
+@@ -937,7 +1020,7 @@ func posCmp(a, b gomysql.Position) int {
  func (s *Source) binlogConfig() replication.BinlogSyncerConfig {
  	cfg := replication.BinlogSyncerConfig{
  		ServerID:   s.serverID,
@@ -2176,7 +2209,7 @@ index c7a531808..eb2d2fdcd 100644
  		{name: "label", dataType: "varchar", fullType: "varchar(8)", charset: "cp932"},
  	}, nil)
 diff --git a/connectors/mysql/source/continuous.go b/connectors/mysql/source/continuous.go
-index a4fd1d0f2..5b93820fc 100644
+index a4fd1d0f2..d1a1cddf8 100644
 --- a/connectors/mysql/source/continuous.go
 +++ b/connectors/mysql/source/continuous.go
 @@ -4,7 +4,6 @@ import (
@@ -2274,7 +2307,7 @@ index a4fd1d0f2..5b93820fc 100644
  		},
  		OnMembership: baselines.MembershipChanged,
  	}
-@@ -152,28 +157,31 @@ func (s *Source) configurePartialTables(ctx context.Context, opts filament.Strea
+@@ -152,36 +157,41 @@ func (s *Source) configurePartialTables(ctx context.Context, opts filament.Strea
  
  // checkContinuousServer rejects a server whose binlog cannot carry a stream.
  func (s *Source) checkContinuousServer(ctx context.Context, opts filament.StreamOpenOpts) error {
@@ -2311,7 +2344,18 @@ index a4fd1d0f2..5b93820fc 100644
  			}
  		}
  	}
-@@ -189,14 +197,19 @@ func (s *Source) streamTables(ctx context.Context, resources []string) (map[stri
+ 	return nil
+ }
+ 
++// partialAllowed reports whether a change to name may leave out columns for the
++// sink to inherit. A MariaDB stream reads whole rows only.
+ func (s *Source) partialAllowed(opts filament.StreamOpenOpts, name string) bool {
+-	return s.snapshotMode == filament.SnapshotInitial && opts.PartialUpdates[name] && !opts.Appends[name]
++	return s.flavor != flavorMariaDB && s.snapshotMode == filament.SnapshotInitial && opts.PartialUpdates[name] && !opts.Appends[name]
+ }
+ 
+ // streamTables loads each streamed table's decoder. Each must have a key.
+@@ -189,14 +199,19 @@ func (s *Source) streamTables(ctx context.Context, resources []string) (map[stri
  	tables := make(map[string]*streamTable, len(resources))
  	for _, resource := range resources {
  		if _, exists := tables[resource]; exists {
@@ -2334,7 +2378,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		tables[resource] = &streamTable{dec: dec}
  	}
-@@ -217,7 +230,7 @@ const (
+@@ -217,7 +232,7 @@ const (
  // timeout passes, so a stream certified while a commit waited can restart
  // before the server lists it. A server that still lacks one after that is not
  // the server that logged it, and the stream needs a resync.
@@ -2343,7 +2387,7 @@ index a4fd1d0f2..5b93820fc 100644
  	wait := semiSyncGrace
  	var name string
  	var timeout int64
-@@ -225,7 +238,7 @@ func (s *Source) awaitExecuted(ctx context.Context, certified *gomysql.MysqlGTID
+@@ -225,7 +240,7 @@ func (s *Source) awaitExecuted(ctx context.Context, certified *gomysql.MysqlGTID
  	switch {
  	case errors.Is(err, sql.ErrNoRows):
  	case err != nil:
@@ -2352,7 +2396,7 @@ index a4fd1d0f2..5b93820fc 100644
  	default:
  		wait = min(time.Duration(timeout)*time.Millisecond+semiSyncGrace, maxExecutedWait)
  	}
-@@ -239,7 +252,7 @@ func (s *Source) awaitExecuted(ctx context.Context, certified *gomysql.MysqlGTID
+@@ -239,7 +254,7 @@ func (s *Source) awaitExecuted(ctx context.Context, certified *gomysql.MysqlGTID
  			return nil
  		}
  		if time.Now().After(deadline) {
@@ -2361,7 +2405,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		select {
  		case <-ctx.Done():
-@@ -254,21 +267,31 @@ func (s *Source) awaitExecuted(ctx context.Context, certified *gomysql.MysqlGTID
+@@ -254,21 +269,31 @@ func (s *Source) awaitExecuted(ctx context.Context, certified *gomysql.MysqlGTID
  // the oldest of it and the sets a pending window's changes are tracked from,
  // which the certified set contains. The binlog must still hold every
  // transaction the start lacks.
@@ -2397,7 +2441,7 @@ index a4fd1d0f2..5b93820fc 100644
  		if err := s.awaitExecuted(ctx, certified); err != nil {
  			return nil, nil, err
  		}
-@@ -276,24 +299,36 @@ func (s *Source) resumeSet(ctx context.Context, domain filament.DomainKey, posit
+@@ -276,24 +301,36 @@ func (s *Source) resumeSet(ctx context.Context, domain filament.DomainKey, posit
  	start = certified
  	for _, set := range since {
  		if !certified.Contain(set) {
@@ -2440,7 +2484,7 @@ index a4fd1d0f2..5b93820fc 100644
  }
  
  // streamTable is one streamed table's decoder and the writer its rows go to.
-@@ -307,6 +342,7 @@ type streamTable struct {
+@@ -307,6 +344,7 @@ type streamTable struct {
  // binlogSession decodes binlog events for a streamkit.LogSession. Only the
  // session's reader calls it.
  type binlogSession struct {
@@ -2448,7 +2492,7 @@ index a4fd1d0f2..5b93820fc 100644
  	repair *imageWindow
  	domain filament.DomainKey
  	source *Source
-@@ -314,13 +350,13 @@ type binlogSession struct {
+@@ -314,13 +352,13 @@ type binlogSession struct {
  	// committed is every transaction read through. inflight is the GTID of the
  	// transaction being read, empty between transactions, and txn the same as
  	// a set.
@@ -2465,7 +2509,7 @@ index a4fd1d0f2..5b93820fc 100644
  	replaying bool
  	// xa says the transaction being read is an XA transaction's changes.
  	xa bool
-@@ -329,6 +365,12 @@ type binlogSession struct {
+@@ -329,6 +367,12 @@ type binlogSession struct {
  	out      filament.StreamRecordSink
  	seq      uint64
  	baseline *baselineWork
@@ -2478,7 +2522,7 @@ index a4fd1d0f2..5b93820fc 100644
  }
  
  var (
-@@ -349,7 +391,7 @@ func (s *binlogSession) Decode(ctx context.Context, out filament.StreamRecordSin
+@@ -349,7 +393,7 @@ func (s *binlogSession) Decode(ctx context.Context, out filament.StreamRecordSin
  	step, err := s.decode(ctx, out, ev)
  	if err == nil && s.repair != nil && !s.InTransaction() && s.read.Name != "" && s.read.Compare(s.repair.end) >= 0 {
  		if s.repair.missing != 0 {
@@ -2487,7 +2531,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		s.EndRead()
  	}
-@@ -405,41 +447,82 @@ func (s *binlogSession) decode(ctx context.Context, out filament.StreamRecordSin
+@@ -405,41 +449,82 @@ func (s *binlogSession) decode(ctx context.Context, out filament.StreamRecordSin
  		return step, nil
  	}
  	switch e := ev.Event.(type) {
@@ -2580,7 +2624,7 @@ index a4fd1d0f2..5b93820fc 100644
  	if s.replaying = s.delivered.Contain(s.txn); s.replaying {
  		return nil
  	}
-@@ -456,6 +539,9 @@ func (s *binlogSession) begin(ctx context.Context, e *replication.GTIDEvent) err
+@@ -456,6 +541,9 @@ func (s *binlogSession) begin(ctx context.Context, e *replication.GTIDEvent) err
  // its columns, and any table options after that. COMMIT ends one on a table without
  // transactions. Reject statement DML before treating DDL as its own transaction.
  func (s *binlogSession) query(ctx context.Context, step streamkit.LogStep, e *replication.QueryEvent) (streamkit.LogStep, error) {
@@ -2590,7 +2634,7 @@ index a4fd1d0f2..5b93820fc 100644
  	q := strings.ToUpper(strings.TrimSpace(string(e.Query)))
  	xa := xaKindOf(q)
  	tokens := statementTokens(string(e.Query))
-@@ -467,7 +553,7 @@ func (s *binlogSession) query(ctx context.Context, step streamkit.LogStep, e *re
+@@ -467,7 +555,7 @@ func (s *binlogSession) query(ctx context.Context, step streamkit.LogStep, e *re
  		return step, nil
  	case q == "COMMIT", s.replaying, xa == xaOnePhase, xa == xaOutcome:
  	default:
@@ -2599,7 +2643,7 @@ index a4fd1d0f2..5b93820fc 100644
  			return step, err
  		}
  		if err := s.checkLayouts(ctx); err != nil {
-@@ -480,16 +566,21 @@ func (s *binlogSession) query(ctx context.Context, step streamkit.LogStep, e *re
+@@ -480,16 +568,21 @@ func (s *binlogSession) query(ctx context.Context, step streamkit.LogStep, e *re
  }
  
  // checkLayouts fails the session once a statement changed a streamed table's
@@ -2625,7 +2669,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		// A key's collation is not in the schema, but a baseline's windows
  		// order by it, merged or not.
-@@ -502,7 +593,7 @@ func (s *binlogSession) checkLayouts(ctx context.Context) error {
+@@ -502,7 +595,7 @@ func (s *binlogSession) checkLayouts(ctx context.Context) error {
  			return err
  		}
  		if !slices.Equal(collations, owner.collations) {
@@ -2634,7 +2678,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		if owner.retains {
  			continue
-@@ -512,7 +603,7 @@ func (s *binlogSession) checkLayouts(ctx context.Context) error {
+@@ -512,7 +605,7 @@ func (s *binlogSession) checkLayouts(ctx context.Context) error {
  			return err
  		}
  		if !slices.Equal(kinds, owner.kinds) {
@@ -2643,7 +2687,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  	}
  	return nil
-@@ -522,21 +613,25 @@ func (s *binlogSession) checkLayouts(ctx context.Context) error {
+@@ -522,21 +615,25 @@ func (s *binlogSession) checkLayouts(ctx context.Context) error {
  // or none for one read again.
  func (s *binlogSession) commit(ctx context.Context) (filament.Position, error) {
  	if s.inflight == "" {
@@ -2675,7 +2719,7 @@ index a4fd1d0f2..5b93820fc 100644
  	if s.replaying {
  		s.replaying = false
  		return filament.Position{}, nil
-@@ -550,48 +645,48 @@ func (s *binlogSession) commit(ctx context.Context) (filament.Position, error) {
+@@ -550,48 +647,48 @@ func (s *binlogSession) commit(ctx context.Context) (filament.Position, error) {
  func (s *binlogSession) after() (filament.Position, error) {
  	next := s.committed.Clone()
  	if s.delivered != nil {
@@ -2737,7 +2781,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  	}
  	if s.replaying {
-@@ -605,10 +700,10 @@ func (s *binlogSession) rows(ctx context.Context, typ replication.EventType, e *
+@@ -605,10 +702,10 @@ func (s *binlogSession) rows(ctx context.Context, typ replication.EventType, e *
  		if !owner.retains || (!isDeleteRows(typ) && !isUpdateRows(typ) && !isPartialUpdate(typ)) {
  			return 0, nil
  		}
@@ -2750,7 +2794,7 @@ index a4fd1d0f2..5b93820fc 100644
  	}
  	if isPartialUpdate(typ) {
  		return 0, s.refusePartial(owner, name, e)
-@@ -643,7 +738,7 @@ func (s *binlogSession) appendRows(ctx context.Context, name string, t *streamTa
+@@ -643,7 +740,7 @@ func (s *binlogSession) appendRows(ctx context.Context, name string, t *streamTa
  			}
  		}
  		if err := t.dec.appendBinlogRow(w, row); err != nil {
@@ -2759,7 +2803,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		s.seq++
  		return w.EndRow(rowmodel.Meta{Op: op, LSN: string(at.Value), Seq: s.seq, Unchanged: missing})
-@@ -727,7 +822,7 @@ func fieldNames(dec *rowDecoder) []string {
+@@ -727,7 +824,7 @@ func fieldNames(dec *rowDecoder) []string {
  // namedDeletes appends deletes logged in other columns than the table has now,
  // with their key columns found by name and the rest null. An update deletes
  // the key a row moved from, as binlog_row_metadata=FULL names them.
@@ -2768,7 +2812,7 @@ index a4fd1d0f2..5b93820fc 100644
  	names := e.Table.ColumnNameString()
  	if len(names) != len(e.Table.ColumnType) {
  		return 0, nil
-@@ -745,7 +840,7 @@ func (s *binlogSession) namedDeletes(t *streamTable, typ replication.EventType,
+@@ -745,7 +842,7 @@ func (s *binlogSession) namedDeletes(t *streamTable, typ replication.EventType,
  	if err != nil {
  		return 0, err
  	}
@@ -2777,7 +2821,7 @@ index a4fd1d0f2..5b93820fc 100644
  	if err != nil {
  		return 0, err
  	}
-@@ -761,7 +856,7 @@ func (s *binlogSession) namedDeletes(t *streamTable, typ replication.EventType,
+@@ -761,7 +858,7 @@ func (s *binlogSession) namedDeletes(t *streamTable, typ replication.EventType,
  			row[i] = logged[at]
  		}
  		if err := t.dec.appendBinlogRow(w, row); err != nil {
@@ -2786,7 +2830,7 @@ index a4fd1d0f2..5b93820fc 100644
  		}
  		s.seq++
  		if err := w.EndRow(rowmodel.Meta{Op: rowmodel.OpDelete, LSN: string(at.Value), Seq: s.seq}); err != nil {
-@@ -793,14 +888,14 @@ func namedKey(dec *rowDecoder, names []string, logged []any) string {
+@@ -793,14 +890,14 @@ func namedKey(dec *rowDecoder, names []string, logged []any) string {
  // dropped like any other change it does not own.
  func (s *binlogSession) refusePartial(owner *baselineTable, name string, e *replication.RowsEvent) error {
  	if owner == nil {
@@ -3751,7 +3795,7 @@ index a8f2c3f9d..71ce5196a 100644
  		{name: "b", dataType: "varchar", fullType: "varchar(64)"},
  	}, []pkColumn{{name: "a"}, {name: "b"}})
 diff --git a/connectors/mysql/source/keyset.go b/connectors/mysql/source/keyset.go
-index a4af955f9..3f14c44f4 100644
+index 53f805c9d..c436db547 100644
 --- a/connectors/mysql/source/keyset.go
 +++ b/connectors/mysql/source/keyset.go
 @@ -487,10 +487,9 @@ func (s *Source) keyShardCount(ctx context.Context, table string) int {
@@ -4785,7 +4829,7 @@ index 000000000..611cb9d1e
 +	return out
 +}
 diff --git a/connectors/mysql/source/schema.go b/connectors/mysql/source/schema.go
-index 693691ef3..798115514 100644
+index 340b85ca6..78e440573 100644
 --- a/connectors/mysql/source/schema.go
 +++ b/connectors/mysql/source/schema.go
 @@ -11,6 +11,7 @@ import (
@@ -4824,7 +4868,7 @@ index 693691ef3..798115514 100644
  			d.unsigned[i] = intBits[strings.ToLower(c.dataType)]
 @@ -202,6 +203,11 @@ ORDER BY c.ORDINAL_POSITION`
  	if len(cols) == 0 {
- 		return nil, nil, fmt.Errorf("resource %q has no columns (missing table?)", table)
+ 		return nil, nil, s.missingTable(ctx, table)
  	}
 +	if s.flavor == flavorMariaDB {
 +		if err := s.markJSON(ctx, table, cols); err != nil {
@@ -4853,10 +4897,10 @@ index 693691ef3..798115514 100644
 +	return nil
 +}
 +
- // pkColumn is one primary-key column: its raw name and information_schema
- // COLUMN_TYPE, including qualifiers such as UNSIGNED and binary width. The type
- // controls durable checkpoint encoding and SQL resume binding.
-@@ -289,8 +310,5 @@ func (s *Source) Schema(ctx context.Context, resource string) (rowmodel.Schema,
+ // missingTable explains a table information_schema shows no columns for. The
+ // catalog hides a table the user holds no privilege on as well as a missing
+ // one, so the table is probed for the server's own error (1142, 1146). A probe
+@@ -303,8 +324,5 @@ func (s *Source) Schema(ctx context.Context, resource string) (rowmodel.Schema,
  	if err != nil {
  		return rowmodel.Schema{}, err
  	}
@@ -5260,7 +5304,7 @@ index a7f99093a..8face6a15 100644
  			continue
  		}
 diff --git a/connectors/mysql/source/types.go b/connectors/mysql/source/types.go
-index b42c1e4e7..72bd0e495 100644
+index eed58220a..c00bb8553 100644
 --- a/connectors/mysql/source/types.go
 +++ b/connectors/mysql/source/types.go
 @@ -92,6 +92,32 @@ func typeFor(dataType, fullType string) mysqlType {
@@ -5297,7 +5341,7 @@ index b42c1e4e7..72bd0e495 100644
  // character set to UTF-8. Only the character and text types carry their bytes in
  // the column's character set. An enum or set takes its members from the
 diff --git a/docs/docs.json b/docs/docs.json
-index 506bec898..ceecee1e8 100644
+index 866e0d841..7873b186a 100644
 --- a/docs/docs.json
 +++ b/docs/docs.json
 @@ -227,6 +227,7 @@
@@ -5308,7 +5352,7 @@ index 506bec898..ceecee1e8 100644
                        "pages/connectors/sources/sqlserver",
                        "pages/connectors/sources/azuresql"
                      ]
-@@ -304,6 +305,7 @@
+@@ -306,6 +307,7 @@
                        "pages/connectors/sinks/clickhouse",
                        "pages/connectors/sinks/postgres",
                        "pages/connectors/sinks/mysql",
@@ -5317,7 +5361,7 @@ index 506bec898..ceecee1e8 100644
                        "pages/connectors/sinks/kafka",
                        "pages/connectors/sinks/nats",
 diff --git a/docs/pages/connectors/overview/introduction.mdx b/docs/pages/connectors/overview/introduction.mdx
-index d1598eaa6..9287a5623 100644
+index e71f534ff..098a5ccb6 100644
 --- a/docs/pages/connectors/overview/introduction.mdx
 +++ b/docs/pages/connectors/overview/introduction.mdx
 @@ -20,6 +20,7 @@ A connector is a source or a sink. Sources read from a system, and sinks write t
@@ -5328,7 +5372,7 @@ index d1598eaa6..9287a5623 100644
  | [SQL Server](/pages/connectors/sources/sqlserver) | `sqlserver` | Yes | Full, incremental, CDC |
  | [Azure SQL](/pages/connectors/sources/azuresql) | `azuresql` | Yes | Full, incremental, CDC |
  | [NATS JetStream](/pages/connectors/sources/nats) | `nats` | No | Continuous retained-message consumption |
-@@ -91,6 +92,7 @@ documented in
+@@ -93,6 +94,7 @@ documented in
  | [ClickHouse](/pages/connectors/sinks/clickhouse) | `clickhouse` | No | MergeTree tables. Atomic replace via staging, no CDC |
  | [PostgreSQL](/pages/connectors/sinks/postgres) | `postgres` | No | Typed tables. Replace, append, upsert, and CDC merge |
  | [MySQL](/pages/connectors/sinks/mysql) | `mysql` | No | Typed tables. Same write policies as the PostgreSQL sink |
@@ -5336,7 +5380,7 @@ index d1598eaa6..9287a5623 100644
  | [SQL Server](/pages/connectors/sinks/sqlserver) | `sqlserver` | Yes | Typed tables through bulk copy. Same write policies as the PostgreSQL sink |
  | [Azure SQL](/pages/connectors/sinks/sqlserver) | `azuresql` | Yes | Typed tables through bulk copy. Same write policies as the PostgreSQL sink |
  | [NATS JetStream](/pages/connectors/sinks/nats) | `nats` | No | Acknowledged JSON messages. Bounded and continuous append |
-@@ -167,6 +169,14 @@ export const CONNECTORS = [
+@@ -169,6 +171,14 @@ export const CONNECTORS = [
      "note": "Full, incremental, CDC",
      "icon": "https://cdn.getgalaxy.io/sources/source-icon-mysql-light.svg"
    },
@@ -5351,7 +5395,7 @@ index d1598eaa6..9287a5623 100644
    {
      "name": "SQL Server",
      "id": "sqlserver",
-@@ -689,6 +699,14 @@ export const CONNECTORS = [
+@@ -709,6 +719,14 @@ export const CONNECTORS = [
      "note": "Typed tables. Same write policies as the PostgreSQL sink",
      "icon": "https://cdn.getgalaxy.io/sources/source-icon-mysql-light.svg"
    },
@@ -6050,10 +6094,10 @@ index bf3859813..6feb8fd9a 100644
  	controls []filament.Control
 diff --git a/tests/integration/connectors/mariadb/cdc/continuous_test.go b/tests/integration/connectors/mariadb/cdc/continuous_test.go
 new file mode 100644
-index 000000000..135de7fa8
+index 000000000..a91c4b724
 --- /dev/null
 +++ b/tests/integration/connectors/mariadb/cdc/continuous_test.go
-@@ -0,0 +1,507 @@
+@@ -0,0 +1,562 @@
 +//go:build integration
 +
 +package cdc_test
@@ -6063,6 +6107,7 @@ index 000000000..135de7fa8
 +	"database/sql"
 +	"fmt"
 +	"io"
++	"maps"
 +	"slices"
 +	"strings"
 +	"testing"
@@ -6447,6 +6492,60 @@ index 000000000..135de7fa8
 +		if got, _ := s.read(1); !slices.Equal(got, []string{"steady 4"}) {
 +			t.Fatalf("rows after reopen = %v, want [steady 4]", got)
 +		}
++	})
++}
++
++// A merge sink that takes partial updates changes nothing for MariaDB. The
++// documented grants stay enough through the copy and a restart, and a change
++// without all its columns is still refused.
++func TestMariaDBContinuousIntoAPartialUpdateSink(t *testing.T) {
++	forEachVersion(t, func(t *testing.T, db *testcontainers.MariaDB) {
++		reader := *db
++		reader.DSN = fmt.Sprintf("stream_reader:secret@tcp(%s:%s)/test", db.Host, db.Port)
++		s := newStreamWithSnapshot(t, db, "none", "inherited")
++		s.exec(
++			"CREATE OR REPLACE USER 'stream_reader'@'%' IDENTIFIED BY 'secret'",
++			"GRANT SELECT, LOCK TABLES ON test.* TO 'stream_reader'@'%'",
++			"GRANT REPLICATION SLAVE ON *.* TO 'stream_reader'@'%'",
++			"CREATE TABLE inherited (id int PRIMARY KEY, val int, note text)", "INSERT INTO inherited VALUES (1, 0, 'kept')")
++		s = newStreamWithSnapshot(t, &reader, "initial", "inherited")
++		s.opts.PartialUpdates = map[string]bool{"inherited": true}
++		s.opts.Retains = map[string]bool{"inherited": true}
++		s.opts.CommittedPositions = filament.DomainPositions{}
++		certify := func(want string) {
++			t.Helper()
++			before := len(testutil.DataRecords(s.out.Records))
++			for range 40 {
++				covered, err := s.session.Read(s.ctx, s.out, filament.Boundary{MaxRecords: 1, MaxWait: 500 * time.Millisecond})
++				if err != nil {
++					t.Fatal(err)
++				}
++				if len(covered.Positions) == 0 {
++					continue
++				}
++				if err := s.session.Acknowledge(s.ctx, covered); err != nil {
++					t.Fatal(err)
++				}
++				maps.Copy(s.opts.CommittedPositions, covered.Positions)
++				if got := testutil.DataRecords(s.out.Records)[before:]; len(got) > 0 {
++					if len(got) != 1 || got[0].ID != want {
++						t.Fatalf("rows = %v, want inherited %s", got, want)
++					}
++					return
++				}
++			}
++			t.Fatalf("inherited %s never arrived", want)
++		}
++
++		s.open()
++		certify("1")
++		s.exec("INSERT INTO inherited VALUES (2, 0, 'streamed')")
++		certify("2")
++		s.open()
++		s.exec("INSERT INTO inherited VALUES (3, 0, 'restarted')")
++		certify("3")
++		s.exec("SET SESSION binlog_row_image = 'MINIMAL'", "UPDATE inherited SET val = 1 WHERE id = 1")
++		s.failure("leaves out some of its columns")
 +	})
 +}
 +
@@ -7603,10 +7702,10 @@ index 000000000..091a2f3d3
 +}
 diff --git a/tests/integration/connectors/mariadb/lifecycle_test.go b/tests/integration/connectors/mariadb/lifecycle_test.go
 new file mode 100644
-index 000000000..5efb797bd
+index 000000000..ff2a4ed7a
 --- /dev/null
 +++ b/tests/integration/connectors/mariadb/lifecycle_test.go
-@@ -0,0 +1,386 @@
+@@ -0,0 +1,387 @@
 +//go:build integration
 +
 +package mariadb_test
@@ -7783,16 +7882,17 @@ index 000000000..5efb797bd
 +	made datetime(6) NOT NULL,
 +	seen timestamp(6) NOT NULL,
 +	born year NULL,
++	lasted time(6) NULL,
 +	note text NULL
 +);
 +INSERT INTO every_type VALUES
 +	(1, TRUE, 1234567890123456.1250, '{"tier": "gold", "n": [1, 2]}', '123e4567-e89b-12d3-a456-426614174000',
 +	 '192.168.1.10', '2001:db8::1', X'0102', REPEAT('pack', 40), POINT(1, 2), 'green', 'a,c', b'101010101010',
-+	 '2026-08-01 12:34:56.123456', '2026-08-01 12:34:56.000001', 2026, 'tab	and \\ and ünicode'),
++	 '2026-08-01 12:34:56.123456', '2026-08-01 12:34:56.000001', 2026, '-838:59:58.999999', 'tab	and \\ and ünicode'),
 +	(18446744073709551614, FALSE, -42.5, NULL, '00000000-0000-0000-0000-000000000000', '0.0.0.0', '::', X'00', NULL, NULL,
-+	 'red', '', b'0', '1000-01-01 00:00:00', '2000-01-01 00:00:00', NULL, NULL);`
++	 'red', '', b'0', '1000-01-01 00:00:00', '2000-01-01 00:00:00', NULL, '838:59:59', NULL);`
 +
-+const everyTypeRows = `SELECT id, flag, amount, doc, tag, v4, v6, HEX(code), packed, HEX(place), color, picks, HEX(bits), made, seen, born, note FROM `
++const everyTypeRows = `SELECT id, flag, amount, doc, tag, v4, v6, HEX(code), packed, HEX(place), color, picks, HEX(bits), made, seen, born, lasted, note FROM `
 +
 +func TestMariaDBSnapshotKeepsEveryType(t *testing.T) {
 +	forEachVersion(t, func(ctx context.Context, t *testing.T, db *testcontainers.MariaDB) {
@@ -8346,6 +8446,112 @@ index 1186590ce..e1a21a6aa 100644
  // A batch that deletes a row and inserts another with the deleted row's value
  // of a unique non-key column applies, as it would in order.
  func TestPostgresMergeDeletesBeforeItInserts(t *testing.T) {
+diff --git a/tests/integration/connectors/sqlfold/merge_test.go b/tests/integration/connectors/sqlfold/merge_test.go
+index f70f533b2..085d820d5 100644
+--- a/tests/integration/connectors/sqlfold/merge_test.go
++++ b/tests/integration/connectors/sqlfold/merge_test.go
+@@ -36,6 +36,12 @@ func TestSQLPartialMerge(t *testing.T) {
+ 		db := testcontainers.SharedMySQL(t)
+ 		exercise(t, mysql.New(), map[string]any{"dsn": db.DSN, "database": db.Database}, func(q string) scanner { return db.DB.QueryRowContext(t.Context(), q) }, "")
+ 	})
++	for _, version := range testcontainers.MariaDBVersions {
++		t.Run("MariaDB "+version.Name, func(t *testing.T) {
++			db := testcontainers.SharedMariaDB(t, version)
++			exercise(t, mysql.NewMariaDB(), map[string]any{"dsn": db.DSN, "database": db.Database}, func(q string) scanner { return db.DB.QueryRowContext(t.Context(), q) }, "")
++		})
++	}
+ 	t.Run("SQLServer", func(t *testing.T) {
+ 		db := testcontainers.MSSQLContainer(t)
+ 		exercise(t, sqlserver.New(), map[string]any{"connection_method": "url", "dsn": db.DSN, "schema": "landing"}, func(q string) scanner { return db.DB.QueryRowContext(t.Context(), q) }, "landing.")
+diff --git a/tests/integration/pipeline/isolation/mariadb_test.go b/tests/integration/pipeline/isolation/mariadb_test.go
+new file mode 100644
+index 000000000..b1992d86e
+--- /dev/null
++++ b/tests/integration/pipeline/isolation/mariadb_test.go
+@@ -0,0 +1,83 @@
++//go:build integration
++
++package isolation_test
++
++import (
++	"fmt"
++	"slices"
++	"strings"
++	"testing"
++
++	"github.com/galaxy-io/filament"
++	mysqlsink "github.com/galaxy-io/filament/connectors/mysql/sink"
++	mysqlsource "github.com/galaxy-io/filament/connectors/mysql/source"
++	"github.com/galaxy-io/filament/events"
++	"github.com/galaxy-io/filament/registry"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++)
++
++// A table the source user may not read and a table whose destination fails a
++// CHECK each stop alone. MariaDB skips the rows a plain load breaks the CHECK
++// with, and fails the statement of an upsert with an error number of its own.
++func TestMariaDBRunIsolatesSourceAndSinkFailures(t *testing.T) {
++	for _, version := range testcontainers.MariaDBVersions {
++		for _, mode := range []filament.IngestionType{filament.IngestionFullReplace, filament.IngestionFullUpsert} {
++			t.Run(fmt.Sprintf("%s %s", version.Name, mode), func(t *testing.T) {
++				ctx := t.Context()
++				db := testcontainers.SharedMariaDB(t, version)
++				for _, stmt := range []string{
++					"DROP DATABASE IF EXISTS iso_dst",
++					"CREATE DATABASE iso_dst",
++					"CREATE TABLE iso_dst.iso_b (id bigint NOT NULL, v varchar(16) NOT NULL, PRIMARY KEY (id), CHECK (id <= 100))",
++					"CREATE OR REPLACE USER 'iso_reader'@'%' IDENTIFIED BY 'iso'",
++				} {
++					if _, err := db.RootDB.ExecContext(ctx, stmt); err != nil {
++						t.Fatalf("%s: %v", stmt, err)
++					}
++				}
++				tables := []string{"iso_a", "iso_b", "iso_c", "iso_d"}
++				for _, table := range tables {
++					stmts := []string{
++						"CREATE TABLE " + db.Database + "." + table + " (id bigint PRIMARY KEY, v varchar(16) NOT NULL)",
++						"INSERT INTO " + db.Database + "." + table + " SELECT seq, 'v' FROM " + db.Database + ".seq_1_to_500",
++					}
++					if table != "iso_d" {
++						stmts = append(stmts, "GRANT SELECT ON "+db.Database+"."+table+" TO 'iso_reader'@'%'")
++					}
++					for _, stmt := range stmts {
++						if _, err := db.RootDB.ExecContext(ctx, stmt); err != nil {
++							t.Fatalf("%s: %v", stmt, err)
++						}
++					}
++				}
++
++				sources, sinks := registry.NewSources(), registry.NewSinks()
++				sources.Register("mariadb", func() filament.Source { return mysqlsource.NewMariaDB() })
++				sinks.Register("mariadb", func() filament.Sink { return mysqlsink.NewMariaDB() })
++				readerDSN := strings.Replace(db.DSN, db.Username+":"+db.Password+"@", "iso_reader:iso@", 1)
++				fact := testutil.RunToTerminal(t, ctx, sources, sinks, filament.RunSpec{
++					Tenant: "t1", Run: "mariadb-iso",
++					Source:         filament.Ref{Connector: "mariadb", Config: map[string]any{"dsn": readerDSN, "page_size": 50}},
++					Sink:           filament.Ref{Connector: "mariadb", Config: map[string]any{"dsn": db.RootDSN, "database": "iso_dst"}},
++					Resources:      tables,
++					IngestionTypes: map[string]filament.IngestionType{"": mode},
++					Options:        filament.RunOptions{IsolateResourceFailures: true, SnapshotParallelism: 1, BatchMaxRows: 50},
++				})
++				done, ok := fact.Data.(events.RunCompletedEvent)
++				if !ok {
++					t.Fatalf("terminal = %#v, want run.completed", fact.Data)
++				}
++				if want := []string{"iso_b", "iso_d"}; !slices.Equal(done.FailedResources, want) {
++					t.Fatalf("failed resources = %v, want %v", done.FailedResources, want)
++				}
++				for _, table := range []string{"iso_a", "iso_c"} {
++					var n int
++					if err := db.RootDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM iso_dst."+table).Scan(&n); err != nil || n != 500 {
++						t.Fatalf("%s: %d rows, err %v, want 500", table, n, err)
++					}
++				}
++			})
++		}
++	}
++}
 diff --git a/tests/testcontainers/internal/envfile/images.env b/tests/testcontainers/internal/envfile/images.env
 index 7973627cf..d80bedf4b 100644
 --- a/tests/testcontainers/internal/envfile/images.env

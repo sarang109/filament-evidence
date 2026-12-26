@@ -1233,5 +1233,31 @@
     ],
     "on_default_branch": false,
     "first_release_tag": ""
+  },
+  {
+    "sha": "1a8bc85f64b42b1070d9c8809b7626ee03f1843f",
+    "short": "1a8bc85f",
+    "date": "2026-12-25T10:48:34-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix: keep schema review statuses and stored totals with quarantine",
+    "prs": [],
+    "on_default_branch": false,
+    "first_release_tag": ""
+  },
+  {
+    "sha": "1179b06e8a4ddc586250bcec8b47895ae5a581d8",
+    "short": "1179b06e",
+    "date": "2026-12-25T11:26:42-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "Merge main and close the gaps it opened for MariaDB",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
   }
 ]
