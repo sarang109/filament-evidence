@@ -248,8 +248,8 @@
         "stargazers_count": 384,
         "watchers_count": 384,
         "watchers": 384,
-        "open_issues_count": 92,
-        "open_issues": 92,
+        "open_issues_count": 93,
+        "open_issues": 93,
         "size": 31612,
         "default_branch": "main",
         "has_issues": true,
@@ -1639,7 +1639,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 92,
+            "open_issues_count": 93,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -1670,7 +1670,7 @@
             ],
             "visibility": "public",
             "forks": 67,
-            "open_issues": 92,
+            "open_issues": 93,
             "watchers": 384,
             "default_branch": "main",
             "permissions": {
@@ -2248,7 +2248,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 92,
+            "open_issues_count": 93,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -2279,7 +2279,7 @@
             ],
             "visibility": "public",
             "forks": 67,
-            "open_issues": 92,
+            "open_issues": 93,
             "watchers": 384,
             "default_branch": "main",
             "permissions": {
