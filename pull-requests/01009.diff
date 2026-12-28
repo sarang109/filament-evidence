@@ -139,10 +139,10 @@ index e77e80792..b96c32dc7 100644
  }
 diff --git a/connectors/mysql/internal/mariadb/mariadb.go b/connectors/mysql/internal/mariadb/mariadb.go
 new file mode 100644
-index 000000000..2b6668fe3
+index 000000000..fd8e65c61
 --- /dev/null
 +++ b/connectors/mysql/internal/mariadb/mariadb.go
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,89 @@
 +// Package mariadb holds what the MariaDB source and sink both need to know about
 +// the server, apart from what MariaDB shares with MySQL.
 +package mariadb
@@ -157,6 +157,9 @@ index 000000000..2b6668fe3
 +
 +// Name is the MariaDB connector's name and the engine of the schemas it reports.
 +const Name = "mariadb"
++
++// MaxDecimalScale is the most fraction digits a DECIMAL declares. MySQL's is 30.
++const MaxDecimalScale = 38
 +
 +// ConstraintFailed is ER_CONSTRAINT_FAILED, the error of a violated CHECK.
 +const ConstraintFailed = 4025
@@ -286,7 +289,7 @@ index 000000000..ef404517a
 +	}
 +}
 diff --git a/connectors/mysql/sink/evolution.go b/connectors/mysql/sink/evolution.go
-index 25e910b77..6d602d400 100644
+index 25e910b77..c4e5930db 100644
 --- a/connectors/mysql/sink/evolution.go
 +++ b/connectors/mysql/sink/evolution.go
 @@ -18,6 +18,7 @@ import (
@@ -327,6 +330,15 @@ index 25e910b77..6d602d400 100644
  	out := rowmodel.Schema{Resource: resource, Engine: engine, PrimaryKey: slices.Clone(model.PrimaryKey)}
  	for i, f := range model.Fields {
  		typ := types[i]
+@@ -73,7 +75,7 @@ func physicalSchema(resource string, model rowmodel.Schema, types []string) (row
+ 		if !validIdentifier(f.Name) || logical == rowmodel.LogicalUnknown || (logical != f.Logical && f.Logical != rowmodel.LogicalTimestampTZ) {
+ 			return out, blocked(resource, fmt.Sprintf("unsupported field %q of type %q", f.Name, f.Logical))
+ 		}
+-		if f.Logical == rowmodel.LogicalDecimal && (f.Precision < 0 || f.Precision > 65 || f.Scale < 0 || f.Scale > 30 || f.Precision == 0 && f.Scale != 0 || f.Precision > 0 && f.Scale > f.Precision) {
++		if f.Logical == rowmodel.LogicalDecimal && (f.Precision < 0 || f.Precision > 65 || f.Scale < 0 || f.Scale > fl.maxDecimalScale() || f.Precision == 0 && f.Scale != 0 || f.Precision > 0 && f.Scale > f.Precision) {
+ 			return out, blocked(resource, "unsupported decimal precision or scale")
+ 		}
+ 		if model.Engine == engine && f.Native != "" && normalizeType(f.Native) != typ {
 @@ -153,6 +155,7 @@ type schemaQuerier interface {
  }
  
@@ -449,10 +461,10 @@ index d2535e1be..45a34c355 100644
  	}
 diff --git a/connectors/mysql/sink/flavor.go b/connectors/mysql/sink/flavor.go
 new file mode 100644
-index 000000000..8765b978d
+index 000000000..6bc5f3766
 --- /dev/null
 +++ b/connectors/mysql/sink/flavor.go
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,76 @@
 +package mysql
 +
 +import (
@@ -486,48 +498,62 @@ index 000000000..8765b978d
 +	return fmt.Errorf(f.name()+" sink: "+format, args...)
 +}
 +
++// maxDecimalScale is the most fraction digits a decimal column can declare.
++func (f flavor) maxDecimalScale() int {
++	if f == flavorMariaDB {
++		return mariadb.MaxDecimalScale
++	}
++	return 30
++}
++
 +// columnTypeFrom picks the destination column type of a field of a schema from
-+// engine. MySQL and MariaDB take most of each other's declarations as written.
-+func (f flavor) columnTypeFrom(engine string, field rowmodel.Field) string {
++// engine, and reports whether the source's declaration decided it rather than
++// the logical type. MySQL and MariaDB take most of each other's declarations as
++// written.
++func (f flavor) columnTypeFrom(engine string, field rowmodel.Field) (typ string, declared bool) {
 +	native := strings.ToLower(field.Native)
 +	switch {
++	case native == "":
++		return columnType(field), false
 +	case engine == f.name():
-+		return columnType(field, true)
++		return field.Native, true
 +	case engine == mariadb.Name:
 +		// Types MySQL lacks. A uuid and a vector follow their logical types.
 +		switch {
 +		case native == "inet4":
-+			return "varchar(15)"
++			return "varchar(15)", true
 +		case native == "inet6":
-+			return "varchar(45)"
++			return "varchar(45)", true
 +		case native == "uuid", native == "xmltype", strings.HasPrefix(native, "vector"):
-+			return columnType(field, false)
++			return columnType(field), false
 +		}
-+		return columnType(field, true)
++		return field.Native, true
 +	case engine == flavorMySQL.name():
 +		switch {
 +		case native == "geomcollection":
-+			return "geometrycollection"
++			return "geometrycollection", true
 +		case strings.HasPrefix(native, "vector"):
 +			// MariaDB before 11.7 has no vector type.
-+			return "longblob"
++			return "longblob", true
 +		}
-+		return columnType(field, true)
++		return field.Native, true
 +	default:
-+		return columnType(field, false)
++		return columnType(field), false
 +	}
 +}
 diff --git a/connectors/mysql/sink/flavor_test.go b/connectors/mysql/sink/flavor_test.go
 new file mode 100644
-index 000000000..be46b63ec
+index 000000000..b48d124b4
 --- /dev/null
 +++ b/connectors/mysql/sink/flavor_test.go
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,115 @@
 +package mysql
 +
 +import (
++	"fmt"
 +	"testing"
 +
++	"github.com/galaxy-io/filament/conform"
 +	"github.com/galaxy-io/filament/rowmodel"
 +)
 +
@@ -551,11 +577,78 @@ index 000000000..be46b63ec
 +	}
 +	for _, tt := range tests {
 +		field := rowmodel.Field{Native: tt.native, Logical: tt.logical}
-+		if got := flavorMySQL.columnTypeFrom(tt.engine, field); got != tt.mysql {
++		if got, _ := flavorMySQL.columnTypeFrom(tt.engine, field); got != tt.mysql {
 +			t.Errorf("mysql sink, %s %s = %q, want %q", tt.engine, tt.native, got, tt.mysql)
 +		}
-+		if got := flavorMariaDB.columnTypeFrom(tt.engine, field); got != tt.mariadb {
++		if got, _ := flavorMariaDB.columnTypeFrom(tt.engine, field); got != tt.mariadb {
 +			t.Errorf("mariadb sink, %s %s = %q, want %q", tt.engine, tt.native, got, tt.mariadb)
++		}
++	}
++}
++
++// A declaration stays as written when another field uses up the row budget, even
++// if it reads the same as the portable type. A portable field gives way.
++func TestDeclaredTypeEqualToThePortableOne(t *testing.T) {
++	label := rowmodel.Field{Name: "label", Logical: rowmodel.LogicalString, Native: "varchar(20)", Length: 20, Nullable: true}
++	portable := label
++	portable.Name, portable.Native = "portable", ""
++	for _, tc := range []struct {
++		fl     flavor
++		engine string
++		want   string
++	}{
++		{flavorMySQL, "mysql", "varchar(20)"},
++		{flavorMySQL, "mariadb", "varchar(20)"},
++		{flavorMariaDB, "mariadb", "varchar(20)"},
++		{flavorMariaDB, "mysql", "varchar(20)"},
++		{flavorMySQL, "postgres", "varchar(20)"},
++	} {
++		model := rowmodel.Schema{Engine: tc.engine, PrimaryKey: []string{"id"}, Fields: []rowmodel.Field{
++			{Name: "id", Logical: rowmodel.LogicalInt32, Native: "int(11)"}, label, portable,
++		}}
++		types := rowLayout{16384, "Dynamic"}.columnTypes(tc.fl, model, true)
++		// Another engine's declarations are not taken, so nothing uses up the budget.
++		wantPortable, wantAdded := "longtext", "`label` varchar(20)"
++		if tc.engine == "postgres" {
++			wantPortable, wantAdded = "varchar(20)", "`label` longtext"
++		}
++		if types[1] != tc.want || types[2] != wantPortable {
++			t.Errorf("%s sink from %s: types %q, want %s and %s", tc.fl.name(), tc.engine, types, tc.want, wantPortable)
++		}
++		if got := legacyAddition(tc.fl, model, label, columnDefinition(label, types[1])); got != wantAdded {
++			t.Errorf("%s sink from %s: added as %q, want %q", tc.fl.name(), tc.engine, got, wantAdded)
++		}
++	}
++}
++
++// MariaDB declares up to 38 fraction digits and MySQL up to 30.
++func TestDecimalScaleOfEachServer(t *testing.T) {
++	for _, tc := range []struct{ native, mysql string }{
++		{"decimal(38,35)", "decimal(33,30)"},
++		{"decimal(65,38)", "decimal(57,30)"},
++		{"decimal(20,4)", "decimal(20,4)"},
++	} {
++		var p, s int
++		if _, err := fmt.Sscanf(tc.native, "decimal(%d,%d)", &p, &s); err != nil {
++			t.Fatal(err)
++		}
++		model := rowmodel.Schema{Resource: "t", Engine: "mariadb", Fields: []rowmodel.Field{{Name: "d", Logical: rowmodel.LogicalDecimal, Precision: p, Scale: s, Native: tc.native, Nullable: true}}}
++		for fl, want := range map[flavor]string{flavorMySQL: tc.mysql, flavorMariaDB: tc.native} {
++			plan, err := conform.Compile(model, conform.Profile{}, fl.typeProfile())
++			if err != nil {
++				t.Fatal(err)
++			}
++			landed := plan.Schema()
++			landed.Engine = "mariadb"
++			if got, _ := fl.columnTypeFrom("mariadb", landed.Fields[0]); got != want {
++				t.Errorf("%s sink: %s lands as %s, want %s", fl.name(), tc.native, got, want)
++			}
++		}
++		// Checked evolution draws the same line.
++		for fl, blocks := range map[flavor]bool{flavorMySQL: s > 30, flavorMariaDB: false} {
++			if _, err := physicalSchema(fl, "t", model, rowLayout{}.columnTypes(fl, model, false)); (err != nil) != blocks {
++				t.Errorf("%s checked %s: %v", fl.name(), tc.native, err)
++			}
 +		}
 +	}
 +}
@@ -678,9 +771,18 @@ index ffc9d2442..c90147361 100644
  			b.WriteString(v)
  			sets = append(sets, ident+" = CONVERT("+v+" USING utf8mb4)")
 diff --git a/connectors/mysql/sink/profile_test.go b/connectors/mysql/sink/profile_test.go
-index 2a372e584..2d6f99f69 100644
+index 2a372e584..f1753ca92 100644
 --- a/connectors/mysql/sink/profile_test.go
 +++ b/connectors/mysql/sink/profile_test.go
+@@ -20,7 +20,7 @@ func TestLiveUnsignedBigint(t *testing.T) {
+ 	if err := addLiveColumn(&live, f); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	plan, err := conform.Compile(model, conform.Profile{}, typeProfile, conform.WithColumns(live))
++	plan, err := conform.Compile(model, conform.Profile{}, flavorMySQL.typeProfile(), conform.WithColumns(live))
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
 @@ -51,8 +51,8 @@ func TestRowBudget(t *testing.T) {
  			{Name: "a", Logical: tc.logical, Length: tc.length},
  			{Name: "b", Logical: tc.logical, Length: tc.length},
@@ -692,15 +794,17 @@ index 2a372e584..2d6f99f69 100644
  		if err != nil {
  			t.Fatal(err)
  		}
-@@ -75,7 +75,7 @@ func TestInlineRowBudget(t *testing.T) {
+@@ -75,8 +75,8 @@ func TestInlineRowBudget(t *testing.T) {
  			model.Fields = append(model.Fields, rowmodel.Field{Name: "c" + strconv.Itoa(i), Logical: tc.logical, Length: tc.length})
  		}
  		for _, pageSize := range []int{4096, 8192, 16384, 32768} {
 -			got := rowLayout{pageSize, "Dynamic"}.columnTypes(model, false)
+-			if got[0] != columnType(model.Fields[0], false) || (got[1] == tc.want) != (pageSize < 32768) {
 +			got := rowLayout{pageSize, "Dynamic"}.columnTypes(flavorMySQL, model, false)
- 			if got[0] != columnType(model.Fields[0], false) || (got[1] == tc.want) != (pageSize < 32768) {
++			if got[0] != columnType(model.Fields[0]) || (got[1] == tc.want) != (pageSize < 32768) {
  				t.Fatal(pageSize, got)
  			}
+ 		}
 @@ -85,7 +85,7 @@ func TestInlineRowBudget(t *testing.T) {
  	for range 16 {
  		model.Fields = append(model.Fields, rowmodel.Field{Logical: rowmodel.LogicalBytes, Length: 600})
@@ -710,17 +814,81 @@ index 2a372e584..2d6f99f69 100644
  		t.Fatal("expected row format to affect spill budget")
  	}
  }
-@@ -165,7 +165,7 @@ func TestTypeProfileNarrowsADecimalMySQLCannotDeclare(t *testing.T) {
+@@ -119,7 +119,7 @@ func TestPortableColumnBounds(t *testing.T) {
+ 		{rowmodel.Field{Logical: rowmodel.LogicalTime, Resolution: 500}, "time(4)"},
+ 		{rowmodel.Field{Logical: rowmodel.LogicalTime, Resolution: 1000}, "time(3)"},
+ 	} {
+-		if got := columnType(tc.field, false); got != tc.want {
++		if got := columnType(tc.field); got != tc.want {
+ 			t.Errorf("%+v: got %s, want %s", tc.field, got, tc.want)
+ 		}
+ 	}
+@@ -139,12 +139,12 @@ func TestTypeProfileKeepsEveryColumnType(t *testing.T) {
+ 		}
+ 	}
+ 	schema := rowmodel.Schema{Resource: "t", Fields: fields}
+-	plan, err := conform.Compile(schema, conform.Profile{}, typeProfile)
++	plan, err := conform.Compile(schema, conform.Profile{}, flavorMySQL.typeProfile())
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+ 	for i, landed := range plan.Schema().Fields {
+-		if got, want := columnType(landed, false), columnType(fields[i], false); got != want {
++		if got, want := columnType(landed), columnType(fields[i]); got != want {
+ 			t.Errorf("%s: lands as %s, was %s", fields[i].Name, got, want)
+ 		}
+ 	}
+@@ -152,12 +152,12 @@ func TestTypeProfileKeepsEveryColumnType(t *testing.T) {
+ 
+ func TestTypeProfileNarrowsADecimalMySQLCannotDeclare(t *testing.T) {
+ 	schema := rowmodel.Schema{Resource: "t", Fields: []rowmodel.Field{{Name: "wide", Logical: rowmodel.LogicalDecimal, Precision: 80, Scale: 40, Nullable: true}}}
+-	plan, err := conform.Compile(schema, conform.Profile{}, typeProfile)
++	plan, err := conform.Compile(schema, conform.Profile{}, flavorMySQL.typeProfile())
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+ 	// Forty whole digits stay and the scale gives way.
+-	if got := columnType(plan.Schema().Fields[0], false); got != "decimal(65,25)" {
++	if got := columnType(plan.Schema().Fields[0]); got != "decimal(65,25)" {
+ 		t.Errorf("lands as %s, want decimal(65,25)", got)
+ 	}
+ }
+@@ -165,12 +165,12 @@ func TestTypeProfileNarrowsADecimalMySQLCannotDeclare(t *testing.T) {
  func TestWideNativeDecimal(t *testing.T) {
  	for _, native := range []string{"decimal(50,2)", "decimal(50,2) unsigned"} {
  		t.Run(native, func(t *testing.T) {
 -			model := rowmodel.Schema{Engine: engine, Fields: []rowmodel.Field{{Name: "amount", Logical: rowmodel.LogicalDecimal, Native: native, Nullable: true}}}
+-			plan, err := conform.Compile(model, conform.Profile{}, typeProfile)
 +			model := rowmodel.Schema{Engine: flavorMySQL.name(), Fields: []rowmodel.Field{{Name: "amount", Logical: rowmodel.LogicalDecimal, Native: native, Nullable: true}}}
- 			plan, err := conform.Compile(model, conform.Profile{}, typeProfile)
++			plan, err := conform.Compile(model, conform.Profile{}, flavorMySQL.typeProfile())
  			if err != nil {
  				t.Fatal(err)
+ 			}
+-			if got := columnType(plan.Schema().Fields[0], false); got != native {
++			if got := columnType(plan.Schema().Fields[0]); got != native {
+ 				t.Fatal(got)
+ 			}
+ 			const value = "1234567890123456789012345678901234567890.12"
+@@ -213,7 +213,7 @@ func TestDecimalSignednessWithLiveColumn(t *testing.T) {
+ 				if err := addLiveColumn(&live, rowmodel.Field{Name: f.Name, Native: target}); err != nil {
+ 					t.Fatal(err)
+ 				}
+-				plan, err := conform.Compile(rowmodel.Schema{Fields: []rowmodel.Field{f}}, conform.Profile{}, typeProfile, conform.WithColumns(live))
++				plan, err := conform.Compile(rowmodel.Schema{Fields: []rowmodel.Field{f}}, conform.Profile{}, flavorMySQL.typeProfile(), conform.WithColumns(live))
+ 				if err != nil {
+ 					t.Fatal(err)
+ 				}
+@@ -221,7 +221,7 @@ func TestDecimalSignednessWithLiveColumn(t *testing.T) {
+ 				if source.native == "decimal(12,2) unsigned" || source.native == "decimal(50,2) unsigned" {
+ 					want = target
+ 				}
+-				if got := columnType(plan.Schema().Fields[0], false); got != want {
++				if got := columnType(plan.Schema().Fields[0]); got != want {
+ 					t.Fatalf("planned %s, want %s", got, want)
+ 				}
+ 			})
 diff --git a/connectors/mysql/sink/schema.go b/connectors/mysql/sink/schema.go
-index 2a9e97bce..abe5949b0 100644
+index 2a9e97bce..b0baad3ba 100644
 --- a/connectors/mysql/sink/schema.go
 +++ b/connectors/mysql/sink/schema.go
 @@ -25,29 +25,29 @@ func (t *Sink) rowLayout(ctx context.Context, resource string, model rowmodel.Sc
@@ -758,19 +926,37 @@ index 2a9e97bce..abe5949b0 100644
  		if err != nil {
  			return err
  		}
-@@ -88,9 +88,9 @@ func (t *Sink) EnsureSchema(ctx context.Context, resource string, schema rowmode
+@@ -88,9 +88,15 @@ func (t *Sink) EnsureSchema(ctx context.Context, resource string, schema rowmode
  	for i := range all {
  		all[i] = i
  	}
 -	tbl := &table{model: checked, replacementPending: pending, input: as, qualified: qualified, idents: idents, resumable: resumable || mode == filament.WriteAppend, rows: newLoader(as, all), json: make([]bool, len(types))}
-+	tbl := &table{flavor: t.flavor, model: checked, replacementPending: pending, input: as, qualified: qualified, idents: idents, resumable: resumable || mode == filament.WriteAppend, rows: newLoader(as, all), convert: make([]bool, len(types))}
- 	for i, typ := range types {
+-	for i, typ := range types {
 -		tbl.json[i] = strings.EqualFold(strings.TrimSpace(typ), "json")
-+		tbl.convert[i] = loadsAsText(typ)
++	tbl := &table{flavor: t.flavor, model: checked, replacementPending: pending, input: as, qualified: qualified, idents: idents, resumable: resumable || mode == filament.WriteAppend, rows: newLoader(as, all), convert: make([]bool, len(types))}
++	live, collations, err := t.columnTypes(ctx, resource)
++	if err != nil {
++		return fmt.Errorf("columns %s: %w", qualified, err)
++	}
++	// A table that already exists can hold a column in another type than the
++	// one picked for it, and MariaDB reports a json column as longtext.
++	for i, f := range schema.Fields {
++		tbl.convert[i] = loadsAsText(types[i]) || loadsAsText(live[f.Name])
  	}
  	for _, k := range schema.PrimaryKey {
  		for i, f := range schema.Fields {
-@@ -111,6 +111,16 @@ func (t *Sink) EnsureSchema(ctx context.Context, resource string, schema rowmode
+@@ -100,10 +106,6 @@ func (t *Sink) EnsureSchema(ctx context.Context, resource string, schema rowmode
+ 		}
+ 	}
+ 	if len(tbl.keyIdx) > 0 {
+-		live, collations, err := t.columnTypes(ctx, resource)
+-		if err != nil {
+-			return fmt.Errorf("columns %s: %w", qualified, err)
+-		}
+ 		tbl.prepareMerge(resource, schema.Fields, types, collations)
+ 		tbl.exactKeys = exactKeys(schema.Fields, tbl.keyIdx, live)
+ 	}
+@@ -111,6 +113,16 @@ func (t *Sink) EnsureSchema(ctx context.Context, resource string, schema rowmode
  	return nil
  }
  
@@ -787,27 +973,39 @@ index 2a9e97bce..abe5949b0 100644
  // Bookkeeping columns of the merge temp table: each row's position in its
  // batch and its operation.
  const (
-@@ -140,7 +150,7 @@ func (tbl *table) prepareMerge(resource string, fields []rowmodel.Field, types [
+@@ -129,18 +141,19 @@ const (
+ func (tbl *table) prepareMerge(resource string, fields []rowmodel.Field, types []string, collations map[string]string) {
+ 	tbl.mergeTemp = quoteIdent("_filament_" + resource + "_merge")
+ 	defs := make([]string, 0, len(tbl.idents)+2)
++	tbl.mergeConvert = make([]bool, len(tbl.idents)+2)
+ 	for i, id := range tbl.idents {
+ 		def := id + " " + types[i]
+ 		if c := collations[fields[i].Name]; c != "" && textType(types[i]) {
+ 			def += " COLLATE " + c
+ 		}
+ 		defs = append(defs, def+" NULL")
++		tbl.mergeConvert[i] = loadsAsText(types[i])
+ 	}
+ 	tbl.mask = quoteIdent(sqlfold.MaskName(fields))
  	defs = append(defs, tbl.mask+" TEXT NULL", mergeOrd+" INT NOT NULL", mergeOp+" TINYINT NOT NULL")
  	tbl.mergeTempSQL = "CREATE TEMPORARY TABLE IF NOT EXISTS " + tbl.mergeTemp + " (" + strings.Join(defs, ", ") + ")"
  	tbl.mergeIdents = append(append([]string{}, tbl.idents...), mergeOrd, mergeOp)
 -	tbl.mergeJSON = append(append([]bool{}, tbl.json...), false, false)
-+	tbl.mergeConvert = append(append([]bool{}, tbl.convert...), false, false)
  
  	tbl.prepareFold()
  }
-@@ -242,8 +252,8 @@ func columnDefinition(f rowmodel.Field, typ string) string {
+@@ -242,8 +255,8 @@ func columnDefinition(f rowmodel.Field, typ string) string {
  
  // The input row budget excludes retained columns. Their widths are unknown
  // here, so use LOBs for portable non-key additions to the permanent table.
 -func legacyAddition(model rowmodel.Schema, f rowmodel.Field, def string) string {
 -	if f.Length <= 0 || (model.Engine == engine && f.Native != "") || slices.Contains(model.PrimaryKey, f.Name) {
 +func legacyAddition(fl flavor, model rowmodel.Schema, f rowmodel.Field, def string) string {
-+	if f.Length <= 0 || fl.columnTypeFrom(model.Engine, f) != columnType(f, false) || slices.Contains(model.PrimaryKey, f.Name) {
++	if _, declared := fl.columnTypeFrom(model.Engine, f); f.Length <= 0 || declared || slices.Contains(model.PrimaryKey, f.Name) {
  		return def
  	}
  	switch f.Logical {
-@@ -286,7 +296,7 @@ func (t *Sink) legacySchema(ctx context.Context, resource string, schema rowmode
+@@ -286,7 +299,7 @@ func (t *Sink) legacySchema(ctx context.Context, resource string, schema rowmode
  		}
  		def := cols[i]
  		if retained > 0 {
@@ -1002,19 +1200,56 @@ index 5561ef2a5..24e31f2cd 100644
  	if n := run.Options.SnapshotParallelism; n > 0 {
  		db.SetMaxOpenConns(max(n, 4))
 diff --git a/connectors/mysql/sink/sink_test.go b/connectors/mysql/sink/sink_test.go
-index 1474181ab..d67323484 100644
+index 1474181ab..957ed4ee8 100644
 --- a/connectors/mysql/sink/sink_test.go
 +++ b/connectors/mysql/sink/sink_test.go
-@@ -108,7 +108,7 @@ func TestLoadPayload(t *testing.T) {
+@@ -17,24 +17,22 @@ func TestColumnType(t *testing.T) {
+ 	tests := []struct {
+ 		name  string
+ 		field rowmodel.Field
+-		same  bool
+ 		want  string
+ 	}{
+-		{"bool", rowmodel.Field{Logical: rowmodel.LogicalBool}, false, "tinyint(1)"},
+-		{"int16", rowmodel.Field{Logical: rowmodel.LogicalInt16}, false, "smallint"},
+-		{"bounded decimal", rowmodel.Field{Logical: rowmodel.LogicalDecimal, Precision: 12, Scale: 2}, false, "decimal(12,2)"},
+-		{"unbounded decimal", rowmodel.Field{Logical: rowmodel.LogicalDecimal}, false, "decimal(65,30)"},
+-		{"string default", rowmodel.Field{Logical: rowmodel.LogicalString, Native: "character varying(20)"}, false, "longtext"},
+-		{"same engine keeps native", rowmodel.Field{Logical: rowmodel.LogicalString, Native: "varchar(64)"}, true, "varchar(64)"},
+-		{"timestamptz avoids 2038 range", rowmodel.Field{Logical: rowmodel.LogicalTimestampTZ}, false, "datetime(6)"},
+-		{"json", rowmodel.Field{Logical: rowmodel.LogicalJSON}, false, "json"},
+-		{"array is literal text", rowmodel.Field{Logical: rowmodel.LogicalArray, Native: "text[]"}, false, "longtext"},
+-		{"uuid", rowmodel.Field{Logical: rowmodel.LogicalUUID}, false, "char(36)"},
+-		{"unknown", rowmodel.Field{}, false, "longtext"},
++		{"bool", rowmodel.Field{Logical: rowmodel.LogicalBool}, "tinyint(1)"},
++		{"int16", rowmodel.Field{Logical: rowmodel.LogicalInt16}, "smallint"},
++		{"bounded decimal", rowmodel.Field{Logical: rowmodel.LogicalDecimal, Precision: 12, Scale: 2}, "decimal(12,2)"},
++		{"unbounded decimal", rowmodel.Field{Logical: rowmodel.LogicalDecimal}, "decimal(65,30)"},
++		{"string default", rowmodel.Field{Logical: rowmodel.LogicalString, Native: "character varying(20)"}, "longtext"},
++		{"timestamptz avoids 2038 range", rowmodel.Field{Logical: rowmodel.LogicalTimestampTZ}, "datetime(6)"},
++		{"json", rowmodel.Field{Logical: rowmodel.LogicalJSON}, "json"},
++		{"array is literal text", rowmodel.Field{Logical: rowmodel.LogicalArray, Native: "text[]"}, "longtext"},
++		{"uuid", rowmodel.Field{Logical: rowmodel.LogicalUUID}, "char(36)"},
++		{"unknown", rowmodel.Field{}, "longtext"},
+ 	}
+ 	for _, tt := range tests {
+ 		t.Run(tt.name, func(t *testing.T) {
+-			if got := columnType(tt.field, tt.same); got != tt.want {
++			if got := columnType(tt.field); got != tt.want {
+ 				t.Fatalf("columnType() = %q, want %q", got, tt.want)
+ 			}
+ 		})
+@@ -108,16 +106,17 @@ func TestLoadPayload(t *testing.T) {
  }
  
  func TestMergeStatements(t *testing.T) {
 -	tbl := &table{qualified: "`db`.`t`", idents: []string{"`a`", "`b`", "`v`"}, keyIdx: []int{0, 1}, json: []bool{false, false, true}}
-+	tbl := &table{qualified: "`db`.`t`", idents: []string{"`a`", "`b`", "`v`"}, keyIdx: []int{0, 1}, convert: []bool{false, false, true}}
++	tbl := &table{qualified: "`db`.`t`", idents: []string{"`a`", "`b`", "`v`"}, keyIdx: []int{0, 1}, convert: []bool{true, true, true}}
  	fields := []rowmodel.Field{{Name: "a"}, {Name: "b"}, {Name: "v"}}
++	// The temp table loads by its own column types, not the destination's.
  	// Text columns take the live table's collation, others none.
  	collations := map[string]string{"b": "utf8mb4_bin", "v": "utf8mb4_bin"}
-@@ -116,8 +116,8 @@ func TestMergeStatements(t *testing.T) {
+ 	tbl.prepareMerge("t", fields, []string{"bigint", "varchar(20)", "json"}, collations)
  	if want := "CREATE TEMPORARY TABLE IF NOT EXISTS `_filament_t_merge` (`a` bigint NULL, `b` varchar(20) COLLATE utf8mb4_bin NULL, `v` json NULL, `_filament_inherit` TEXT NULL, `_filament_ord` INT NOT NULL, `_filament_op` TINYINT NOT NULL)"; tbl.mergeTempSQL != want {
  		t.Fatalf("temp DDL\n got %s\nwant %s", tbl.mergeTempSQL, want)
  	}
@@ -1026,7 +1261,7 @@ index 1474181ab..d67323484 100644
  	del := strconv.Itoa(int(rowmodel.OpDelete))
  	window := "ROW_NUMBER() OVER (PARTITION BY `a`, `b` ORDER BY `_filament_ord` DESC) AS filament_rn FROM `_filament_t_merge`) AS ranked WHERE filament_rn = 1) AS s"
 diff --git a/connectors/mysql/sink/spec.go b/connectors/mysql/sink/spec.go
-index 7fbdca722..0072035e5 100644
+index 7fbdca722..707d3e3a6 100644
 --- a/connectors/mysql/sink/spec.go
 +++ b/connectors/mysql/sink/spec.go
 @@ -3,10 +3,25 @@ package mysql
@@ -1055,17 +1290,19 @@ index 7fbdca722..0072035e5 100644
  	return filament.SinkSpec{
  		Name:         "mysql",
  		DisplayName:  "MySQL",
-@@ -15,7 +30,7 @@ func (t *Sink) Spec() filament.SinkSpec {
+@@ -14,8 +29,8 @@ func (t *Sink) Spec() filament.SinkSpec {
+ 		DarkLogoURL:  "https://cdn.getgalaxy.io/sources/source-icon-mysql-dark.svg",
  		LightLogoURL: "https://cdn.getgalaxy.io/sources/source-icon-mysql-light.svg",
  		Version:      "2",
- 		Types:        typeProfile,
+-		Types:        typeProfile,
 -		Config: filament.ConfigSchema{Fields: append(mysqlconnection.Fields(t.reverseTunnelHost), []filament.ConfigField{
++		Types:        t.flavor.typeProfile(),
 +		Config: filament.ConfigSchema{Fields: append(mysqlconnection.Fields(product, t.reverseTunnelHost), []filament.ConfigField{
  			{Name: "database", Type: filament.FieldString, Scope: filament.ScopePipeline, Help: "Destination database. Empty defaults to the normalized source connection name."},
  			{Name: "mode", Type: filament.FieldEnum, Default: "typed", Enum: []filament.EnumOption{{Value: "typed", Label: "Typed"}}, Scope: filament.ScopePipeline, Help: "Destination table mode"},
  			{Name: "schema_evolution", PreservesContinuity: true, Type: filament.FieldEnum, Default: "disabled", Scope: filament.ScopePipeline, Enum: []filament.EnumOption{{Value: "disabled", Label: "Disabled"}, {Value: "strict", Label: "Block schema changes"}, {Value: "nullable_add", Label: "Allow backward compatible additions"}, {Value: "safe_widen", Label: "Allow nullable additions and safe widening"}}, Help: "Compare complete source schemas with destination tables before writing. Other changes block the run."},
 diff --git a/connectors/mysql/sink/types.go b/connectors/mysql/sink/types.go
-index 216804dc7..27385556e 100644
+index 216804dc7..17011de4e 100644
 --- a/connectors/mysql/sink/types.go
 +++ b/connectors/mysql/sink/types.go
 @@ -20,9 +20,6 @@ import (
@@ -1078,7 +1315,7 @@ index 216804dc7..27385556e 100644
  type rowLayout struct {
  	pageSize int
  	format   string
-@@ -30,9 +27,12 @@ type rowLayout struct {
+@@ -30,9 +27,13 @@ type rowLayout struct {
  
  // Budget both the SQL row and the clustered index record. Count short
  // variable fields in full. Longer ones may spill to a 20-byte reference,
@@ -1088,20 +1325,20 @@ index 216804dc7..27385556e 100644
 +// spelling of a source type it accepts, else every type is portable.
 +func (layout rowLayout) columnTypes(fl flavor, model rowmodel.Schema, native bool) []string {
  	types := make([]string, len(model.Fields))
-+	// declared marks a native declaration, which can have its own charset and layout.
++	// declared marks a type taken from the source's declaration, which can have
++	// its own charset and layout. It may read the same as the portable type.
 +	declared := make([]bool, len(model.Fields))
  	overhead := 16 + (len(model.Fields)+7)/8
  	left := 65535 - overhead
  	inline := min(layout.pageSize/2, 16384) - 128 - overhead
-@@ -41,11 +41,14 @@ func (layout rowLayout) columnTypes(model rowmodel.Schema, sameEngine bool) []st
+@@ -41,11 +42,13 @@ func (layout rowLayout) columnTypes(model rowmodel.Schema, sameEngine bool) []st
  		external += 768
  	}
  	for i, f := range model.Fields {
 -		types[i] = columnType(f, sameEngine)
-+		types[i] = columnType(f, false)
++		types[i] = columnType(f)
 +		if native {
-+			types[i] = fl.columnTypeFrom(model.Engine, f)
-+			declared[i] = types[i] != columnType(f, false)
++			types[i], declared[i] = fl.columnTypeFrom(model.Engine, f)
 +		}
  		width := 12
  		switch {
@@ -1120,17 +1357,57 @@ index 216804dc7..27385556e 100644
  			continue
  		}
  		switch f.Logical {
-@@ -84,8 +87,8 @@ func (layout rowLayout) columnTypes(model rowmodel.Schema, sameEngine bool) []st
+@@ -84,12 +87,8 @@ func (layout rowLayout) columnTypes(model rowmodel.Schema, sameEngine bool) []st
  	return types
  }
  
 -// columnType picks a destination column type: the source's own spelling when it
 -// came from MySQL, else a portable mapping from the logical type.
-+// columnType picks a destination column type: the source's own spelling when the
-+// server takes it, else a portable mapping from the logical type.
- func columnType(f rowmodel.Field, sameEngine bool) string {
- 	if sameEngine && f.Native != "" {
- 		return f.Native
+-func columnType(f rowmodel.Field, sameEngine bool) string {
+-	if sameEngine && f.Native != "" {
+-		return f.Native
+-	}
++// columnType picks the portable destination column type of a logical type.
++func columnType(f rowmodel.Field) string {
+ 	// Reserve the two-byte length prefix and budget four bytes per utf8mb4 character.
+ 	const maxInlineBytes = 65535 - 2
+ 	if f.Logical == rowmodel.LogicalString && f.Length > 0 && f.Length <= maxInlineBytes/4 {
+@@ -191,12 +190,12 @@ func (d decimalStorage) ForField(_ string, source, live rowmodel.Field) conform.
+ 	return d.Decimal
+ }
+ 
+-// typeProfile is what MySQL's types hold short of the engine's: a decimal of
+-// at most 65 digits and 30 fraction digits with a declared precision, no
+-// float special values, and the calendar above. A TIME reaches 838:59:59,
+-// in either direction from zero. Text is valid UTF-8, a JSON
++// typeProfile is what the server's types hold short of the engine's: a decimal
++// of at most 65 digits with a declared precision and the server's fraction
++// digits, no float special values, and the calendar above. A TIME reaches
++// 838:59:59, in either direction from zero. Text is valid UTF-8, a JSON
+ // column parses its document and a UUID lands in a char(36).
+-var typeProfile = func() conform.Profile {
++func (f flavor) typeProfile() conform.Profile {
+ 	calendar := conform.Temporal{
+ 		Min: new(time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)),
+ 		Max: new(time.Date(9999, 12, 31, 23, 59, 59, 999_999_999, time.UTC)),
+@@ -206,7 +205,7 @@ var typeProfile = func() conform.Profile {
+ 		rowmodel.LogicalInt16:       {conform.Number{}},
+ 		rowmodel.LogicalInt32:       {conform.Number{}},
+ 		rowmodel.LogicalInt64:       {conform.Number{}},
+-		rowmodel.LogicalDecimal:     {decimalStorage{conform.Decimal{MaxPrecision: 65, MaxScale: 30, DefaultPrecision: 65, DefaultScale: 30}}},
++		rowmodel.LogicalDecimal:     {decimalStorage{conform.Decimal{MaxPrecision: 65, MaxScale: f.maxDecimalScale(), DefaultPrecision: 65, DefaultScale: 30}}},
+ 		rowmodel.LogicalFloat32:     {conform.Float{}, conform.Number{}},
+ 		rowmodel.LogicalFloat64:     {conform.Float{}, conform.Number{}},
+ 		rowmodel.LogicalDate:        {calendar, conform.Resolution{}},
+@@ -220,7 +219,7 @@ var typeProfile = func() conform.Profile {
+ 		rowmodel.LogicalUUID:        {conform.Text{MaxBytes: 36, NUL: true}},
+ 		rowmodel.LogicalBytes:       {conform.Binary{}},
+ 	}}
+-}()
++}
+ 
+ // valueFn appends one value's LOAD DATA text.
+ type valueFn func(dst []byte, col arrow.Array, i int) []byte
 diff --git a/connectors/mysql/sink/write.go b/connectors/mysql/sink/write.go
 index 109887a87..6a620545e 100644
 --- a/connectors/mysql/sink/write.go
@@ -1282,7 +1559,7 @@ index 109887a87..6a620545e 100644
  		Rows:       rows,
  		WriteCRC:   integrity.arrow,
 diff --git a/connectors/mysql/source/cdc.go b/connectors/mysql/source/cdc.go
-index 648d8c409..f0165dbe6 100644
+index 648d8c409..451b3c1ab 100644
 --- a/connectors/mysql/source/cdc.go
 +++ b/connectors/mysql/source/cdc.go
 @@ -29,7 +29,6 @@ package mysql
@@ -1532,7 +1809,7 @@ index 648d8c409..f0165dbe6 100644
  }
  
  // xaKind says what an XA statement does to the transaction being read. A
-@@ -458,57 +525,61 @@ func isXAPrepare(ev *replication.BinlogEvent) bool {
+@@ -458,57 +525,66 @@ func isXAPrepare(ev *replication.BinlogEvent) bool {
  	return ev.Header.EventType == replication.XA_PREPARE_LOG_EVENT
  }
  
@@ -1549,9 +1826,10 @@ index 648d8c409..f0165dbe6 100644
 -	// partition says a partition statement moved the rows, not a TRUNCATE.
 -	partition bool
 +	// partition says a partition statement moved the rows, replaced that the
-+	// table was created over, and dropped that it was removed, rather than
-+	// truncated. allTables says the whole database was.
-+	partition, replaced, dropped, allTables bool
++	// table was created over, dropped that it was removed, and ignored that
++	// ALTER IGNORE TABLE may have deleted some, rather than truncated.
++	// allTables says the whole database was.
++	partition, replaced, dropped, allTables, ignored bool
  }
  
 -// refuseRowless fails at a TRUNCATE or partition statement that moves the
@@ -1560,10 +1838,11 @@ index 648d8c409..f0165dbe6 100644
 -// it may name the table in another case.
 -func (s *Source) refuseRowless(ctx context.Context, tokens []string, schema string, tables iter.Seq[string]) error {
 -	if err := checkStatementFormat(tokens); err != nil {
-+// refuseRowless fails at a TRUNCATE, DROP, replacement or partition statement
-+// that removes or moves the rows of one of tables, which the binlog does not
-+// carry. The binlog keeps the statement as it was written, so on a server
-+// whose table names ignore case it may name the table in another case.
++// refuseRowless fails at a TRUNCATE, DROP, replacement, partition or ALTER
++// IGNORE statement that removes or moves the rows of one of tables, which the
++// binlog does not carry. The binlog keeps the statement as it was written, so
++// on a server whose table names ignore case it may name the table in another
++// case.
 +func (s *Source) refuseRowless(tokens []string, schema string, tables iter.Seq[string]) error {
 +	tokens = withoutSetStatement(tokens)
 +	if err := s.flavor.checkStatementFormat(tokens); err != nil {
@@ -1602,6 +1881,9 @@ index 648d8c409..f0165dbe6 100644
 +	if r.dropped {
 +		return f.errorf("%s was dropped, which the binlog logs as a statement without the rows it deleted; resync from a new position", table)
 +	}
++	if r.ignored {
++		return f.errorf("%s was changed by ALTER IGNORE TABLE, which deletes the rows that do not fit and which the binlog logs as a statement without them; resync from a new position", table)
++	}
  	if r.partition {
 -		return fmt.Errorf("mysql: a partition statement moved rows of %s, which the binlog logs without the rows; resync from a new position", table)
 +		return f.errorf("a partition statement moved rows of %s, which the binlog logs without the rows; resync from a new position", table)
@@ -1617,7 +1899,7 @@ index 648d8c409..f0165dbe6 100644
  }
  
  // binlogEvents returns the events a compressed transaction carries, or ev.
-@@ -524,20 +595,20 @@ func binlogEvents(ev *replication.BinlogEvent) []*replication.BinlogEvent {
+@@ -524,20 +600,20 @@ func binlogEvents(ev *replication.BinlogEvent) []*replication.BinlogEvent {
  func (s *Source) checkRowValueOptions(ctx context.Context) error {
  	rows, err := s.db.QueryContext(ctx, "SHOW GLOBAL VARIABLES LIKE 'binlog_row_value_options'")
  	if err != nil {
@@ -1642,7 +1924,7 @@ index 648d8c409..f0165dbe6 100644
  	}
  	return nil
  }
-@@ -557,12 +628,17 @@ func (r *cdcRun) table(ctx context.Context, s *Source, table string, want int) (
+@@ -557,12 +633,17 @@ func (r *cdcRun) table(ctx context.Context, s *Source, table string, want int) (
  	if t.dec == nil {
  		dec, err := s.decoderFor(ctx, table)
  		if err != nil {
@@ -1662,7 +1944,7 @@ index 648d8c409..f0165dbe6 100644
  	}
  	if t.writer == nil {
  		w, err := r.sink.Builder(table, 0, t.dec.schema)
-@@ -711,7 +787,7 @@ func resourcesWithoutCheckpoints(resources []string, cps map[string]filament.Che
+@@ -711,7 +792,7 @@ func resourcesWithoutCheckpoints(resources []string, cps map[string]filament.Che
  // usable with max_conns=1 while the snapshot transaction is held.
  func (r *cdcRun) prepare(ctx context.Context, s *Source, resources []string) error {
  	if s.snapshotMode != filament.SnapshotNone {
@@ -1671,7 +1953,7 @@ index 648d8c409..f0165dbe6 100644
  			return err
  		}
  	}
-@@ -727,13 +803,19 @@ func (r *cdcRun) prepare(ctx context.Context, s *Source, resources []string) err
+@@ -727,13 +808,19 @@ func (r *cdcRun) prepare(ctx context.Context, s *Source, resources []string) err
  // A consistent snapshot pins a point in time only for InnoDB; a MyISAM table
  // keeps changing under the scan, so its baseline could not be paired with the
  // stream floor.
@@ -1694,7 +1976,7 @@ index 648d8c409..f0165dbe6 100644
  	}
  	defer func() { _ = rows.Close() }()
  	engines := make(map[string]string)
-@@ -741,16 +823,17 @@ func (s *Source) requireInnoDB(ctx context.Context, resources []string) error {
+@@ -741,16 +828,17 @@ func (s *Source) requireInnoDB(ctx context.Context, resources []string) error {
  		var name string
  		var eng sql.NullString
  		if err := rows.Scan(&name, &eng); err != nil {
@@ -1716,7 +1998,7 @@ index 648d8c409..f0165dbe6 100644
  		}
  	}
  	return nil
-@@ -803,7 +886,7 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
+@@ -803,7 +891,7 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
  				}
  			}
  			if err != nil {
@@ -1725,7 +2007,7 @@ index 648d8c409..f0165dbe6 100644
  			}
  		}
  		return nil
-@@ -818,13 +901,13 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
+@@ -818,13 +906,13 @@ func (s *Source) snapshotBootstrap(ctx context.Context, run *cdcRun, resources [
  func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error) {
  	lockDB, err := mysqlconnection.Open(ctx, s.conn)
  	if err != nil {
@@ -1741,7 +2023,7 @@ index 648d8c409..f0165dbe6 100644
  	}
  	var once sync.Once
  	unlock := func() {
-@@ -836,7 +919,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
+@@ -836,7 +924,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
  	}
  	if _, err := conn.ExecContext(ctx, fmt.Sprintf("SET SESSION lock_wait_timeout = %d", int(lockWait.Seconds()))); err != nil {
  		unlock()
@@ -1750,7 +2032,7 @@ index 648d8c409..f0165dbe6 100644
  	}
  	locks := make([]string, len(tables))
  	for i, table := range tables {
-@@ -844,7 +927,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
+@@ -844,7 +932,7 @@ func (s *Source) lockTables(ctx context.Context, tables []string) (func(), error
  	}
  	if _, err := conn.ExecContext(ctx, "LOCK TABLES "+strings.Join(locks, ", ")); err != nil {
  		unlock()
@@ -1759,7 +2041,7 @@ index 648d8c409..f0165dbe6 100644
  	}
  	return unlock, nil
  }
-@@ -859,7 +942,7 @@ func (w snapshotWriter) EndRow(rowmodel.Meta) error { return w.RowWriter.EndRow(
+@@ -859,7 +947,7 @@ func (w snapshotWriter) EndRow(rowmodel.Meta) error { return w.RowWriter.EndRow(
  // positionFloors decodes each resource's checkpointed file:pos cursor. A
  // resource's floor is where its stream resumes; events at or below it were
  // delivered by an earlier cycle.
@@ -1768,7 +2050,7 @@ index 648d8c409..f0165dbe6 100644
  	floors := make(map[string]gomysql.Position, len(cps))
  	for resource, cp := range cps {
  		if cp == nil {
-@@ -867,11 +950,11 @@ func positionFloors(cps map[string]filament.Checkpoint) (map[string]gomysql.Posi
+@@ -867,11 +955,11 @@ func positionFloors(cps map[string]filament.Checkpoint) (map[string]gomysql.Posi
  		}
  		cursor, _, ok := checkpoint.ParseStream(cp)
  		if !ok {
@@ -1782,7 +2064,7 @@ index 648d8c409..f0165dbe6 100644
  		}
  		floors[resource] = pos
  	}
-@@ -937,7 +1020,7 @@ func posCmp(a, b gomysql.Position) int {
+@@ -937,7 +1025,7 @@ func posCmp(a, b gomysql.Position) int {
  func (s *Source) binlogConfig() replication.BinlogSyncerConfig {
  	cfg := replication.BinlogSyncerConfig{
  		ServerID:   s.serverID,
@@ -2078,7 +2360,7 @@ index 2fdfea00b..e6b20591e 100644
  	return merged, nil
  }
 diff --git a/connectors/mysql/source/cdc_test.go b/connectors/mysql/source/cdc_test.go
-index 6422275d3..362a6df05 100644
+index 6422275d3..c173538a4 100644
 --- a/connectors/mysql/source/cdc_test.go
 +++ b/connectors/mysql/source/cdc_test.go
 @@ -20,7 +20,7 @@ func (c *collect) Drained(rowmodel.Meta, int) error { return nil }
@@ -2116,27 +2398,27 @@ index 6422275d3..362a6df05 100644
 -		{"ALTER TABLE orders EXCHANGE PARTITION p1 WITH TABLE `staging` WITHOUT VALIDATION", "app", []rowless{{"app", "orders", true}, {"app", "staging", true}}},
 -		{"TRUNCATE TABLE `app` . `a``b`", "", []rowless{{"app", "a`b", false}}},
 -		{"ALTER TABLE orders DROP /* maintenance */ PARTITION p0", "app", []rowless{{"app", "orders", true}}},
-+		{"TRUNCATE TABLE orders", "app", []rowless{{"app", "orders", false, false, false, false}}},
-+		{"truncate `orders`", "app", []rowless{{"app", "orders", false, false, false, false}}},
-+		{"TRUNCATE app.orders", "admin", []rowless{{"app", "orders", false, false, false, false}}},
-+		{"/* note */ TRUNCATE TABLE `app`.`order items`", "", []rowless{{"app", "order items", false, false, false, false}}},
-+		{"ALTER TABLE orders DROP PARTITION p2023", "app", []rowless{{"app", "orders", true, false, false, false}}},
-+		{"alter table `app`.`orders` truncate partition p1, p2", "admin", []rowless{{"app", "orders", true, false, false, false}}},
-+		{"ALTER TABLE orders TRUNCATE PARTITION ALL", "app", []rowless{{"app", "orders", true, false, false, false}}},
-+		{"ALTER TABLE orders DISCARD PARTITION p1 TABLESPACE", "app", []rowless{{"app", "orders", true, false, false, false}}},
-+		{"ALTER TABLE orders IMPORT PARTITION p1 TABLESPACE", "app", []rowless{{"app", "orders", true, false, false, false}}},
-+		{"ALTER TABLE orders EXCHANGE PARTITION p1 WITH TABLE archive.orders_old", "app", []rowless{{"app", "orders", true, false, false, false}, {"archive", "orders_old", true, false, false, false}}},
-+		{"ALTER TABLE orders EXCHANGE PARTITION p1 WITH TABLE `staging` WITHOUT VALIDATION", "app", []rowless{{"app", "orders", true, false, false, false}, {"app", "staging", true, false, false, false}}},
-+		{"TRUNCATE TABLE `app` . `a``b`", "", []rowless{{"app", "a`b", false, false, false, false}}},
-+		{"ALTER TABLE orders DROP /* maintenance */ PARTITION p0", "app", []rowless{{"app", "orders", true, false, false, false}}},
++		{"TRUNCATE TABLE orders", "app", []rowless{{"app", "orders", false, false, false, false, false}}},
++		{"truncate `orders`", "app", []rowless{{"app", "orders", false, false, false, false, false}}},
++		{"TRUNCATE app.orders", "admin", []rowless{{"app", "orders", false, false, false, false, false}}},
++		{"/* note */ TRUNCATE TABLE `app`.`order items`", "", []rowless{{"app", "order items", false, false, false, false, false}}},
++		{"ALTER TABLE orders DROP PARTITION p2023", "app", []rowless{{"app", "orders", true, false, false, false, false}}},
++		{"alter table `app`.`orders` truncate partition p1, p2", "admin", []rowless{{"app", "orders", true, false, false, false, false}}},
++		{"ALTER TABLE orders TRUNCATE PARTITION ALL", "app", []rowless{{"app", "orders", true, false, false, false, false}}},
++		{"ALTER TABLE orders DISCARD PARTITION p1 TABLESPACE", "app", []rowless{{"app", "orders", true, false, false, false, false}}},
++		{"ALTER TABLE orders IMPORT PARTITION p1 TABLESPACE", "app", []rowless{{"app", "orders", true, false, false, false, false}}},
++		{"ALTER TABLE orders EXCHANGE PARTITION p1 WITH TABLE archive.orders_old", "app", []rowless{{"app", "orders", true, false, false, false, false}, {"archive", "orders_old", true, false, false, false, false}}},
++		{"ALTER TABLE orders EXCHANGE PARTITION p1 WITH TABLE `staging` WITHOUT VALIDATION", "app", []rowless{{"app", "orders", true, false, false, false, false}, {"app", "staging", true, false, false, false, false}}},
++		{"TRUNCATE TABLE `app` . `a``b`", "", []rowless{{"app", "a`b", false, false, false, false, false}}},
++		{"ALTER TABLE orders DROP /* maintenance */ PARTITION p0", "app", []rowless{{"app", "orders", true, false, false, false, false}}},
  		{"ALTER TABLE orders COMMENT = 'DROP PARTITION p1'", "app", nil},
  		// Statements that keep the rows, or name a column like a partition.
  		{"DELETE FROM orders", "app", nil},
  		{"ALTER TABLE orders REORGANIZE PARTITION p1 INTO (PARTITION p1a VALUES LESS THAN (10), PARTITION p1b VALUES LESS THAN (20))", "app", nil},
  		{"ALTER TABLE orders ADD PARTITION (PARTITION p9 VALUES LESS THAN (90))", "app", nil},
-+		{"DROP TABLE orders", "app", []rowless{{"app", "orders", false, false, true, false}}},
-+		{"DROP TABLE IF EXISTS `app`.`orders`,`order items` /* generated by server */", "admin", []rowless{{"app", "orders", false, false, true, false}, {"admin", "order items", false, false, true, false}}},
-+		{"DROP DATABASE IF EXISTS app", "app", []rowless{{"app", "", false, false, true, true}}},
++		{"DROP TABLE orders", "app", []rowless{{"app", "orders", false, false, true, false, false}}},
++		{"DROP TABLE IF EXISTS `app`.`orders`,`order items` /* generated by server */", "admin", []rowless{{"app", "orders", false, false, true, false, false}, {"admin", "order items", false, false, true, false, false}}},
++		{"DROP DATABASE IF EXISTS app", "app", []rowless{{"app", "", false, false, true, true, false}}},
 +		{"DROP TEMPORARY TABLE IF EXISTS orders", "app", nil},
 +		{"DROP /*!40005 TEMPORARY */ TABLE orders", "app", nil},
 +		{"DROP VIEW orders", "app", nil},
@@ -3657,10 +3939,10 @@ index 000000000..bac22dfea
 +}
 diff --git a/connectors/mysql/source/flavor_test.go b/connectors/mysql/source/flavor_test.go
 new file mode 100644
-index 000000000..0e985b1eb
+index 000000000..a61c4f0eb
 --- /dev/null
 +++ b/connectors/mysql/source/flavor_test.go
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,135 @@
 +package mysql
 +
 +import (
@@ -3767,6 +4049,21 @@ index 000000000..0e985b1eb
 +	}
 +}
 +
++// A key bound keeps every fraction digit its column can hold.
++func TestDecimalKeyCast(t *testing.T) {
++	for typ, want := range map[string]string{
++		"decimal(10,2)":                    "CAST(? AS DECIMAL(65,30))",
++		"decimal(65,30)":                   "CAST(? AS DECIMAL(65,30))",
++		"decimal(38,35)":                   "CAST(? AS DECIMAL(65,35))",
++		"decimal(65,38) unsigned zerofill": "CAST(? AS DECIMAL(65,38))",
++		"decimal":                          "CAST(? AS DECIMAL(65,30))",
++	} {
++		if got := castExpr(typ); got != want {
++			t.Errorf("%s = %s, want %s", typ, got, want)
++		}
++	}
++}
++
 +func TestCapturedTableNameCase(t *testing.T) {
 +	captured := map[string]bool{"Orders": true}
 +	s := &Source{}
@@ -3795,10 +4092,26 @@ index a8f2c3f9d..71ce5196a 100644
  		{name: "b", dataType: "varchar", fullType: "varchar(64)"},
  	}, []pkColumn{{name: "a"}, {name: "b"}})
 diff --git a/connectors/mysql/source/keyset.go b/connectors/mysql/source/keyset.go
-index 53f805c9d..c436db547 100644
+index 53f805c9d..3f3fed2c5 100644
 --- a/connectors/mysql/source/keyset.go
 +++ b/connectors/mysql/source/keyset.go
-@@ -487,10 +487,9 @@ func (s *Source) keyShardCount(ctx context.Context, table string) int {
+@@ -377,7 +377,14 @@ func castExpr(dataType string) string {
+ 		}
+ 		return "CAST(? AS SIGNED)"
+ 	case "decimal", "numeric":
+-		return "CAST(? AS DECIMAL(65,30))"
++		// MySQL's widest scale, or the column's own where MariaDB allows more.
++		// Rounding a key would skip or repeat the rows next to it.
++		scale := 30
++		var p, s int
++		if _, err := fmt.Sscanf(full, t+"(%d,%d)", &p, &s); err == nil {
++			scale = max(scale, s)
++		}
++		return "CAST(? AS DECIMAL(65," + strconv.Itoa(scale) + "))"
+ 	case "date":
+ 		return "CAST(? AS DATE)"
+ 	case "datetime", "timestamp":
+@@ -487,10 +494,9 @@ func (s *Source) keyShardCount(ctx context.Context, table string) int {
  	if s.shardPages <= 0 {
  		return 1
  	}
@@ -4435,10 +4748,10 @@ index 000000000..9ebe7c913
 +}
 diff --git a/connectors/mysql/source/mariadb_test.go b/connectors/mysql/source/mariadb_test.go
 new file mode 100644
-index 000000000..2b8130530
+index 000000000..1b3a5d8fa
 --- /dev/null
 +++ b/connectors/mysql/source/mariadb_test.go
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,297 @@
 +package mysql
 +
 +import (
@@ -4577,6 +4890,12 @@ index 000000000..2b8130530
 +		"ALTER TABLE orders CONVERT PARTITION p1 TO TABLE p_out":                     {orders},
 +		"ALTER TABLE orders CONVERT TABLE p_in TO PARTITION p2 VALUES LESS THAN (9)": {orders, {db: "app", table: "p_in", partition: true}},
 +		"ALTER TABLE orders CONVERT TO CHARACTER SET utf8mb4":                        nil,
++		"ALTER TABLE orders ADD UNIQUE KEY (a)":                                      nil,
++		"ALTER IGNORE TABLE orders ADD UNIQUE KEY (a)":                               {{db: "app", table: "orders", ignored: true}},
++		"alter online ignore table if exists app.orders modify s varchar(3)":         {{db: "app", table: "orders", ignored: true}},
++		"SET STATEMENT max_statement_time=9 FOR ALTER IGNORE TABLE orders DROP b":    {{db: "app", table: "orders", ignored: true}},
++		"ALTER IGNORE TABLE orders CONVERT TABLE p_in TO PARTITION p2 DEFAULT":       {orders, {db: "app", table: "p_in", partition: true}},
++		"ALTER TABLE `ignore` ADD c int":                                             nil,
 +	} {
 +		got := rowlessTables(withoutSetStatement(statementTokens(query)), "app")
 +		if !slices.Equal(got, want) {
@@ -4828,6 +5147,52 @@ index 000000000..611cb9d1e
 +	}
 +	return out
 +}
+diff --git a/connectors/mysql/source/profile.go b/connectors/mysql/source/profile.go
+index a34ee4709..fb37504a6 100644
+--- a/connectors/mysql/source/profile.go
++++ b/connectors/mysql/source/profile.go
+@@ -4,26 +4,31 @@ import (
+ 	"time"
+ 
+ 	"github.com/galaxy-io/filament/conform"
++	"github.com/galaxy-io/filament/connectors/mysql/internal/mariadb"
+ 	"github.com/galaxy-io/filament/rowmodel"
+ )
+ 
+ const maxTime = 838*time.Hour + 59*time.Minute + 59*time.Second
+ 
+-// typeProfile is what the source can emit, which is what MySQL's types hold.
++// typeProfile is what the source can emit, which is what the server's types hold.
+ // A sink that holds as much plans no check for the column. A DECIMAL has at
+-// most 65 digits and 30 fraction digits and no special value, and neither
++// most 65 digits, the server's fraction digits and no special value, and neither
+ // has a FLOAT or DOUBLE. A date or datetime stays within years 0 to 9999. A
+ // TIME is a signed duration up to 838:59:59. A JSON column always holds a
+ // document. Text may hold a NUL character, and a column in a legacy
+ // character set may reach the engine as bytes that are not UTF-8.
+-var typeProfile = func() conform.Profile {
++func (f flavor) typeProfile() conform.Profile {
+ 	calendar := conform.Temporal{
+ 		Min: new(time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC)),
+ 		Max: new(time.Date(9999, 12, 31, 23, 59, 59, 999_999_999, time.UTC)),
+ 	}
++	maxScale := 30
++	if f == flavorMariaDB {
++		maxScale = mariadb.MaxDecimalScale
++	}
+ 	text := conform.Text{NUL: true, InvalidUTF8: true}
+ 	return conform.Profile{Types: map[rowmodel.LogicalType][]conform.Constraint{
+-		rowmodel.LogicalDecimal:     {conform.Decimal{MaxPrecision: 65, MaxScale: 30}},
++		rowmodel.LogicalDecimal:     {conform.Decimal{MaxPrecision: 65, MaxScale: maxScale}},
+ 		rowmodel.LogicalFloat32:     {conform.Float{}},
+ 		rowmodel.LogicalFloat64:     {conform.Float{}},
+ 		rowmodel.LogicalDate:        {calendar},
+@@ -35,4 +40,4 @@ var typeProfile = func() conform.Profile {
+ 		rowmodel.LogicalJSON:        {text, conform.JSON{EscapedNUL: true}},
+ 		rowmodel.LogicalBytes:       {conform.Binary{}},
+ 	}}
+-}()
++}
 diff --git a/connectors/mysql/source/schema.go b/connectors/mysql/source/schema.go
 index 340b85ca6..78e440573 100644
 --- a/connectors/mysql/source/schema.go
@@ -5069,7 +5434,7 @@ index 8a6df5841..2d38c563d 100644
  	s.db = db
  	return nil
 diff --git a/connectors/mysql/source/spec.go b/connectors/mysql/source/spec.go
-index d9cdc263d..46b796600 100644
+index d9cdc263d..c88c8cff1 100644
 --- a/connectors/mysql/source/spec.go
 +++ b/connectors/mysql/source/spec.go
 @@ -3,10 +3,30 @@ package mysql
@@ -5103,6 +5468,15 @@ index d9cdc263d..46b796600 100644
  	return filament.ConnectorSpec{
  		Name:         "mysql",
  		DisplayName:  "MySQL",
+@@ -14,7 +34,7 @@ func (s *Source) Spec() filament.ConnectorSpec {
+ 		DarkLogoURL:  "https://cdn.getgalaxy.io/sources/source-icon-mysql-dark.svg",
+ 		LightLogoURL: "https://cdn.getgalaxy.io/sources/source-icon-mysql-light.svg",
+ 		Version:      "2",
+-		Types:        typeProfile,
++		Types:        s.flavor.typeProfile(),
+ 		Modes:        []filament.ReadMode{filament.ModeFull, filament.ModeIncremental, filament.ModeCDC},
+ 		// No ReplayRepeatable: a stream resumes from its GTID set on whichever
+ 		// server is primary, and after a failover the new primary may lack
 @@ -29,7 +49,7 @@ func (s *Source) Spec() filament.ConnectorSpec {
  			filament.IngestionCDCAppend,
  			filament.IngestionCDCMerge,
@@ -5113,7 +5487,7 @@ index d9cdc263d..46b796600 100644
  				{Value: string(filament.ReplicationStandard), Label: "Standard"},
  				{Value: string(filament.ReplicationCDC), Label: "Change Data Capture (CDC)"},
 diff --git a/connectors/mysql/source/statements.go b/connectors/mysql/source/statements.go
-index a7f99093a..8face6a15 100644
+index a7f99093a..b31ca9cf9 100644
 --- a/connectors/mysql/source/statements.go
 +++ b/connectors/mysql/source/statements.go
 @@ -1,27 +1,44 @@
@@ -5192,7 +5566,7 @@ index a7f99093a..8face6a15 100644
  		}
  	}
  	return nil
-@@ -110,9 +134,85 @@ func statementTable(tokens []string, schema string) (rowless, []string) {
+@@ -110,9 +134,86 @@ func statementTable(tokens []string, schema string) (rowless, []string) {
  	return rowless{db: schema, table: tableIdent(tokens[0])}, tokens[1:]
  }
  
@@ -5267,7 +5641,9 @@ index a7f99093a..8face6a15 100644
 +}
 +
  // rowlessTables returns both sides of an exchange and the affected table
- // for operations that remove or replace rows without logging row images.
+-// for operations that remove or replace rows without logging row images.
++// for operations that remove or replace rows without logging row images. An
++// ALTER IGNORE TABLE may, and the statement does not say whether it did.
  func rowlessTables(tokens []string, schema string) []rowless {
 +	if replaced := replacedTable(tokens, schema); replaced != nil {
 +		return replaced
@@ -5278,7 +5654,15 @@ index a7f99093a..8face6a15 100644
  	if startsWith(tokens, "TRUNCATE") {
  		tokens = tokens[1:]
  		if startsWith(tokens, "TABLE") {
-@@ -133,9 +233,23 @@ func rowlessTables(tokens []string, schema string) []rowless {
+@@ -127,15 +228,31 @@ func rowlessTables(tokens []string, schema string) []rowless {
+ 		return nil
+ 	}
+ 	tokens = tokens[1:]
++	ignore := false
+ 	for startsWith(tokens, "ONLINE") || startsWith(tokens, "IGNORE") {
++		ignore = ignore || startsWith(tokens, "IGNORE")
+ 		tokens = tokens[1:]
+ 	}
  	if !startsWith(tokens, "TABLE") {
  		return nil
  	}
@@ -5303,6 +5687,18 @@ index a7f99093a..8face6a15 100644
  		if !strings.EqualFold(rest[i+1], "PARTITION") {
  			continue
  		}
+@@ -153,5 +270,11 @@ func rowlessTables(tokens []string, schema string) []rowless {
+ 			return []rowless{t}
+ 		}
+ 	}
++	if ignore {
++		// Many clauses can delete rows here, not only a new unique key. A
++		// narrower type, another collation or a dropped column can make the
++		// values of an existing key equal, so none is taken as safe.
++		return []rowless{{db: t.db, table: t.table, ignored: true}}
++	}
+ 	return nil
+ }
 diff --git a/connectors/mysql/source/types.go b/connectors/mysql/source/types.go
 index eed58220a..c00bb8553 100644
 --- a/connectors/mysql/source/types.go
@@ -5412,10 +5808,10 @@ index e71f534ff..098a5ccb6 100644
      "id": "sqlserver",
 diff --git a/docs/pages/connectors/sinks/mariadb.mdx b/docs/pages/connectors/sinks/mariadb.mdx
 new file mode 100644
-index 000000000..77c8366f8
+index 000000000..61d9285fc
 --- /dev/null
 +++ b/docs/pages/connectors/sinks/mariadb.mdx
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,88 @@
 +---
 +title: "MariaDB sink connector"
 +sidebarTitle: "MariaDB"
@@ -5483,7 +5879,12 @@ index 000000000..77c8366f8
 +A MariaDB source writing to the [MySQL sink](/pages/connectors/sinks/mysql)
 +keeps its declarations too, except the types MySQL lacks. `uuid` becomes
 +`char(36)`, `inet4` becomes `varchar(15)`, `inet6` becomes `varchar(45)`,
-+`vector` becomes `longblob` and `xmltype` becomes `longtext`.
++`vector` becomes `longblob` and `xmltype` becomes `longtext`. MariaDB decimals
++hold up to 38 fraction digits and MySQL decimals up to 30, so a wider scale is
++rounded there.
++
++A destination table that already exists keeps its own column types. Text and
++UUID values from any source load into its `uuid`, `inet4` and `inet6` columns.
 +
 +With `schema_evolution` set to `strict` or `nullable_add`, only the canonical
 +types the MySQL sink lists are supported, so a MariaDB source column declared
@@ -5518,10 +5919,10 @@ index 3d87e93a8..8f52d9039 100644
  <Accordion title="Atomicity and integrity">
 diff --git a/docs/pages/connectors/sources/mariadb.mdx b/docs/pages/connectors/sources/mariadb.mdx
 new file mode 100644
-index 000000000..12f2becef
+index 000000000..0a1bc911b
 --- /dev/null
 +++ b/docs/pages/connectors/sources/mariadb.mdx
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,291 @@
 +---
 +title: "MariaDB source connector"
 +sidebarTitle: "MariaDB"
@@ -5652,6 +6053,10 @@ index 000000000..12f2becef
 +- A `TRUNCATE TABLE`, a `DROP TABLE`, a `DROP DATABASE`, a
 +  `CREATE OR REPLACE TABLE`, or a partition statement that drops, empties,
 +  converts or swaps rows. MariaDB logs the statement without the rows it removes
++- Any `ALTER IGNORE TABLE`. It deletes rows that do not fit the new definition,
++  such as duplicates under a new unique key, and MariaDB logs no deletes for
++  them. The run cannot tell whether it did, so it stops even when no row was
++  lost
 +- A change inside an XA transaction
 +- A `ROLLBACK TO` whose savepoint the run cannot tell, in a transaction that
 +  also wrote a table that cannot roll back, such as a MyISAM table. Some MariaDB
@@ -5936,6 +6341,44 @@ index fbcc8c080..df23f580e 100644
  </Accordion>
  </AccordionGroup>
  
+diff --git a/docs/pages/guides/concepts/conformance.mdx b/docs/pages/guides/concepts/conformance.mdx
+index 543b14bf0..f5f8ace67 100644
+--- a/docs/pages/guides/concepts/conformance.mdx
++++ b/docs/pages/guides/concepts/conformance.mdx
+@@ -34,7 +34,7 @@ permission to read destination metadata, including Unity Catalog for Zerobus.
+ | Destination | Examples of live limits |
+ |---|---|
+ | Postgres | Signed numeric widths, decimal shape, varchar characters, fractional seconds, enums and array elements |
+-| MySQL | Integer ranges including unsigned columns, decimal shape, CHAR and VARCHAR widths, binary widths, TEXT and BLOB byte limits, TIMESTAMP range, fractional seconds and enums |
++| MySQL and MariaDB | Integer ranges including unsigned columns, decimal shape, CHAR and VARCHAR widths, binary widths, TEXT and BLOB byte limits, TIMESTAMP range, fractional seconds and enums |
+ | SQL Server and Azure SQL | Numeric widths, fractional seconds, binary size and UTF-16 units for nvarchar |
+ | Iceberg | Numeric widths, decimal shape, required fields and identifier fields |
+ | BigQuery | NUMERIC and BIGNUMERIC shape, STRING characters, BYTES length and required fields |
+@@ -120,7 +120,7 @@ source produced it.
+ MySQL emits signed `TIME` durations. A sink limited to time of day counts
+ durations outside its range under `time.range` and stores them as null.
+ 
+-A source's profile only removes work. PostgreSQL, MySQL and SQL Server declare
++A source's profile only removes work. PostgreSQL, MySQL, MariaDB and SQL Server declare
+ what they can emit, so a column the sink holds in full is never scanned. A
+ source with no profile is assumed to emit anything, and so is any resource
+ with a transformation, because a transformation can compute a value its
+@@ -139,6 +139,7 @@ never fire for those columns.
+ | Databricks Zerobus | Up to 38 digits, wider as text | Kept | Year 1 to 9999 | Before 24:00, stored as text |
+ | Iceberg | Up to 38 digits, no `NaN` or infinity. No declared precision lands as `decimal(38,9)` | Kept | Any | Before 24:00 |
+ | MotherDuck | Up to 38 digits, wider as text | Kept | Any date, timestamps from year -290307 | Before 24:00 |
++| MariaDB | Up to 65 digits and 38 fraction digits, no `NaN` or infinity | Null | Year 1 to 9999 | -838:59:59 to 838:59:59 |
+ | MySQL | Up to 65 digits and 30 fraction digits, no `NaN` or infinity | Null | Year 1 to 9999 | -838:59:59 to 838:59:59 |
+ | PostgreSQL | Up to 1000 digits or no declared precision, with `NaN`. Infinity from Postgres 14 | Kept | From 4713 BC | Through 24:00 |
+ | Redshift | Up to 38 digits and 37 fraction digits, wider as text | Kept | 4713 BC to 294276 AD | Before 24:00 |
+@@ -160,6 +161,7 @@ Text, JSON, UUID and bytes have their own bounds.
+ | Databricks Zerobus | Valid UTF-8 | Text | Text | Any |
+ | Iceberg | Valid UTF-8 | Text | Must parse | Any |
+ | MotherDuck | Valid UTF-8, no NUL | Text | Must parse | Any |
++| MariaDB | Valid UTF-8 | Must parse | Up to 36 bytes | Any |
+ | MySQL | Valid UTF-8 | Must parse | Up to 36 bytes | Any |
+ | PostgreSQL | Valid UTF-8, no NUL, up to 1 GB | Must parse, no `\u0000` | Must parse | Up to 1 GB |
+ | Redshift | Valid UTF-8, no NUL, up to 65535 bytes | Must parse, up to 65535 bytes | Up to 36 bytes | Up to 16 MB |
 diff --git a/docs/pages/help/faq.mdx b/docs/pages/help/faq.mdx
 index 715ad0a23..64efaf720 100644
 --- a/docs/pages/help/faq.mdx
@@ -6094,10 +6537,10 @@ index bf3859813..6feb8fd9a 100644
  	controls []filament.Control
 diff --git a/tests/integration/connectors/mariadb/cdc/continuous_test.go b/tests/integration/connectors/mariadb/cdc/continuous_test.go
 new file mode 100644
-index 000000000..a91c4b724
+index 000000000..d764cbc6b
 --- /dev/null
 +++ b/tests/integration/connectors/mariadb/cdc/continuous_test.go
-@@ -0,0 +1,562 @@
+@@ -0,0 +1,563 @@
 +//go:build integration
 +
 +package cdc_test
@@ -6380,6 +6823,7 @@ index 000000000..a91c4b724
 +			{"truncated", []string{"TRUNCATE TABLE truncated"}, "was truncated"},
 +			{"dropped", []string{"DROP TABLE dropped"}, "was dropped"},
 +			{"replaced", []string{"CREATE OR REPLACE TABLE replaced (id int PRIMARY KEY)"}, "CREATE OR REPLACE TABLE"},
++			{"ignored", []string{"INSERT INTO ignored VALUES (2, 7), (3, 7)", "ALTER IGNORE TABLE ignored ADD UNIQUE KEY (note)"}, "ALTER IGNORE TABLE"},
 +			{"prepared", []string{"XA START 'p'", "INSERT INTO prepared (id) VALUES (7)", "XA END 'p'", "XA PREPARE 'p'", "XA COMMIT 'p'"}, "XA transaction"},
 +			{"partial", []string{"SET SESSION binlog_row_image = 'MINIMAL'", "DELETE FROM partial"}, "leaves out some of its columns"},
 +			{"stated", []string{"SET SESSION binlog_format = 'STATEMENT'", "INSERT INTO stated (id) VALUES (8)"}, "statement-based change"},
@@ -6992,10 +7436,10 @@ index 000000000..6c1ecb88c
 +}
 diff --git a/tests/integration/connectors/mariadb/cdc_test.go b/tests/integration/connectors/mariadb/cdc_test.go
 new file mode 100644
-index 000000000..4f930dd07
+index 000000000..5f306d761
 --- /dev/null
 +++ b/tests/integration/connectors/mariadb/cdc_test.go
-@@ -0,0 +1,580 @@
+@@ -0,0 +1,601 @@
 +//go:build integration
 +
 +package mariadb_test
@@ -7204,6 +7648,25 @@ index 000000000..4f930dd07
 +	}
 +}
 +
++// MariaDB declares eight more fraction digits than MySQL. A copy keeps them, from
++// the snapshot and from the binlog.
++func TestMariaDBKeepsHighScaleDecimals(t *testing.T) {
++	forEachVersion(t, func(ctx context.Context, t *testing.T, db *testcontainers.MariaDB) {
++		exec(ctx, t, db.DB, `CREATE TABLE fractions (id int PRIMARY KEY, fine decimal(38,35), finest decimal(65,38));
++			INSERT INTO fractions VALUES (1, 123.45678901234567890123456789012345678, 123456789012345678901234567.12345678901234567890123456789012345678)`)
++		c := newCapture(t, db, "fractions")
++		c.run(ctx)
++		exec(ctx, t, db.DB, `INSERT INTO fractions VALUES (2, -0.00000000000000000000000000000000001, -0.00000000000000000000000000000000000001), (3, NULL, NULL)`)
++		if got := len(c.run(ctx)); got != 2 {
++			t.Fatalf("changes = %d, want 2", got)
++		}
++		c.same(ctx, "SELECT id, fine, finest FROM %s ORDER BY id", "fractions")
++		if got, want := columnTypes(ctx, t, db.RootDB, "copy", "fractions"), columnTypes(ctx, t, db.RootDB, "test", "fractions"); !slices.Equal(got, want) {
++			t.Fatalf("column types = %q, want %q", got, want)
++		}
++	})
++}
++
 +// Every way MariaDB ends a group of events moves the position, so a run over
 +// them reaches the server's position and returns.
 +func TestMariaDBChangeCaptureReadsEveryTransactionShape(t *testing.T) {
@@ -7263,6 +7726,8 @@ index 000000000..4f930dd07
 +			{[]string{"DROP TABLE %s", "CREATE TABLE %s (id int PRIMARY KEY, note int)"}, "was dropped"},
 +			{[]string{"CREATE OR REPLACE TABLE %s (id int PRIMARY KEY)"}, "CREATE OR REPLACE TABLE"},
 +			{[]string{"ALTER TABLE IF EXISTS %s DROP PARTITION p0"}, "partition statement"},
++			// A dropped duplicate leaves no delete in the binlog.
++			{[]string{"INSERT INTO %s VALUES (2, 7), (3, 7)", "ALTER TABLE %s REMOVE PARTITIONING", "ALTER IGNORE TABLE %s ADD UNIQUE KEY (note)"}, "ALTER IGNORE TABLE"},
 +			{[]string{"ALTER TABLE %s /*M!100000 TRUNCATE PARTITION p0 */"}, "partition statement"},
 +			{[]string{"ALTER TABLE %s CONVERT PARTITION p0 TO TABLE gone"}, "partition statement"},
 +			{[]string{"XA START 'x'", "INSERT INTO %s (id) VALUES (7)", "XA END 'x'", "XA PREPARE 'x'", "XA COMMIT 'x'"}, "XA transaction"},
@@ -7700,12 +8165,102 @@ index 000000000..091a2f3d3
 +		}
 +	})
 +}
+diff --git a/tests/integration/connectors/mariadb/existing_table_test.go b/tests/integration/connectors/mariadb/existing_table_test.go
+new file mode 100644
+index 000000000..aa3932bc0
+--- /dev/null
++++ b/tests/integration/connectors/mariadb/existing_table_test.go
+@@ -0,0 +1,84 @@
++//go:build integration
++
++package mariadb_test
++
++import (
++	"context"
++	"slices"
++	"testing"
++
++	"github.com/galaxy-io/filament"
++	mysqlsink "github.com/galaxy-io/filament/connectors/mysql/sink"
++	"github.com/galaxy-io/filament/rowmodel"
++	"github.com/galaxy-io/filament/tests/internal/testutil"
++	testcontainers "github.com/galaxy-io/filament/tests/testcontainers"
++)
++
++// A source of another engine picks portable types, but a table that already
++// exists keeps its own, and MariaDB's uuid and inet columns refuse the binary
++// text a load sends unless it is converted.
++func TestMariaDBLoadsPortableTypesIntoNativeColumns(t *testing.T) {
++	const (
++		first  = "123e4567-e89b-12d3-a456-426614174000"
++		second = "123e4567-e89b-12d3-a456-426614174001"
++	)
++	fields := []rowmodel.Field{
++		{Name: "id", Logical: rowmodel.LogicalInt64},
++		{Name: "tag", Logical: rowmodel.LogicalUUID},
++		{Name: "v4", Logical: rowmodel.LogicalString, Nullable: true},
++		{Name: "v6", Logical: rowmodel.LogicalString, Nullable: true},
++		{Name: "doc", Logical: rowmodel.LogicalString, Nullable: true},
++	}
++	rows := [][]any{{int64(1), first, "192.168.1.10", "2001:db8::1", `{"a":1}`}, {int64(2), second, nil, nil, nil}}
++	want := []string{"1|" + first + "|192.168.1.10|2001:db8::1|{\"a\":1}", "2|" + second + "|<null>|<null>|<null>"}
++
++	forEachVersion(t, func(ctx context.Context, t *testing.T, db *testcontainers.MariaDB) {
++		exec(ctx, t, db.RootDB, "CREATE DATABASE native")
++		for _, tc := range []struct {
++			name      string
++			ingestion filament.IngestionType
++			key       string
++		}{
++			{"replaced", filament.IngestionFullReplace, "id"},
++			{"appended", filament.IngestionFullAppend, ""},
++			{"upserted", filament.IngestionFullUpsert, "id"},
++			// An integer key loads into the table directly, any other through the
++			// merge's temporary table.
++			{"merged", filament.IngestionCDCMerge, "id"},
++			{"folded", filament.IngestionCDCMerge, "tag"},
++		} {
++			schema := rowmodel.Schema{Resource: tc.name, Engine: "postgres", Fields: fields}
++			key := ""
++			if tc.key != "" {
++				schema.PrimaryKey = []string{tc.key}
++				key = ", PRIMARY KEY (" + tc.key + ")"
++			}
++			exec(ctx, t, db.RootDB, "CREATE TABLE native."+tc.name+" (id bigint NOT NULL, tag uuid NOT NULL, v4 inet4 NULL, v6 inet6 NULL, doc json NULL"+key+")")
++
++			policy := filament.WritePolicyForIngestion(tc.ingestion)
++			policy.Resource, policy.Keys = tc.name, schema.PrimaryKey
++			sink := mysqlsink.NewMariaDB()
++			if err := sink.Open(ctx, filament.RunSpec{
++				Run: "native", Resources: []string{tc.name},
++				Sink:          filament.Ref{Config: map[string]any{"dsn": db.RootDSN, "database": "native"}},
++				WritePolicies: map[string]filament.WritePolicy{tc.name: policy},
++			}); err != nil {
++				t.Fatal(err)
++			}
++			batch := testutil.BuildBatch(tc.name, schema, rows, []rowmodel.Operation{rowmodel.OpInsert, rowmodel.OpInsert})
++			err := sink.EnsureSchema(ctx, tc.name, schema)
++			if err == nil {
++				_, err = sink.Apply(ctx, batch, filament.ApplyOptions{Policy: policy})
++			}
++			batch.Release()
++			_ = sink.Close(ctx)
++			if err != nil {
++				t.Errorf("%s: %v", tc.name, err)
++				continue
++			}
++			if got := lines(ctx, t, db.RootDB, "SELECT id, tag, v4, v6, doc FROM native."+tc.name+" ORDER BY id"); !slices.Equal(got, want) {
++				t.Errorf("%s rows = %q, want %q", tc.name, got, want)
++			}
++		}
++	})
++}
 diff --git a/tests/integration/connectors/mariadb/lifecycle_test.go b/tests/integration/connectors/mariadb/lifecycle_test.go
 new file mode 100644
-index 000000000..ff2a4ed7a
+index 000000000..7f931c35d
 --- /dev/null
 +++ b/tests/integration/connectors/mariadb/lifecycle_test.go
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,409 @@
 +//go:build integration
 +
 +package mariadb_test
@@ -7987,6 +8542,28 @@ index 000000000..ff2a4ed7a
 +			if len(ids) != 4000 || len(slices.Compact(ids)) != 4000 {
 +				t.Fatalf("%s: %d rows, want 4000 distinct", table, len(ids))
 +			}
++		}
++	})
++}
++
++// A page bound of a key with more fraction digits than MySQL allows is exact, so
++// no row next to one is skipped or read again.
++func TestMariaDBKeysetOnAHighScaleDecimal(t *testing.T) {
++	forEachVersion(t, func(ctx context.Context, t *testing.T, db *testcontainers.MariaDB) {
++		exec(ctx, t, db.DB, `CREATE TABLE by_decimal (id decimal(38,35) PRIMARY KEY);
++			INSERT INTO by_decimal SELECT seq * 0.00000000000000000000000000000000001 FROM seq_1_to_50`)
++		src := mysqlsource.NewMariaDB()
++		if err := src.Configure(ctx, filament.NewConfig(map[string]any{"dsn": db.DSN, "page_size": 7})); err != nil {
++			t.Fatal(err)
++		}
++		defer func() { _ = src.Teardown(ctx) }()
++		plan, err := src.PlanResume(ctx, []string{"by_decimal"}, nil)
++		if err != nil {
++			t.Fatal(err)
++		}
++		ids := extract(ctx, t, src, "by_decimal", plan, 1)
++		if len(ids) != 50 || len(slices.Compact(slices.Clone(ids))) != 50 {
++			t.Fatalf("%d rows, want 50 distinct: %v", len(ids), ids)
 +		}
 +	})
 +}

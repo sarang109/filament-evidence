@@ -1259,5 +1259,19 @@
     ],
     "on_default_branch": false,
     "first_release_tag": ""
+  },
+  {
+    "sha": "5dfcd7f9be962cf48bd22f63f2a7003a503fc443",
+    "short": "5dfcd7f9",
+    "date": "2026-12-27T19:20:22-06:00",
+    "author": "Sarang Kulkarni",
+    "email": "sarangkulkarni109@gmail.com",
+    "committer": "Sarang Kulkarni",
+    "subject": "fix(mariadb): keep high-scale decimals and refuse ALTER IGNORE in CDC",
+    "prs": [
+      1009
+    ],
+    "on_default_branch": false,
+    "first_release_tag": ""
   }
 ]
