@@ -10,6 +10,7 @@ Click the **Open archived copy** link. The page address in the first column is t
 | `https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e` | [Open archived copy](https://web.archive.org/web/20261221181458/https://github.com/galaxy-io/filament/commit/bdcf93b772ceb7586d4c87d2d03215acd7ac463e) | 2026-12-21 18:14 |
 | `https://github.com/galaxy-io/filament/graphs/contributors` | [Open archived copy](https://web.archive.org/web/20261227160339/https://github.com/galaxy-io/filament/graphs/contributors) | 2026-12-27 16:03 |
 | `https://github.com/galaxy-io/filament/issues/1004` | [Open archived copy](https://web.archive.org/web/20261227154928/https://github.com/galaxy-io/filament/issues/1004) | 2026-12-27 15:49 |
+| `https://github.com/galaxy-io/filament/issues/1090` | [Open archived copy](http://web.archive.org/web/20261228194509/https://github.com/galaxy-io/filament/issues/1090) | 2026-12-28 19:45 |
 | `https://github.com/galaxy-io/filament/issues/660` | [Open archived copy](https://web.archive.org/web/20261227154452/https://github.com/galaxy-io/filament/issues/660) | 2026-12-27 15:44 |
 | `https://github.com/galaxy-io/filament/issues/980` | [Open archived copy](http://web.archive.org/web/20261221183507/https://github.com/galaxy-io/filament/issues/980) | 2026-12-21 18:35 |
 | `https://github.com/galaxy-io/filament/issues?q=is%3Aissue%20involves%3Asarang109` | [Open archived copy](https://web.archive.org/web/20261227155920/https://github.com/galaxy-io/filament/issues?q=is%3Aissue%20involves%3Asarang109) | 2026-12-27 15:59 |
