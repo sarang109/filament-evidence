@@ -68,7 +68,7 @@
         "state": "uploaded",
         "size": 800,
         "digest": "sha256:509d959c04544d080e1dc2be19892c96c966a1fe01975ae5a6a62e64475691e9",
-        "download_count": 9,
+        "download_count": 10,
         "created_at": "2026-12-23T21:35:12Z",
         "updated_at": "2026-12-23T21:35:13Z",
         "browser_download_url": "https://github.com/galaxy-io/filament/releases/download/v0.71.0/checksums.txt"
@@ -2149,7 +2149,7 @@
         "state": "uploaded",
         "size": 49495819,
         "digest": "sha256:0254318d80da3a0749ca71d96014583097409dbf22690e773d0cf1e3e21e60a7",
-        "download_count": 2,
+        "download_count": 3,
         "created_at": "2026-12-19T07:16:14Z",
         "updated_at": "2026-12-19T07:16:17Z",
         "browser_download_url": "https://github.com/galaxy-io/filament/releases/download/v0.68.0-dev.2/filament-standalone_linux_amd64.tar.gz"
