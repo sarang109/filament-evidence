@@ -432,7 +432,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 95,
+            "open_issues_count": 98,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -463,7 +463,7 @@
             ],
             "visibility": "public",
             "forks": 66,
-            "open_issues": 95,
+            "open_issues": 98,
             "watchers": 386,
             "default_branch": "main",
             "permissions": {
@@ -663,7 +663,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 95,
+            "open_issues_count": 98,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -694,7 +694,7 @@
             ],
             "visibility": "public",
             "forks": 66,
-            "open_issues": 95,
+            "open_issues": 98,
             "watchers": 386,
             "default_branch": "main",
             "permissions": {
@@ -1551,7 +1551,7 @@
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 95,
+            "open_issues_count": 98,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -1582,7 +1582,7 @@
             ],
             "visibility": "public",
             "forks": 66,
-            "open_issues": 95,
+            "open_issues": 98,
             "watchers": 386,
             "default_branch": "main",
             "permissions": {
