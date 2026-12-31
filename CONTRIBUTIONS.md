@@ -1,19 +1,19 @@
 # Contribution ledger: galaxy-io/filament
 
-Contributor: `sarang109` · generated 2026-12-30 · every row is verifiable against `code/` (mirror) and the JSON exports.
+Contributor: `sarang109` · generated 2026-12-31 · every row is verifiable against `code/` (mirror) and the JSON exports.
 
 | # | Type | Title | State | Created | Merged | Commits by me | Comments by others | Release credit | Link | Full transcript |
 |---|------|-------|-------|---------|--------|---------------|--------------------|----------------|------|-----------------|
 | 977 | PR | fix(mysql): decode non-UTF-8 text columns in CDC | merged | 2026-12-15 | 2026-12-15 | 2 | 5 | v0.66.0 | https://github.com/galaxy-io/filament/pull/977 | [pull-requests/00977.md](pull-requests/00977.md) |
 | 978 | PR | fix(tracker): keep the CDC stream position when the control plane restarts before run completion | open | 2026-12-15 | - | 7 | 12 | - | https://github.com/galaxy-io/filament/pull/978 | [pull-requests/00978.md](pull-requests/00978.md) |
 | 980 | Issue | [feature]: Quarantine bad rows instead of failing the run | open | 2026-12-15 | - | 0 | 2 | - | https://github.com/galaxy-io/filament/issues/980 | [issues/00980.md](issues/00980.md) |
-| 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 23 | 41 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
+| 1000 | PR | fix(postgres): release replication slots left by failed runs and deleted pipelines | open | 2026-12-16 | - | 23 | 42 | - | https://github.com/galaxy-io/filament/pull/1000 | [pull-requests/01000.md](pull-requests/01000.md) |
 | 1008 | PR | fix(mysql): refuse statement-logged writes and fix two CDC startup failures | open | 2026-12-17 | - | 4 | 6 | - | https://github.com/galaxy-io/filament/pull/1008 | [pull-requests/01008.md](pull-requests/01008.md) |
-| 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 17 | 27 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
+| 1009 | PR | feat(mariadb): add MariaDB source and sink | open | 2026-12-17 | - | 17 | 28 | - | https://github.com/galaxy-io/filament/pull/1009 | [pull-requests/01009.md](pull-requests/01009.md) |
 | 1037 | PR | feat: quarantine invalid rows in bounded runs | open | 2026-12-19 | - | 16 | 44 | - | https://github.com/galaxy-io/filament/pull/1037 | [pull-requests/01037.md](pull-requests/01037.md) |
 | 1043 | PR | fix(postgres): never land null for unchanged TOAST values in CDC | open | 2026-12-20 | - | 11 | 18 | - | https://github.com/galaxy-io/filament/pull/1043 | [pull-requests/01043.md](pull-requests/01043.md) |
 | 1044 | PR | fix(postgres): refuse a replica identity index without the primary key | open | 2026-12-20 | - | 13 | 32 | - | https://github.com/galaxy-io/filament/pull/1044 | [pull-requests/01044.md](pull-requests/01044.md) |
-| 1090 | Issue | [bug]: Rows deleted at the source after a killed initial CDC copy stay in the destination | open | 2026-12-28 | - | 0 | 1 | - | https://github.com/galaxy-io/filament/issues/1090 | [issues/01090.md](issues/01090.md) |
+| 1090 | Issue | [bug]: Rows deleted at the source after a killed initial CDC copy stay in the destination | open | 2026-12-28 | - | 0 | 2 | - | https://github.com/galaxy-io/filament/issues/1090 | [issues/01090.md](issues/01090.md) |
 
 ## Commits authored by me
 

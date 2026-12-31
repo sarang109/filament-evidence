@@ -428,11 +428,11 @@
             "has_wiki": true,
             "has_pages": false,
             "has_discussions": true,
-            "forks_count": 66,
+            "forks_count": 67,
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 98,
+            "open_issues_count": 99,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -462,8 +462,8 @@
               "self-hosted"
             ],
             "visibility": "public",
-            "forks": 66,
-            "open_issues": 98,
+            "forks": 67,
+            "open_issues": 99,
             "watchers": 386,
             "default_branch": "main",
             "permissions": {
@@ -564,9 +564,9 @@
           "locked": false,
           "assignees": [],
           "milestone": null,
-          "comments": 15,
+          "comments": 16,
           "created_at": "2026-12-17T19:10:17Z",
-          "updated_at": "2026-12-28T01:29:39Z",
+          "updated_at": "2026-12-30T18:19:21Z",
           "closed_at": null,
           "assignee": null,
           "author_association": "CONTRIBUTOR",
@@ -659,11 +659,11 @@
             "has_wiki": true,
             "has_pages": false,
             "has_discussions": true,
-            "forks_count": 66,
+            "forks_count": 67,
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 98,
+            "open_issues_count": 99,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -693,8 +693,8 @@
               "self-hosted"
             ],
             "visibility": "public",
-            "forks": 66,
-            "open_issues": 98,
+            "forks": 67,
+            "open_issues": 99,
             "watchers": 386,
             "default_branch": "main",
             "permissions": {
@@ -1421,9 +1421,9 @@
             }
           ],
           "milestone": null,
-          "comments": 110,
+          "comments": 112,
           "created_at": "2026-11-08T20:11:02Z",
-          "updated_at": "2026-12-25T17:37:23Z",
+          "updated_at": "2026-12-31T11:24:28Z",
           "closed_at": null,
           "assignee": {
             "login": "saloni-eng",
@@ -1547,11 +1547,11 @@
             "has_wiki": true,
             "has_pages": false,
             "has_discussions": true,
-            "forks_count": 66,
+            "forks_count": 67,
             "mirror_url": null,
             "archived": false,
             "disabled": false,
-            "open_issues_count": 98,
+            "open_issues_count": 99,
             "license": {
               "key": "apache-2.0",
               "name": "Apache License 2.0",
@@ -1581,8 +1581,8 @@
               "self-hosted"
             ],
             "visibility": "public",
-            "forks": 66,
-            "open_issues": 98,
+            "forks": 67,
+            "open_issues": 99,
             "watchers": 386,
             "default_branch": "main",
             "permissions": {
@@ -1593,7 +1593,7 @@
               "pull": false
             }
           },
-          "body": "This issue tracks the connectors we're building next (last updated 2026-12-23).\n\nStatus values:\n`Done` means merged\n`In progress` means a linked PR is open\n`Todo` means no implementation or open PR was found\n`Blocked` means it waits on other work\n`Needs reconfirmation` means scope or priority is still being decided\n`Internal` means the Galaxy team is building it\n\nSearch and vector sinks are blocked on upcoming transform support for shaping payloads before they're written. Oracle is blocked on the ADBC migration for database sources. File-based sources (like SFTP) are being built internally first. The type-conformance package has landed (#920), so connectors that were on hold for it (timestamp units, nullability) are unblocked and need to rebase onto main.\n\nTo claim a `Todo` connector, comment below and wait to be assigned (see the [contributing guide](https://github.com/galaxy-io/filament/blob/main/.github/CONTRIBUTING.md#claiming-work)). SaaS sources are a good first contribution: most are an [HTTP manifest](https://github.com/galaxy-io/filament/tree/main/.agents/skills/filament-http-connector) plus a docs page, with no Go code.\n\n| Type | Connector | Contributor | Status | Issue | PR |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| Source | Pylon | @mitchbregs | Done | — | #653 |\n| Source | Metronome | @mitchbregs | Done | — | #652 |\n| Source | Asana | @saloni-eng | Done | — | #657 |\n| Source | Salesforce | @saloni-eng | Dropped | #927 | #948 |\n| Source | Shopify | @saloni-eng | Done | This issue | #1033 |\n| Source | Jira | @Shahzeb-DataEngineer | Done | This issue | #682 |\n| Source | Zendesk | @KMohnishM | Done | This issue | #700 |\n| Source | Typeform | @KMohnishM | Done | This issue | #711 |\n| Source | ClickUp | @Dikshant-Neupane | Done | This issue | #777 |\n| Source | GitLab | @KMohnishM | Done | This issue | #779 |\n| Source | Intercom | @Babyy-dev | Done | #715 | #782 |\n| Source | FRED | @thebhavye | Done | This issue | #845 |\n| Source | Calendly | @KMohnishM | Done | This issue | #702 |\n| Source | Trello | @Shahzeb-DataEngineer | In progress | This issue | #757 (needs maintainer review, engine change) |\n| Source | Airtable | @pratim994 | In progress | #678 | #704 |\n| Source | App Store Connect Analytics | @zaidrain06 | In progress | #712 | #714 |\n| Source | RabbitMQ Streams | @yigitcan-ozturk | Done | — | #477, #966 (integration tests in #969) |\n| Sink | RabbitMQ | @cotishq | In progress | #694 | #771 |\n| Sink | Delta Lake | @vnelluri99 | In progress | #1030 | #1072 |\n| Source + Sink | MariaDB | @sarang109 | In progress | #1004 | #1009 (after #1008) |\n| Sink | Elasticsearch | @Goodnight77 | Needs reconfirmation | #574 | — |\n| Sink | OpenSearch | — | Blocked | This issue | — |\n| Sink | Milvus | — | Blocked | #486, #557 | #487 |\n| Sink | Chroma | — | Blocked | #486, #557 | #487 |\n| Sink | Pinecone | @debopamghosh12 | Blocked | This issue | — |\n| Source | Oracle Database | @KhubaibSattar | Blocked | #650 | — |\n| Source | SFTP | Galaxy | Internal | #620 | — |\n| Source | Sentry | @KMohnishM | Done | This issue | #787 |\n| Source | Freshdesk | @Areesha-Rizwan412 | In progress | This issue | #834 (needs live-run account) |\n| Source | Mixpanel | @Babyy-dev | In progress | This issue | #823, #838 (rebase onto main after type conformance, #920) |\n| Source | Amplitude | @AbhiramMandala | In progress | This issue | #902 |\n| Source | Chargebee | @debopamghosh12 | In progress | This issue | #790 (rebase onto main after type conformance, #920) |\n| Source | SendGrid | @zaidrain06 | In progress | This issue | #785 |\n| Source | Twilio | @Dikshant-Neupane | In progress | This issue | #799 (needs live-run account) |\n| Source | Google Search Console | @KMohnishM | In progress | This issue | #800 |\n| Source | Alpaca | @srividya-0001 | In progress | This issue | #950 (needs live run with rows) |\n| Source | Google Workspace | @Laukik-Pawar | In progress | This issue | #860 |\n| Source | Microsoft Entra ID | @Mahesh00234h | Done | This issue | #846 |\n| Source | Firebase / Firestore | @rishirishhh | Todo | This issue | — |\n| Source | DC Hub | @azmartone67 | Needs reconfirmation | This issue | #901 closed |\n| Sink | AWS SQS | @KMohnishM | In progress | This issue | #983 |",
+          "body": "This issue tracks the connectors we're building next (last updated 2026-12-31).\n\nStatus values:\n`Done` means merged\n`In progress` means a linked PR is open\n`Todo` means no implementation or open PR was found\n`Blocked` means it waits on other work\n`Needs reconfirmation` means scope or priority is still being decided\n`Internal` means the Galaxy team is building it\n\nSearch and vector sinks are blocked on upcoming transform support for shaping payloads before they're written. Oracle is blocked on the ADBC migration for database sources. File-based sources (like SFTP) are being built internally first. The type-conformance package has landed (#920), so connectors that were on hold for it (timestamp units, nullability) are unblocked and need to rebase onto main.\n\nTo claim a `Todo` connector, comment below and wait to be assigned (see the [contributing guide](https://github.com/galaxy-io/filament/blob/main/.github/CONTRIBUTING.md#claiming-work)). SaaS sources are a good first contribution: most are an [HTTP manifest](https://github.com/galaxy-io/filament/tree/main/.agents/skills/filament-http-connector) plus a docs page, with no Go code.\n\n| Type | Connector | Contributor | Status | Issue | PR |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| Source | Pylon | @mitchbregs | Done | — | #653 |\n| Source | Metronome | @mitchbregs | Done | — | #652 |\n| Source | Asana | @saloni-eng | Done | — | #657 |\n| Source | Salesforce | @saloni-eng | Dropped | #927 | #948 |\n| Source | Shopify | @saloni-eng | Done | This issue | #1033 |\n| Source | Jira | @Shahzeb-DataEngineer | Done | This issue | #682 |\n| Source | Zendesk | @KMohnishM | Done | This issue | #700 |\n| Source | Typeform | @KMohnishM | Done | This issue | #711 |\n| Source | ClickUp | @Dikshant-Neupane | Done | This issue | #777 |\n| Source | GitLab | @KMohnishM | Done | This issue | #779 |\n| Source | Intercom | @Babyy-dev | Done | #715 | #782 |\n| Source | FRED | @thebhavye | Done | This issue | #845 |\n| Source | Calendly | @KMohnishM | Done | This issue | #702 |\n| Source | Trello | @Shahzeb-DataEngineer | In progress | This issue | #757 (needs maintainer review, engine change) |\n| Source | Airtable | @pratim994 | In progress | #678 | #704 |\n| Source | App Store Connect Analytics | @zaidrain06 | In progress | #712 | #714 |\n| Source | RabbitMQ Streams | @yigitcan-ozturk | Done | — | #477, #966 (integration tests in #969) |\n| Sink | RabbitMQ | @cotishq | In progress | #694 | #771 |\n| Sink | Delta Lake | @vnelluri99 | In progress | #1030 | #1072 |\n| Source + Sink | MariaDB | @sarang109 | In progress | #1004 | #1009 (after #1008) |\n| Sink | Elasticsearch | @Goodnight77 | Needs reconfirmation | #574 | — |\n| Sink | OpenSearch | — | Blocked | This issue | — |\n| Sink | Milvus | — | Blocked | #486, #557 | #487 |\n| Sink | Chroma | — | Blocked | #486, #557 | #487 |\n| Sink | Pinecone | @debopamghosh12 | Blocked | This issue | — |\n| Source | Oracle Database | @KhubaibSattar | Blocked | #650 | — |\n| Source | SFTP | Galaxy | Internal | #620 | — |\n| Source | Sentry | @KMohnishM | Done | This issue | #787 |\n| Source | Freshdesk | @Areesha-Rizwan412 | In progress | This issue | #834 (needs live-run account) |\n| Source | Mixpanel | @Babyy-dev | In progress | This issue | #823, #838 (rebase onto main after type conformance, #920) |\n| Source | Amplitude | @AbhiramMandala | In progress | This issue | #902 |\n| Source | Chargebee | @debopamghosh12 | In progress | This issue | #790 (rebase onto main after type conformance, #920) |\n| Source | SendGrid | @zaidrain06 | In progress | This issue | #785 |\n| Source | Twilio | @Dikshant-Neupane | In progress | This issue | #799 (needs live-run account) |\n| Source | Google Search Console | @KMohnishM | In progress | This issue | #800 |\n| Source | Alpaca | @srividya-0001 | In progress | This issue | #950 (needs live run with rows) |\n| Source | Google Workspace | @Laukik-Pawar | In progress | This issue | #860 |\n| Source | Microsoft Entra ID | @Mahesh00234h | Done | This issue | #846 |\n| Source | Firebase / Firestore | @rishirishhh | In progress | This issue | #1079 |\n| Source | DC Hub | @azmartone67 | Needs reconfirmation | This issue | #901 closed |\n| Sink | AWS SQS | @KMohnishM | In progress | This issue | #983 |\n| Source | Klaviyo | @anishmehta24 | Todo | This issue | — |",
           "reactions": {
             "url": "https://api.github.com/repos/galaxy-io/filament/issues/660/reactions",
             "total_count": 6,
